@@ -1,0 +1,30 @@
+Libraries.dev img-fx (https://github.com/Jakubantalik/Libraries.dev, packages/img-fx, the Libraries.dev-main archive at
+commit b0e5a8f1e6 read)
+
+The generating look (src/generating.rs and src/generating/: the colour field and its 26 effects, the mosaic's per-cell
+shading, the three presets, the field-mask reveal with its per-cell drop-out and flicker, and the palette sampled from a
+picture by luminance rank) is ported from img-fx (packages/img-fx in Libraries.dev: src/engine/shaders.ts, reveal.ts,
+palette.ts, tween.ts and src/presets/). The CPU field with GPUI quads in place of the WebGL passes, the reveal's orders
+on vulpine-gpui-motion's cellfx and the card's clock and rest are this crate's own.
+
+MIT License
+
+Copyright (c) 2026 Jakub Antalik
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

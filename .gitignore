@@ -1,0 +1,7 @@
+# Build output and the gates' scratch, never committed.
+target/
+**/out/
+*.diff.png
+# The native gate's draws and diffs and the capture kit's frames.
+.t/
+.DS_Store

@@ -1,0 +1,24 @@
+# Normalized by vulpine from Cargo.toml.orig: omuzaki's workspace fields written out, rust-version 1.97 (it builds
+# unchanged on the library's 1.98.1), siblings by their vendored folders; dev-dependencies, build-dependencies, benches,
+# lints and metadata dropped (upstream's tests are not vendored).
+[package]
+name = "omuzaki-io-api"
+description = "Contract for glTF / VRM import and export: importer and exporter traits, the intermediate scene, VRM meta and provenance, perfect-sync baking and validation reports (spec v3 §7, §27)."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dazsel/omuzaki"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+inventory = { version = "0.3" }
+schemars = { version = "1.2" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = { version = "2" }
+omuzaki-core = { path = "../omuzaki-core-0.0.0" }
+omuzaki-store-api = { path = "../omuzaki-store-api-0.0.0" }

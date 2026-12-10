@@ -1,0 +1,66 @@
+[package]
+name = "vulpine-gpui-cards"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "Cards drawn in GPUI: looks, materials, lit pictures and their stage, the border beam, the entrance and the painters, over plain look tokens and plain numbers"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The library half of the cards, a
+# components-layer crate on the kit. card.v1's frame, its block drawers, its view-model, the gallery, the web layer, the
+# script visual's tree and the card stream live in a separate card crate, which draws card.v1 with these parts; this crate names no card format and no vulpine type.
+
+[lib]
+name = "vulpine_gpui_cards"
+path = "src/lib.rs"
+
+[[test]]
+# The border beam headless on Metal: off asks nothing, on it travels, holds as a still glow after its laps and rests
+# exactly when off; the GPU's pixels are the CPU twin's; Reduce Motion is a still glow; and (ignored, by name) the
+# stills, the reels and the cost a frame. Needs `beam` and `reel`.
+name = "beam_gate"
+path = "tests/beam_gate.rs"
+required-features = ["beam", "reel"]
+
+[features]
+# The gate's and reel's build: the kit's gate and capture kit with the stage.
+reel = ["gate", "glamour", "vulpine-gpui-gate/capture"]
+# The native gate (libs/gpui/gpui-gate): tests only, never in a shipped window's build.
+gate = ["dep:vulpine-gpui-gate", "vulpine-gpui-gate/gate"]
+# `vulpine_gpui_cards::glamour`'s GPU half (the stage and the lit pictures' program) on the kit's in-frame program
+# surface; links wgpu through the kit's `view3d`. Off, the crate keeps the plain-data half and every block paints its
+# flat bar.
+glamour = ["vulpine-gpui-components/view3d", "dep:vulpine-gpui-surface"]
+# A card's frame, its well and the material's rims as continuous (superellipse) corners
+# (vulpine_gpui_components::continuous); off, they are circular as before.
+continuous-corners = ["vulpine-gpui-components/continuous-corners"]
+# `vulpine_gpui_cards::beam::gpu`, the border beam on the in-frame painter (its shader compiled after
+# vulpine-gpui-looks' aura shader, whose helpers it calls); macOS. Off, `vulpine_gpui_cards::beam` keeps the plain-data
+# half (the spec, the maths, the frame and its CPU twin, the clock).
+beam = ["dep:vulpine-gpui-looks", "dep:gpui_apple"]
+
+[dependencies]
+# The kit: its GPUI (re-exported; never a second gpui dependency) and the labeled-node rule.
+vulpine-gpui-components = { path = "../gpui-components" }
+# The native gate and the capture kit (libs/gpui/gpui-gate), only under `gate` and `reel`.
+vulpine-gpui-gate = { path = "../gpui-gate", optional = true, features = ["kit"] }
+# The glamour stage's `Wake` and naga through the engine's own path (vulpine-gpui-surface, the crate the kit already
+# links), no longer through the kit's re-export.
+vulpine-gpui-surface = { path = "../gpui-surface", optional = true }
+# The motion core: the card's entrance, frames only while it moves; `macos` reads reduce-motion.
+vulpine-gpui-motion = { path = "../gpui-motion", features = ["macos"] }
+# The border beam's spec (fixtures/beam-spec.json) is read with serde.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Opal, the spectrum (`vulpine_gpui_orb_styles::opal`, plain Rust, no wgpu), as a beam palette.
+vulpine-gpui-orb-styles = { path = "../gpui-orb-styles" }
+# The aura's shader text (`vulpine_gpui_looks::aura::MSL`) the beam's pass is compiled after.
+vulpine-gpui-looks = { path = "../gpui-looks", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The in-frame painter's Metal half, the copy the kit links (no new package).
+gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", optional = true }

@@ -1,0 +1,20 @@
+[package]
+name = "vulpine-gpui-audio-io"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE); its loudest-window reading is re-derived from cuelume's level
+# matching, which is MIT (LICENSE-cuelume) and compatible with either.
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "WAV bytes in and out and the ITU-R BS.1770 loudness meter, on std alone: 16- and 24-bit PCM written, 16-/24-bit PCM and 32-bit float read, K-weighting at any rate, gated integrated LUFS, the loudest window and the sample peak"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock. The motion
+# layer's sound crates share it: vulpine-gpui-music and vulpine-gpui-cues write their renders and measure them with it
+# instead of each carrying a copy. No dependency, no GPUI, no vulpine type, and nothing here plays a sound.
+
+[lib]
+name = "vulpine_gpui_audio_io"
+path = "src/lib.rs"

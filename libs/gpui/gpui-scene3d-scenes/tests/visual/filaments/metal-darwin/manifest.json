@@ -1,0 +1,45 @@
+{
+  "schema": "vulpine.visual-baselines.v1",
+  "suite": "native-kit-filaments",
+  "engine": "metal",
+  "set": "metal-darwin",
+  "platform": "darwin",
+  "pins": "gpui-fast 0.1.17 + gpui-kit 0.10.0 (gpui-component, feature gpui-fast)",
+  "tolerance": {
+    "per_channel": 8,
+    "max_ratio": 0.001
+  },
+  "png_budget": 921600,
+  "set_budget": 8388608,
+  "renderer": {
+    "machine": "Apple M2 Max",
+    "os": "27.3",
+    "fonts": "5c3432178a90"
+  },
+  "files": {
+    "full@338": {
+      "sha256": "565d6102aae4af60fc14e31a2423e4bda2acbdb47e15b72c218400ed602920f7",
+      "bytes": 65783,
+      "width": 676,
+      "height": 248
+    },
+    "low@338": {
+      "sha256": "755e31e58994cf4e684463c59fbf7481f4959f9e08dc3980fe3b971663092fc6",
+      "bytes": 58056,
+      "width": 676,
+      "height": 248
+    },
+    "medium@338": {
+      "sha256": "958b8674a5ae4ca49c8ae9a9c5ebadbc430fa1dd726bcd53fc4ed0f0a3e227aa",
+      "bytes": 58393,
+      "width": 676,
+      "height": 248
+    },
+    "still@338": {
+      "sha256": "3e67e8c603a618d3a40fe3002cdaad5110ebde9a7c884b15cba2ea0befc8db6d",
+      "bytes": 47086,
+      "width": 676,
+      "height": 248
+    }
+  }
+}

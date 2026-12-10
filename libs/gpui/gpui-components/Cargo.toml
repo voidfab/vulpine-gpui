@@ -1,0 +1,633 @@
+
+[package]
+name = "vulpine-gpui-components"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# src/knob.rs is ported from meliora (Apache-2.0): it stays Apache-2.0 under its own notice (LICENSE-meliora), so the
+# expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
+workspace = "../gpui-library"
+description = "A native component kit for GPUI: theme tokens, accessible labeled nodes as a type, controls, tables, cards and 3D views"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The windows built on it (the Admin's
+# pop-outs) depend on it by path and repeat the library's pin. The kit links no renderer: the VRM and Meshy scenes and
+# the avatar contract are libs/gpui/gpui-scene3d-gltf-vrm's (with omuzaki), the Live2D model and the 2D puppet
+# libs/gpui/gpui-scene3d-live2d's (with A.R.I.A), and the kit no longer names libs/gpui/vendor.
+
+[lib]
+name = "vulpine_gpui_components"
+path = "src/lib.rs"
+
+[[example]]
+# One window with the theme, a labeled button row, a list and a card placeholder (the README's demo).
+name = "kit-gallery"
+path = "examples/kit-gallery.rs"
+
+[[example]]
+# The kit in one window: a status and a button (the library README's first example).
+name = "hello"
+path = "examples/hello.rs"
+
+[[example]]
+# A kit window opened and closed ten times on the real AppKit platform with AccessKit switched on by a reader; it counts
+# the windows and content views still alive after each close (the close abort and the leak).
+name = "ax-cycle"
+path = "examples/ax-cycle.rs"
+
+[[test]]
+# `presence` headless on Metal: a dropdown menu and a confirm card enter and exit (an exit stays mounted until its fade
+# ends, then unmounts), a row's hover tint takes 150 ms each way, Reduce Motion lands them at once, and every draw at
+# rest asks no frame. `presence_stills` (ignored, by name) writes "today | new" stills mid-enter and mid-exit;
+# `presence_reel` the reel's frames (capture kit). Nothing is blessed.
+name = "presence_gate"
+path = "tests/presence_gate.rs"
+required-features = ["presence", "gate-capture"]
+test = false
+
+[[test]]
+# Paths that move headless on Metal: the thinking mark, the wavy bar, a mark written on and the focus trail ask for
+# frames while they move and none at rest (Reduce Motion lands them); a far Tab burns half a second, a near one nothing,
+# and the tab stops stay the same with or without a trail. `path_motion_stills` and `path_motion_reel` (ignored, by
+# name) write the stills and the reel's frames. Nothing is blessed.
+name = "path_motion_gate"
+path = "tests/path_motion_gate.rs"
+required-features = ["path-motion", "gate-capture"]
+test = false
+
+[[test]]
+# A card's loading line drawn headless (`pending_line` under `Card::loading`): a young wait shimmers, a stalled one is
+# pixel for pixel the card a gate draws (the card before the change), a pinned clock schedules no timer, and Reduce
+# Motion or a host's `hold_still` none. `reading_stills`, `reading_reel` and `reading_cost` (ignored, by name) write the
+# "today | new" still, the two reels' frames (capture kit) and a draw's cost. Nothing is blessed.
+name = "pending_line_gate"
+path = "tests/pending_line_gate.rs"
+required-features = ["presence", "gate-capture"]
+test = false
+
+[[test]]
+# Three of the named placements drawn headless: a fresh QR code draws in from its middle (cellfx) and rests as `qr::qr`
+# draws it, a sidebar entry fades to its hover ground and back (`HoverFade::ground`), and a glance line too long for its
+# box fades into the ground (`FadeEnd`) where it ended in an ellipsis. `placed_stills`, `placed_reel` and `placed_cost`
+# (ignored, by name) write the "today | new" stills, the reels' frames and the draws' cost. Nothing blessed.
+name = "placed_gate"
+path = "tests/placed_gate.rs"
+required-features = ["presence", "gate-capture"]
+test = false
+
+[[test]]
+# Surface fidelity's stills and reel, headless on Metal: hairlines at 1x, 150 % and 2x, the kit gallery in seeded
+# palettes, the glass under each system look, and the frost at radius 12 to 96 (ignored, run by name). Nothing blessed.
+name = "surface_fidelity_gate"
+path = "tests/surface_fidelity_gate.rs"
+required-features = ["frost", "hairline", "system-look", "gate-capture"]
+test = false
+
+[[test]]
+# The native gate over the kit gallery (headless Metal capture against the blessed set, the tree gate, the cached-view
+# defect). Run by name (`test = false`, vulpine-gpui-gate's gate): the native gate.
+name = "native_gate"
+path = "tests/native_gate.rs"
+test = false
+
+[[test]]
+# Gate::alloc, the warm-repaint allocation count: the counter (this test binary's global allocator) and a resting view's
+# repaint under a budget its canary breaks. Headless; behind the gate as native_gate.
+name = "gate_alloc"
+path = "tests/gate_alloc.rs"
+test = false
+
+[[test]]
+# Cached_part, a retained sub-tree: a parent's repaints with an equal input render the part once; a changed input
+# renders it in the frame that sets it. Headless, behind the gate as gate_alloc.
+name = "cached_part"
+path = "tests/cached_part.rs"
+test = false
+
+[[test]]
+# The gate's idle-wakeups row, live: the kit gallery, a bare GPUI window, an animating canary, a notified window and a
+# fed view, each its own process with a window on screen; a settled window wakes at most 5 times a second. A window
+# hidden and shown again draws its next frame within 2.4 display frames at p95. A page of focus-trail spots under a
+# shell that attaches the trail rests like the bare window. Its own main (AppKit wants the main thread). Needs a
+# display: the native gate.
+name = "idle_wakeups"
+path = "tests/idle_wakeups.rs"
+harness = false
+test = false
+
+[[test]]
+# A window macOS reports occluded (ordered out: the bits the lock screen leaves) draws no frame, unless the build has
+# `gate-draw-occluded` (vulpine-gpui-gate's `test-draw-occluded`) and VULPINE_TEST_DRAW_OCCLUDED=1. Its own main (AppKit
+# wants the main thread); one window without focus. Needs a screen that draws (a locked or sleeping screen is BLOCKED,
+# exit 3), so `cargo test` leaves it out: run it by name, `cargo test --release --test draw_occluded`.
+name = "draw_occluded"
+path = "tests/draw_occluded.rs"
+harness = false
+test = false
+
+[[test]]
+# A window ordered out while its view keeps being notified (a live feed behind a window closed to the menu bar) wakes
+# its process at most 5 times a second and draws its last notify when shown again. Its own main (AppKit wants the main
+# thread); one window without focus; needs a display.
+name = "hidden_wake"
+path = "tests/hidden_wake.rs"
+harness = false
+# Behind the gate (as idle_wakeups): a default `cargo test` of the kit never opens its window, and on a fork pin
+# without hidden-wake it FAILS by design.
+test = false
+
+[[test]]
+# The gallery launched in the background is an Accessory app from its first moment and its focus check reads the
+# frontmost pid, not NSApp.isActive (main thread, like window_policy).
+name = "gallery_focus"
+path = "tests/gallery_focus.rs"
+harness = false
+
+[[test]]
+# A closed window, its content view and its Metal layer are freed before the next window opens (the kit's wake after a
+# close), against a control run with the wake off (main thread, like window_policy).
+name = "close_release"
+path = "tests/close_release.rs"
+harness = false
+
+[[test]]
+# A surface3d view stays on its element through window resizes (the layer's frame read back from AppKit against the
+# element's bounds, its drawable against the bounds in pixels) and its frames make no picture copy (the copywatch,
+# injected into a child of this test; a readback canary must be counted). Its own main (AppKit wants the main thread);
+# opens windows without focus. The native gate runs it.
+name = "surface3d"
+path = "tests/surface3d.rs"
+harness = false
+required-features = ["view3d"]
+
+[[example]]
+# The native-view seam's first experiment, a 3-page PDF in PDFView under a file pane's chrome with a deferred menu over
+# it (the frame-sync and overlay rule, live, on a Mac with a display).
+name = "native_view_probe"
+path = "examples/native_view_probe.rs"
+required-features = ["native-view"]
+
+[[example]]
+# The Glyph's orb (its classic disc) ported to WGSL on surface3d, a GPUI card above it; measured beside the WebKit-child
+# orb.
+name = "orb3d"
+path = "examples/orb3d/main.rs"
+required-features = ["view3d"]
+# its tests (the page's noise field byte for byte, the drive's rest) run with the kit's
+test = true
+
+[[test]]
+# A scene built on its view's producer thread (`Surface3d::open_on_producer`): a scene holding an `Rc` (not `Send`)
+# draws and rests beside a `Send` one through `open_with`, and a builder that panics stops only its own view. Its own
+# main (AppKit wants the main thread); one window without focus. Needs a screen that draws (a locked or sleeping screen
+# is BLOCKED, exit 3), so `cargo test` leaves it out: run it by name, `cargo test --release --features view3d --test
+# surface3d_producer`.
+name = "surface3d_producer"
+path = "tests/surface3d_producer.rs"
+harness = false
+test = false
+required-features = ["view3d"]
+
+[[example]]
+# Explicit float source evidence and a bounded, profile-aware compositor capture subject.
+name = "surface3d-color"
+path = "examples/surface3d-color.rs"
+required-features = ["view3d"]
+
+[[test]]
+# The show's model properties headless: the fox framed at the on-screen rows' sizes, lighting off and on, and its sway
+# sampled at 12 fps (movesWhenPlaying, noTeleport, staysInView), every property with its canary. No window: what
+# surface3d's and surface3d_producer's framing case checks before they open theirs.
+name = "show_framing"
+path = "tests/show_framing.rs"
+required-features = ["view3d"]
+
+[[test]]
+# The shader charts' visual states (`view3d::chart` drawn off screen: the forecast, the heatmap, and card.v1 chart.v1
+# bars, stacked bars, lines, an area, steps and a sparkline) against tests/visual/chart/metal-darwin, one pipeline per
+# device and format, and each kind at rest after its wipe. No window; part of the native gate's headless half.
+name = "chart_gate"
+path = "tests/chart_gate.rs"
+required-features = ["view3d"]
+test = false
+
+[[test]]
+# Sharp text and vectors in a surface3d frame off screen: a tilted and a zoomed label by Slug and by the coverage mask,
+# lyon's fills and strokes flat and tilted, vello_gpu's (feature `vello`), each route's 10-90 % edge width held to 1.3
+# px and the ground outside the paths unchanged, against tests/visual/sharp/metal-darwin. No window; part of the native
+# gate's headless half.
+name = "sharp_vectors_gate"
+path = "tests/sharp_vectors_gate.rs"
+required-features = ["view3d"]
+test = false
+
+[[test]]
+# Palette, LUT and colormap looks side by side (`surface3d::palette_pass` over `surface3d::test_card`) off screen: the
+# showcase palettes tile's six sheets against tests/visual/palette/metal-darwin, the identity panel held to the card's
+# CPU twin and every P3 twin apart from its sRGB ink. No window; part of the native gate's headless half.
+name = "palette_gate"
+path = "tests/palette_gate.rs"
+required-features = ["view3d"]
+test = false
+
+[[test]]
+# The setup widgets (`checklist::gallery`: a step rail, download bars, a grouped checklist) headless on Metal against
+# tests/visual/kit-setup/metal-darwin (at rest, a detail open, a fix pressed, a step focused), and their tree: every
+# control named, waiting steps off the Tab order, 0 frames asked at rest. Part of the native gate.
+name = "setup_kit_gate"
+path = "tests/setup_kit_gate.rs"
+test = false
+
+[[test]]
+# `vulpine_gpui_components::activity` drawn headless: settled glyphs and Reduce Motion schedule no step timer and ask no
+# frame; a working glyph schedules one 80 ms timer, never a frame loop. `activity_sheet` (ignored, by name) writes the
+# gallery still and the fleet rows; `activity_reel` (ignored, by name) films the board on the capture kit.
+name = "activity_gate"
+path = "tests/activity_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[[test]]
+# The LED matrix and its status pill headless: a still or reduced tour asks no frame, a playing one one step timer;
+# `led_sheet` and `led_reels` (ignored, by name) write the stills and the today | new films' frames.
+name = "led_pill_gate"
+path = "tests/led_pill_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[[test]]
+# A list row that leaves as dust (`dust`) headless: a row at the end of its run leaves the list as if it had never been
+# there, the front hides the row from its left and spares its right, a frame asks the next only while a row is under way
+# and paints at most 900 quads a row; `dust_stills` and `dust_reel` (ignored, by name) write the stills and the today |
+# new films' frames. Nothing blessed.
+name = "dust_gate"
+path = "tests/dust_gate.rs"
+required-features = ["dust", "gate-capture"]
+test = false
+
+[[test]]
+# A card washed in light when its state changes (`holo`) headless: the first state and a card at rest draw no dot and
+# ask no frame, a change washes the card inside its corners and ends drawn as the plain card, a frame asks the next only
+# while a wash is under way, Reduce Motion lands a change at once; `holo_stills` and `holo_reel` (ignored, by name)
+# write the stills and the today | new films' frames. Nothing blessed.
+name = "holo_gate"
+path = "tests/holo_gate.rs"
+required-features = ["holo", "gate-capture"]
+test = false
+
+[[test]]
+# The arc knob and the risk-tiered confirm drawn headless: a real pointer drag is one edit, a lost mouse-up commits once
+# at the next press, Escape restores the start, and the knob asks no frame at rest. `controls_stills` and
+# `controls_reel` (ignored, by name) write the stills and the reel's frames (feature `capture`).
+name = "controls_gate"
+path = "tests/controls_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[[test]]
+# The risk card and the knob driven through the window: Return answers only the focused button, a High card
+# takes only Cmd+Return, a stuck drag ends on a buttonless move or a press elsewhere, steps on the step grid.
+name = "controls_review_gate"
+path = "tests/controls_review_gate.rs"
+test = false
+
+[[test]]
+# `vulpine_gpui_components::wave_edge` drawn headless: the orb Halo's rim and a chip ripple while a voice speaks and ask
+# for frames, then settle and ask none (three draws, the next-frame callbacks counted); Reduce Motion asks none while it
+# would ripple; the switch-off plays out and asks none after. No golden frames. `wave_edge_sheet` (ignored, by name)
+# writes the ripple strip, the switch-off strip and the frame times; `wave_edge_reel` (ignored, by name) films the
+# reel's frames on the capture kit (feature `capture`).
+name = "wave_edge_gate"
+path = "tests/wave_edge_gate.rs"
+required-features = ["wave-edge", "gate-capture"]
+test = false
+
+[[test]]
+# The segmented strip's liquid indicator drawn headless: at rest it asks nothing and paints no goo, a pick slides as goo
+# and rests on the plain strip pixel for pixel, Reduce Motion crossfades without travel. `goo_gpu_cost` (ignored) times
+# the goo pass; `goo_strip_reel`, `goo_morph_reel` and `goo_stills` (ignored, by name) film the strip, the pill-to-sheet
+# morph and the two chips apart / bridged on the capture kit. Nothing is blessed. Shares tests/goo_strip_kit/mod.rs with
+# goo_drag_gate.
+name = "goo_gate"
+path = "tests/goo_gate.rs"
+required-features = ["goo", "gate-capture"]
+test = false
+
+[[test]]
+# The liquid strip under the pointer, a frame after every event: a drag's fill tracks the pointer and the release picks
+# the nearest segment once (between two segments too), a lost release (a move with no button held, Escape) ends the drag
+# without a pick, and two copies of one strip at two offsets each slide under their own segments.
+name = "goo_drag_gate"
+path = "tests/goo_drag_gate.rs"
+required-features = ["goo", "gate-capture"]
+test = false
+
+[[test]]
+# The activity wave drawn headless. Down it asks nothing; up it asks frames only while its spring slides, then one 30 Hz
+# tick timer a draw, its picture held inside a tick; down again it rests; Reduce Motion snaps it and asks nothing.
+# `wave_band_reel` (ignored, by name) films it on the capture kit.
+name = "wave_band_gate"
+path = "tests/wave_band_gate.rs"
+required-features = ["wave-band", "gate-capture"]
+test = false
+
+[[test]]
+# The listening glow drawn headless on Metal: silence asks nothing and paints nothing, a voice asks frames then comes to
+# exact rest, the GPU's pixels are the CPU twin's, Reduce Motion holds the beam still. `aura_reel` and `aura_stills`
+# (ignored, by name) film a spoken turn and the five levels on the capture kit.
+name = "aura_gate"
+path = "tests/aura_gate.rs"
+required-features = ["aura", "gate-capture"]
+test = false
+
+[[test]]
+# The thinking lattice as GPUI dots drawn headless: at rest it draws the dim lattice once and asks nothing, the
+# model at work asks a frame every draw and then the fade comes to exact rest (the rest picture back), and Reduce
+# Motion draws one still frame per change. `phone_band_reel` (ignored, by name) films a phone's Talk band: the
+# listening dots and the lattice through one turn.
+name = "lattice_dots_gate"
+path = "tests/lattice_dots_gate.rs"
+required-features = ["lattice-dots", "aura", "gate-capture"]
+test = false
+
+[[test]]
+# The listening glow through a dot screen drawn headless: silence asks nothing, a voice draws round dots with the ground
+# between their rows, the dots rest exactly, Reduce Motion holds them still. `dots_reel` and `dots_stills` (ignored, by
+# name) film today (the soft glow) and new (the dots) on the capture kit.
+name = "aura_dots_gate"
+path = "tests/aura_dots_gate.rs"
+required-features = ["aura", "gate-capture"]
+test = false
+
+[[test]]
+# The glow's lobes follow the reply's and the mic's real bands, the mic's over a floor per band; the user's syllables
+# pulse it while listening; a pulse on spectrum-raised lobes is no flash.
+name = "aura_bands_gate"
+path = "tests/aura_bands_gate.rs"
+required-features = ["aura", "gate-capture"]
+test = false
+
+[[example]]
+# Every look drawn off screen, one digest per still, so a build before the looks moved into libs/gpui/gpui-looks and one
+# after compare byte for byte on one Mac.
+name = "look_stills"
+path = "examples/look_stills.rs"
+required-features = ["view3d", "effect"]
+
+[[example]]
+# What a shader chart costs to open, a pipeline per chart against the device's one.
+name = "chart_bench"
+path = "examples/chart_bench.rs"
+required-features = ["view3d"]
+
+[[example]]
+# Each sharp-text and vector route's edge width, GPU ms and first-frame cost, off screen; with `vello`, vello_gpu's
+# route too.
+name = "sharp_vectors_bench"
+path = "examples/sharp_vectors_bench.rs"
+required-features = ["view3d"]
+
+[dependencies]
+# gpui-kit (crates.io: gpui-component, Longbridge) 0.10.0 on its `gpui-fast` feature: gpui-fast replays a reused
+# cached view's accessibility nodes (src/fast/a11y.rs), which gpui-pre drops. gpui is declared through gpui-fast, the
+# package the kit's `gpui-fast` feature draws with, so Cargo builds one copy of gpui::App for the windows.
+# gpui-component still compiles gpui-pre (a plain dependency of it), unused. gpui-fast 0.1.17 from vulpine's fork (the
+# workspace's [patch.crates-io]) and gpui-component 0.10.0 move together: both build on the gpui-pre crates at 0.3.12.
+gpui = { package = "gpui-fast", version = "=0.1.17" }
+# gpui_platform (gpui-fast-platform) is declared per target below. `default-features = false` changes nothing on the
+# published crate (it has no default features); with a patch that moved gpui-pre behind a default `gpui-pre`
+# feature it would drop gpui-pre.
+gpui-component = { version = "=0.10.0", default-features = false, features = ["gpui-fast"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+raw-window-handle = "0.6"
+# `appkit`, the NSWindow behind a GPUI window (frame_mover's moves, edr's headroom read).
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["appkit"] }
+# The looks layer: colors, the dither rules, the EDR math, LUTs and palettes always; the subtree effect with `effect`,
+# the post passes with `view3d`. Callers name vulpine_gpui_looks (the kit's re-exports ended, C3).
+vulpine-gpui-looks = { path = "../gpui-looks" }
+# `image` itself (the version GPUI links, no codec) is always on: the `atlas::rekeyed` builds a RenderImage's frames.
+# The baselines' PNG codec and their sha256 are vulpine-gpui-gate's.
+image = { version = "=0.25.10", default-features = false }
+# `view3d` (`surface3d`): a wgpu view on gpui-fast's window composition (src/view3d.rs). wgpu at the pin, Metal and WGSL
+# only; the CAMetalLayer it presents into (objc2-quartz-core at the version GPUI and wgpu-hal link);
+# vulpine-gpui-motion's `Wake` is a scene's answer for its next frame. Off by default: a window that draws no 3D links
+# none of it.
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"], optional = true }
+# The label atlas's packer: one cell a string, freed one by one when the atlas fills. The version gpui-fast's own atlas
+# already links (no new package in Cargo.lock).
+etagere = { version = "=0.2.15", optional = true }
+# Surface3d's vector paths (src/view3d/mesh_paths.rs): lyon's fill and stroke tessellators, the version gpui-fast
+# already links (no new package in Cargo.lock).
+lyon = { version = "=1.0.19", optional = true }
+# Linebender's GPU vector renderer on the kit's wgpu 30.0.1 (src/view3d/vello_layer.rs), with no text (glifo) and none
+# of wgpu's default backends; Apache-2.0 OR MIT.
+vello_gpu = { version = "=0.3.0", default-features = false, features = ["wgpu", "std"], optional = true }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "CALayer",
+  "CAMetalLayer",
+  "objc2-core-foundation",
+], optional = true }
+# Surface3d's cross-queue handoff (src/view3d/handoff.rs): an MTLSharedEvent and a foreign MTLTexture handed to
+# wgpu-hal's Metal hooks. The version and a subset of the features wgpu-hal 30.0.1 already links (no new package in
+# Cargo.lock, no new code compiled).
+objc2-metal = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "MTLDevice",
+  "MTLEvent",
+  "MTLResource",
+  "MTLTexture",
+], optional = true }
+vulpine-gpui-motion = { path = "../gpui-motion", optional = true }
+# Surface3d's labels shape and rasterize their words with CoreText (src/view3d/labels.rs), at the versions font-kit
+# already links for GPUI's text (no new package in Cargo.lock).
+core-text = { version = "=21.0.0", optional = true }
+core-graphics = { version = "=0.24.0", optional = true }
+core-foundation = { version = "=0.10.1", optional = true }
+
+# Each surface3d pass timed on the GPU and named (src/view3d/profile.rs). wgpu-profiler 0.28.0 (Wumpf, MIT OR
+# Apache-2.0), the version ruffle runs on this wgpu (30.0.1), without its tracy and puffin features; its other
+# dependencies (parking_lot 0.12, thiserror 2) are already in Cargo.lock.
+wgpu-profiler = { version = "=0.28.0", optional = true }
+
+# Script visuals' sandbox is the app edge's, and the shader host that asks it too.
+
+# The kit's native half by target, so libs/gpui/gpui-cards builds for wasm32-unknown-unknown as the Glyph links it (the
+# blockers 2 to 4). The macOS graph is unchanged: the same packages and features, the same Cargo.lock.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# `font-kit`: the macOS text system (without it nothing draws text).
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", features = ["font-kit"] }
+# The gateway client is the app edge's; the gallery's Gateway status reads a `gallery::Link` the app wires in.
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+# Single-threaded on wasm: the default `multithreaded` reaches only gpui-fast-web, where it wants wasm atomics and a
+# nightly build-std (the blocker 1). Declared apart from the native one, so the lock (and every window's) keeps
+# wasm_thread and nothing changes for a native build.
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The NSWindow calls GPUI does not make (the window number, the no-focus float), at the versions GPUI links.
+objc2 = "=0.6.5"
+# The status item, menus, panels, events, images and the running application went with the shell
+# (libs/gpui/gpui-mac-shell); the kit keeps the window moves, the screen's gamut and headroom, the contrast read and the
+# occlusion state.
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "NSGraphics",
+  "NSResponder",
+  "NSScreen",
+  "NSView",
+  "NSWindow",
+  "NSWorkspace",
+] }
+# The clip's bytes and words (src/clip.rs), the camera's names, the drawable sizes and the idle test's workspace
+# notification, at the versions GPUI already links (no new package in Cargo.lock).
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "NSData",
+  "NSGeometry",
+  "NSNotification",
+  "NSObject",
+  "NSString",
+] }
+block2 = "=0.6.2"
+# GPUI's Metal renderer, the copy every window links (a commit on the voidfab/gpui-fast fork): the kit flips its
+# wide-gamut switch (src/wide_gamut.rs), and vulpine-gpui-gate's headless gate shapes text with its macOS text system
+# (`font-kit`, as gpui-fast-platform builds it). Always linked before through gpui-fast-platform: no new package.
+gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", features = ["font-kit"] }
+
+[features]
+# `vulpine_gpui_components::view3d` (`surface3d`), a 3D view in one call (wgpu on GPUI's own MTLDevice, presented into a
+# CAMetalLayer on gpui-fast's composition surface, frames woken by the scene).
+view3d = [
+  "vulpine-gpui-surface/metal",
+  "vulpine-gpui-looks/passes",
+  "dep:wgpu",
+  "dep:etagere",
+  "dep:lyon",
+  "dep:objc2-quartz-core",
+  "dep:objc2-metal",
+  "dep:vulpine-gpui-motion",
+  "dep:core-text",
+  "dep:core-graphics",
+  "dep:core-foundation",
+  # Wgpu takes a parsed naga module (`ShaderSource::Naga`), so `surface3d::shaders` can time naga's front end apart from
+  # wgpu's validation and give Metal a source it has not cached (the shader receipt's cold run).
+  "wgpu/naga-ir",
+]
+# GPUI's headless test context (TestAppContext, `Window::simulate_next_frame`, the layout counters) for a window's own
+# tests: a window turns it on in its [dev-dependencies], so its release build never links it and there is still one
+# gpui.
+test-support = ["gpui/test-support"]
+# `vulpine_gpui_components::metal::text`: liquid metal inside a text's glyphs, the "New" badge and the text reflection;
+# CoreText rasterizes the glyphs (the versions surface3d's labels already link: no new package).
+metal-text = ["dep:core-text", "dep:core-graphics", "dep:core-foundation"]
+# The subtree effect (`vulpine_gpui_looks::effect`), a shader look (ASCII, CRT) over any subtree, its motion on
+# vulpine-gpui-motion. The kit paints the look's sentinels; only a gpui-fast-apple built with the shader-effect commit
+# on the voidfab/gpui-fast fork and its `vulpine-effect` feature draws them (the published renderer draws the subtree
+# plain). Cargo refuses a feature a dependency lacks even when it is off, so the kit cannot name
+# `gpui_apple/vulpine-effect` itself: a window that draws looks depends on gpui-fast-apple with that feature (a commit
+# of vulpine's gpui-fast fork, which every window links through its [patch.crates-io]) and turns on `effect-renderer`,
+# which only tells `effect::renderer_applies()` so (the harness's `patched` feature does both).
+effect = ["dep:vulpine-gpui-motion", "vulpine-gpui-looks/effect"]
+effect-renderer = ["effect", "vulpine-gpui-looks/effect-renderer"]
+# `vulpine_gpui_components::transition` (the reduced-motion read on macOS dropped the page fade) and `look_handover`,
+# the window transition's covers on vulpine-gpui-motion's stepper.
+transition = ["dep:vulpine-gpui-motion", "vulpine-gpui-motion/macos"]
+# A dropdown's menu can be frosted glass (vulpine-gpui-surface's backdrop blur, which needs the pinned voidfab/gpui-fast
+# backdrop-blur commit, vulpine-0.1.17-3 or later: a window on an older pin leaves this off).
+frost = ["vulpine-gpui-surface/backdrop-blur"]
+# Vulpine-gpui-surface's one-physical-pixel hairlines and the system's look for glass panels. Plain forwards (after the
+# C3): the kit re-exports neither module; callers name vulpine_gpui_surface's own.
+hairline = ["vulpine-gpui-surface/hairline"]
+system-look = ["vulpine-gpui-surface/system-look"]
+# `vulpine_gpui_components::continuous` draws superellipse (continuous) corners through gpui-fast's corner smoothing
+# (the pinned fork carries it since vulpine-0.1.17-5); without it the face is `.rounded`'s circular corner. The Admin
+# turns it on. No dependency of its own, so turning it on changes no lockfile.
+continuous-corners = []
+# Vulpine-gpui-surface's native content views (`vulpine_gpui_surface::appkit::native_view`) (PDFView, AVPlayerView,
+# QLPreviewView on an element's bounds, a per-kind action allowlist); the conversation window's file pane turns it on.
+native-view = ["vulpine-gpui-surface/native-view"]
+# A host's Lottie mark beside a card's "Reading…" (src/reading_mark.rs), on vulpine-gpui-surface's vector player
+# (dXn.VectorAnimation's MIT OR Apache-2.0 scene model, vendored under libs/gpui/vendor/).
+vector-mark = ["vulpine-gpui-surface/vector"]
+# `vulpine_gpui_components::wave_edge`, a shape whose edge ripples like water with a voice's level and a chip's CRT
+# switch-off (vulpine-gpui-motion's `ripple`), after earwig (MIT, LICENSE-earwig).
+wave-edge = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::goo`, pieces that merge like liquid under crisp content (one SDF smooth-union pass on the
+# in-frame painter) and the segmented strip's liquid indicator, on vulpine-gpui-motion's `goo`; after liquid-gooey (MIT,
+# LICENSE-liquid-gooey).
+goo = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::path_motion`, vulpine-gpui-motion's morphs (the seven-shape thinking mark, the wavy bar) and
+# write-on painted with GPUI paths.
+path-motion = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::wave_band`, the activity wave (vulpine-gpui-motion's spring, tick and ballistics).
+wave-band = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::aura`, the listening glow (vulpine-gpui-looks' aura on the in-frame painter, driven by
+# vulpine-gpui-motion's voice_env).
+aura = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::lattice_dots`, the thinking lattice (vulpine-gpui-looks' `lattice`) drawn as GPUI dots on
+# every target, 0 frames at rest. No dependency of its own.
+lattice-dots = []
+# `vulpine_gpui_components::wave_stage`, the wave transition (vulpine-gpui-motion's wavefront drawn on the in-frame
+# painter's own pass from a copy of the page left and the page come to), after distortion-waves (MIT,
+# LICENSE-distortion-waves).
+wave-stage = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::presence` animates (enter and exit of the dropdown's menu and the confirm card, the table
+# rows' 150 ms hover fade) on vulpine-gpui-motion's `presence`; without it each lands at once. The Admin turns it on.
+presence = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::dust`, a list row that leaves as dust (vulpine-gpui-motion's `dust`, on the fades' clock, so
+# `presence` too).
+dust = ["presence"]
+# `vulpine_gpui_components::holo`, a card washed in light when its state changes (vulpine-gpui-motion's `holo`, on the
+# fades' clock, so `presence` too).
+holo = ["presence"]
+# A script visual's 3D scene in a view, `view3d::prims` (3D primitives with an orbit camera) and the `Motion` a script
+# picture shares. The visual.v1 shader host (`shadertoy`, a model's Shadertoy-style GLSL fragment shader) is the app
+# edge's (beside vulpine's compiler); its naga module input is `view3d`'s `wgpu/naga-ir`. The kit links no compiler.
+visual = ["view3d"]
+# The profile mode, every view3d pass timed and named (the engine's profile, wgpu-profiler 0.28): devices ask for
+# timestamps, a view's `pass_profile` reads its last frame's passes. Off in every shipped build (the timer queries cost
+# a little each pass); a host's own `profile` feature turns it on.
+profile = ["view3d", "dep:wgpu-profiler", "vulpine-gpui-surface/profile", "vulpine-gpui-looks/profile"]
+
+# `view3d::vello_layer`, a vello_gpu 2D scene drawn into a 3D view's frame (LoadOp::Load).
+vello = ["view3d", "dep:vello_gpu"]
+# The kit gallery's `--web` panel (examples/kit-gallery.rs), forwarding to the vulpine-gpui-mac-shell dev-dependency's
+# `webpanel` (the web panel was the kit's `webpanel`). Examples only, off by default.
+gallery-web = ["vulpine-gpui-mac-shell/webpanel"]
+# The kit's two gate switches, tests only, forwarding to its dev-dependency libs/gpui/gpui-gate. `gate-capture`: the
+# capture kit (was the kit's `capture`), for the tests and films that record frames. `gate-draw-occluded`: the gpui-fast
+# fork's `draw-occluded` commit compiled in (was the kit's `test-draw-occluded`), so VULPINE_TEST_DRAW_OCCLUDED=1 keeps
+# a window drawing while macOS reports it occluded (tests/draw_occluded.rs on a private virtual display). Off by
+# default: a kit test builds no switch it did not ask for.
+gate-capture = ["vulpine-gpui-gate/capture"]
+gate-draw-occluded = ["vulpine-gpui-gate/test-draw-occluded"]
+
+[dev-dependencies]
+# The labeled-node rule's compile-fail test (tests/ui/).
+trybuild = "1"
+# The native gate, the kit's own, for the kit's tests and examples (the gate's tests are `test = false`: run by name, as
+# the native gate and the show rows do). A dev-dependency only, so a window that builds the kit never builds the gate;
+# without its `kit` feature, so a unit test links one copy of the kit (two would register the kit's actions twice and
+# GPUI would refuse the app): the tests set the kit up themselves (`test_gate::headless`, tests/support/headless.rs).
+# Only `gate`, what the kit's gate tests needed before the change (every one asked for `gate`): the capture kit and the
+# draw-while-occluded switch stay opt-in (`gate-capture`, `gate-draw-occluded`), so hidden_wake and idle_wakeups build
+# the GPUI they built before the change (with the switch compiled into every kit test, one Mac's hidden-wake row went
+# from ~27 ms back to 262 to 813 ms).
+vulpine-gpui-gate = { path = "../gpui-gate", features = ["gate"] }
+# The macOS app shell (libs/gpui/gpui-mac-shell, the kit's own) for the tests and examples that open real windows: the
+# Accessory app, the window number, the focus read, the wake after a close. A dev-dependency only; without its
+# `webpanel` the shell does not link the kit, so a unit test links one copy of it.
+vulpine-gpui-mac-shell = { path = "../gpui-mac-shell" }
+# The chart cost test's sha256 of a capture (src/view3d/chart_cost_tests.rs), at the gate's version (no new package).
+sha2 = "=0.10.9"
+# The upscale tests wait on a validation scope; the lib itself no longer blocks on one (the shader host that did is the
+# app edge's), so the kit links pollster for its tests only.
+pollster = "=0.4.0"

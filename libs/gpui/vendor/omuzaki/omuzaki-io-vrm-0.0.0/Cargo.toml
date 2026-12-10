@@ -1,0 +1,22 @@
+# Normalized by vulpine from Cargo.toml.orig: omuzaki's workspace fields written out, rust-version 1.97 (it builds
+# unchanged on the library's 1.98.1), siblings by their vendored folders; dev-dependencies, build-dependencies, benches,
+# lints and metadata dropped (upstream's tests are not vendored).
+[package]
+name = "omuzaki-io-vrm"
+description = "VRM 1.0 and 0.x importer and exporter (meta, humanoid, expressions, spring bones, constraints, MToon) against omuzaki-io-api (spec v3 §27 EX-01)."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dazsel/omuzaki"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+omuzaki-core = { path = "../omuzaki-core-0.0.0" }
+omuzaki-gltf = { path = "../omuzaki-gltf-0.0.0" }
+omuzaki-io-api = { path = "../omuzaki-io-api-0.0.0" }

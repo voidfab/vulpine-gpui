@@ -1,0 +1,24 @@
+# Vendored from dXn.VectorAnimation (MIT OR Apache-2.0; README.md beside this folder): upstream's manifest is
+# Cargo.toml.orig. Normalized for the GPUI library: the workspace's fields written out, the siblings named by their
+# vendored folders, versions matched to the library's lock, lints, tests and metadata dropped.
+[package]
+name = "dxn_vector_animation"
+description = "Animated vector graphics: one scene model for animated SVG and Lottie, sampled at any time"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dXnSix/dXn.VectorAnimation"
+publish = false
+
+[features]
+default = []
+# Serialization of scenes (the compiled `.vector-animation.json` format).
+serde = ["dep:serde", "dep:base64", "dep:serde_json"]
+
+[dependencies]
+base64 = { version = "0.22.1", optional = true }
+kurbo = { version = "0.13.1", default-features = false, features = ["std"] }
+serde = { version = "1.0.229", features = ["derive", "rc"], optional = true }
+serde_json = { version = "1.0.154", optional = true }
+thiserror = "2.0.21"

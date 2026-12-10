@@ -1,0 +1,75 @@
+[package]
+name = "vulpine-gpui-scene3d-live2d"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "The Live2D loader of the GPUI library's renderers layer: a Live2D model (a .model3.json, its .moc3 and PNG pages) read by A.R.I.A's vendored MIT model core and drawn as a 3D-surface scene with pages, masks and blends, and a 2D puppet, both driven by the avatar puppeting contract; no Cubism code"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace (amended): libs/gpui/gpui-library is its root, holding the one Cargo.lock, the
+# one gpui-fast pin and the one [patch]. The renderers layer's Live2D loader, on the engine (libs/gpui/gpui-surface),
+# the core (libs/gpui/gpui-scene3d) and the glTF/VRM loader's avatar puppeting contract
+# (libs/gpui/gpui-scene3d-gltf-vrm's `avatar`, the same layer). It was the kit's `surface3d::{live2d, puppet2d}`
+# (feature `live2d`). A.R.I.A's MIT model core, no Cubism Core and no Cubism Framework code (LICENSE-aria). No
+# vulpine type, no look (the looks' tests draw it: vulpine-gpui-looks' dev-dependency).
+
+[lib]
+name = "vulpine_gpui_scene3d_live2d"
+path = "src/lib.rs"
+
+[[example]]
+# The Live2D scene's GPU ms per pass, its CPU draw and posing ms and its load ms, still against alive, off screen;
+# `--shots DIR` writes PNG stills of the fox's (or a local model's) states.
+name = "live2d_bench"
+path = "examples/live2d_bench.rs"
+required-features = ["profile"]
+
+[[example]]
+# The built-in fox face's stills (each state, before and after), an idle-then-talk strip and its per-frame GPU and CPU
+# cost at 1x and 2x, off screen.
+name = "vulpi_sheet"
+path = "examples/vulpi_sheet.rs"
+required-features = ["profile"]
+
+[[example]]
+# The 3D models drawn off screen (the Meshy tile's spheres, the Khronos fox's clips, the tail, the puppet2d fox, the
+# Live2D fixtures, the camera's framing numbers), one digest per still, so a build before a renderer moves and one after
+# compare byte for byte on one Mac. The kit's; it reads the Meshy scene through the glTF/VRM loader's `meshy` (a
+# dev-dependency).
+name = "scene3d_stills"
+path = "examples/scene3d_stills.rs"
+
+# macOS only, as the engine's Metal surface is (the kit's `surface3d` never built elsewhere): on every other target the
+# crate is empty, so the library's iOS row builds it with nothing in it.
+[target.'cfg(target_os = "macos")'.dependencies]
+# The engine's device, frame and off-screen render (the kit's `surface3d` turned on `metal`).
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"] }
+# The 2D-puppet trait (`vulpine_gpui_scene3d::puppet`) the fox's handle implements.
+vulpine-gpui-scene3d = { path = "../gpui-scene3d" }
+# The avatar puppeting contract (`avatar`: the picks, the ease, the gaze, the face overrides) every avatar scene
+# consumes; the loader's default features only (no omuzaki).
+vulpine-gpui-scene3d-gltf-vrm = { path = "../gpui-scene3d-gltf-vrm" }
+# The vulpi face's easing (`vulpine_gpui_motion::easing`).
+vulpine-gpui-motion = { path = "../gpui-motion" }
+# A.R.I.A's MIT model core (NekoUnix, unpublished), vendored at libs/gpui/vendor/aria (its README): the moc3 parser and
+# its Rust evaluator, no Cubism Core and no Cubism Framework code. Its anyhow and bytemuck are already in the library's
+# lock.
+aria-model-core = { path = "../vendor/aria/aria-model-core-0.37.0-alpha.1" }
+# Three files of A.R.I.A's aria-core (MIT), vendored unchanged beside it: the physics3 particle-chain solver and the
+# motion3 curve player the scene steps (libs/gpui/vendor/aria/README.md).
+aria-core = { path = "../vendor/aria/aria-core-0.37.0-alpha.1" }
+# A model's PNG pages (the version GPUI links; only its PNG decoder).
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+# A model's .model3.json, physics3, motion3, exp3 and pose3 files.
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# scene3d_stills reads the Meshy tile's spheres and the Khronos fox (the loader's `meshy` and `fixture`).
+vulpine-gpui-scene3d-gltf-vrm = { path = "../gpui-scene3d-gltf-vrm", features = ["meshy", "fixture"] }
+
+[features]
+# The engine's profile mode (every pass timed and named), for the two benches.
+profile = ["vulpine-gpui-surface/profile"]

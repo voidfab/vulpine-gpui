@@ -1,0 +1,176 @@
+[package]
+name = "vulpine-gpui-orb-styles"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# src/backdrop/ (its WGSL scenes and the window spring) is ported from design-language (Apache-2.0): those files stay
+# Apache-2.0 under their own notice (LICENSE-design-language), so the expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
+workspace = "../gpui-library"
+description = "Voice-orb styles as data: WGSL fragments with a param schema and per-state presets reading input and output energy, a driver with integrated rate clocks on spring motion, the classic disc, orbkit's fourteen MIT originals and dotted thinking orbs"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace, in the looks layer: libs/gpui/gpui-library is its root, holding the
+# one Cargo.lock, the one gpui-fast pin, the one [patch] and the browser module's `web` profile. No vulpine
+# types, path dependencies only.
+
+[lib]
+name = "vulpine_gpui_orb_styles"
+path = "src/lib.rs"
+
+[features]
+# `render::StyleRenderer`: a style drawn with wgpu, at the version and features the kit links (the kit's
+# surface3d), so a window on the kit adds no package.
+wgpu = ["dep:wgpu"]
+# Every style's 64 px still (`still_png`), for a picker (the GPUI Admin's Glyph section).
+stills = []
+# The styles for a browser (`web`: a C-ABI over the public API). No dependency, no binding generator.
+web = []
+
+[[example]]
+# Every style's GPU ms and its picture in each state, headless.
+name = "style_cost"
+path = "examples/style_cost.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The marks' stills at 96 and 24 points, their sheet and cost, and (--reel) a gem through a turn.
+name = "mark_sheet"
+path = "examples/mark_sheet.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# Every style in every face through `OrbFace` under Reduce Motion, headless: the reference pictures a host's own capture
+# is compared with.
+name = "face_sheet"
+path = "examples/face_sheet.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# One style through a scripted timeline (idle, listening, thinking, speaking, the mic off) on a fixed 60 Hz clock, every
+# frame headless.
+name = "style_clip"
+path = "examples/style_clip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Iris waking through the hex iris shutter, each voice state, the speaking pulse and sleep, on a fixed 60 Hz clock
+# (frames, strips), then each state's GPU ms per frame and the frames drawn at rest.
+name = "iris_reel"
+path = "examples/iris_reel.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# Follow-ups: the shutter under the ring against the eyelids, the centred gaze against the thinking wander, and the Iris
+# lab's surfaces, moods, moves and effects, with GPU ms per case.
+name = "iris_lab"
+path = "examples/iris_lab.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Iris alive in every state: the state flow, every transition, interrupts, the target-lock splines, the thinking
+# pupil A/B and the mood tints, with GPU ms per state and the frames drawn at rest.
+name = "iris_alive"
+path = "examples/iris_alive.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# Every style walked through every state a person sees (asleep, the wake, the wake word, listening, thinking, speaking,
+# idle, the mic off, small) as a host composes it, a contact sheet and the motion per state measured on the pictures
+# (change per frame, holds, the entry into each state).
+name = "orb_review"
+path = "examples/orb_review.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# Looks side by side in a quiet room (idle, then listening with nobody talking), a grid of frames for the capture kit's
+# film.
+name = "quiet_room"
+path = "examples/quiet_room.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Iris beside what it was (its base shader from src/fixtures/iris_before_motion) through a quiet room and the four
+# states, frames for the capture kit's side-by-side film, and a sheet of looks to tell apart.
+name = "look_film"
+path = "examples/look_film.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# A look in four states for each of several knob sets as one sheet, or (--measure) each set's step, breath and
+# together-ness over 40 s of quiet listening.
+name = "look_sweep"
+path = "examples/look_sweep.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The beckon ("Fox raises a hand") through the face at the seconds a person sees it, with motion and under Reduce
+# Motion, against the listening face, as one headless contact sheet.
+name = "beckon_strip"
+path = "examples/beckon_strip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The delight beat's pictures: at idle, under Reduce Motion and asked while listening, as one contact sheet.
+name = "delight_strip"
+path = "examples/delight_strip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Chladni sand look from a synthetic level and pitch track (no audio): its 64 px still, the figure each pitch picks
+# and a twelve-frame strip of a speaking face settling.
+name = "sand_strip"
+path = "examples/sand_strip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The sand orb dancing to a synthetic reply clip (a gliding tone, then a voiced vowel) read the way the Glyph reads what
+# plays (a level and `f0::estimate` every 20 ms), as a twelve-frame strip. Nothing is played.
+name = "sand_voice_strip"
+path = "examples/sand_voice_strip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Scope look drawing the reply's real voice, before (the synthesized trace) and after (the edge-triggered waveform
+# and its phase portrait), from a synthetic reply: the 60 fps reel's frames and two stills.
+name = "scope_voice_reel"
+path = "examples/scope_voice_reel.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Ripple and Spectrogram looks from a synthetic voice (no audio): their 64 px stills, a twelve-frame strip
+# of a speaking face and larger stills to look at.
+name = "ripple_strip"
+path = "examples/ripple_strip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The Spectrogram look from a real band tap of synthetic reply audio (a two-tone signal, a sweep, a voiced reply through
+# the tap and through the earlier level-and-pitch model), as stills. Nothing is played.
+name = "spectrogram_bands_strip"
+path = "examples/spectrogram_bands_strip.rs"
+required-features = ["wgpu"]
+
+[[example]]
+# The thinking orbs' still sheet (every state at 20, 32 and 64 px, dark and light, 1x and 2x) and each state's motion
+# over eight clocks, on the CPU (no GPU, no window).
+name = "thinking_sheet"
+path = "examples/thinking_sheet.rs"
+
+[[example]]
+# The styled thinking orbs (the dot matrix, loose dots, the classic) as a still sheet at 20, 32, 64 and 128 px, dark and
+# light, 1x and 2x, and a scripted turn's frames a look for the capture kit, on the CPU.
+name = "thinking_turn"
+path = "examples/thinking_turn.rs"
+
+[dependencies]
+# The analytic damped spring every value glides on.
+vulpine-gpui-motion = { path = "../gpui-motion" }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"], optional = true }
+
+[dev-dependencies]
+# wgpu's own naga: every style's WGSL is parsed, validated and translated to Metal in a test.
+naga = { version = "=30.0.1", features = ["wgsl-in", "msl-out"] }
+# The property tests over any style x size x sequence of face events (src/props_tests.rs, src/props_gpu_tests.rs).
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }

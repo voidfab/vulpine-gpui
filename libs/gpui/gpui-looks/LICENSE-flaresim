@@ -1,0 +1,60 @@
+flaresim_ae (https://github.com/ken-eizo/flaresim_ae, the flaresim_ae-main archive at commit db5a601a40 read)
+
+The lens flare pass (src/passes/flare.rs) takes flaresim_ae's ideas (the plain-text .lens prescription format, the
+ghost-pair walk: forward to the second surface, back to the first, forward to the sensor, and the bilinear 2 x 2 splat)
+and writes the optics fresh: no After Effects host code, no CUDA or Metal kernel, no catalog picker. Three of the
+catalog's prescriptions are copied whole (src/passes/flare/tessar-100mm-f4.5.lens, sonnar-100mm-f2.lens,
+nikkor-50mm-f1.2.lens, from upstream/lenses/lens_files; their headers name the patents and the photonstophotos.net
+Optical Bench data they were converted from). flaresim_ae's NOTICE.md, kept whole:
+
+# Third-party notices
+
+## Original FlareSim/Nuke source and lens descriptions
+
+FlareSimAE is derived from the open-source [flaresim_nuke](https://github.com/LocalStarlight/flaresim_nuke) project, which acknowledges the original work of Eamonn Nugent (space55/blackhole-rt) and the Nuke adaptation by Steve Watts Kennedy (LocalStarlight).
+
+Original copyright notices and the full **MIT license** are preserved in [upstream/LICENSE](upstream/LICENSE). Original source, data and provenance are separated in [upstream/](upstream/).
+
+Modifications for Adobe After Effects (SmartFX host adapter, custom lens controls, catalog embedding, CPU/CUDA/Metal postprocessing, tests and other changes) are not represented as unmodified copies of the upstream project. The AE adaptation is unofficial; it has no claim of endorsement or support by the upstream creators or Adobe.
+
+## Adobe After Effects SDK
+
+The After Effects SDK (headers, `AEFX_SuiteHelper.c`, official examples and other Adobe software) is not included here. Users must obtain it separately and comply with Adobe's terms. This repository does not confer rights to distribute Adobe SDK components.
+
+## NVIDIA CUDA Toolkit
+
+The NVIDIA CUDA Toolkit and proprietary runtime components are not included in this source repository. CUDA compilation and runtime distribution follow NVIDIA's applicable licenses.
+
+## Lens prescriptions
+
+The 1,370 `.lens` prescriptions are copied from the upstream lens catalog for compatibility and retained with the original upstream source and license attribution. Lens names are identification labels, not a claim that the corresponding lens manufacturers endorse or verify the simulation.
+
+## Copyright updates
+
+Contributors retain any ownership rights applicable to their contributions and must have the rights needed to submit code under this repository's license. If additional third-party code is included in the future, its copyright and licensing conditions must be recorded here before distribution.
+
+flaresim_ae's licence (its upstream/LICENSE carries the same notice for the original FlareSim and Nuke work):
+
+MIT License
+
+Copyright (c) 2026 Eamonn Nugent (space55/blackhole-rt)
+Copyright (c) 2026 Steve Watts Kennedy (LocalStarlight/flaresim_nuke)
+Copyright (c) 2026 ken-eizo (keneizo/flaresim_ae)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

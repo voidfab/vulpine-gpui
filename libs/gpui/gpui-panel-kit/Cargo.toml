@@ -1,0 +1,66 @@
+[package]
+name = "vulpine-gpui-panel-kit"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "A panel contract for GPUI hosts: a panel is one folder (its manifest, the named JSON feeds it reads and its GPUI view), and a build script registers every folder under a root without an edit to the host's source"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The components layer, GPUI alone like
+# vulpine-gpui-convo-panel: it names no vulpine type and no protocol. A host maps its own data into named JSON feeds and
+# its own theme into [`Tones`]; the Admin is the first host.
+
+[lib]
+name = "vulpine_gpui_panel_kit"
+path = "src/lib.rs"
+
+[features]
+# The view half (the panel, its input, the tones), on by default. With it off the crate is the manifest rules and the
+# folder discovery alone and depends on nothing: what a host's build script takes (`default-features = false`).
+default = ["view", "process"]
+view = ["dep:gpui", "dep:serde_json"]
+# Process panels, a program in any language speaking JSON lines (src/process). The std half; its GPUI half comes with
+# `view`. The frames are decoded off the UI thread (image, on the GPUI pin's copy) from base64.
+process = ["dep:serde_json", "dep:image", "dep:base64", "dep:async-channel", "dep:libc", "dep:sha2"]
+# A panel's probes record where its parts land, for a host's gate (src/probe.rs); off, a probe is nothing. The Admin's
+# `gate` feature turns it on.
+probe = ["view"]
+
+[dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+# A feed's answer: the host's JSON, read by pointer (no host type crosses the contract).
+serde_json = { version = "1", optional = true }
+# A process panel's frames: PNG or JPEG decoded to BGRA (the version GPUI's own image frames are, so a frame is its type).
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"], optional = true }
+base64 = { version = "0.22", optional = true }
+# The reader thread's events into the window's executor (bounded: a panel that outruns the UI waits).
+async-channel = { version = "2.5", optional = true }
+# posix_spawn (a process group of its own, a cleared environment, macOS's responsibility disclaimed), killpg, waitpid.
+libc = { version = "0.2", optional = true }
+# A process panel's fingerprint (panel.json and the files its run names), which the person's trust is kept against.
+sha2 = { version = "0.10", optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+async-channel = "2.5"
+libc = "0.2"
+
+[[test]]
+# A process panel's program run through the std half (tests/fixtures/process: shell scripts, no toolchain).
+name = "process_panel"
+required-features = ["process"]
+
+[[test]]
+# A process panel's program in the sandbox, one denial per test (tests/fixtures/process/probe, a shell script, as the
+# program).
+name = "process_sandbox"
+required-features = ["process"]
+
+[[test]]
+# The fixture folder registered and its panel read through the contract (tests/fixtures/panels).
+name = "fixture_panel"
+required-features = ["view"]

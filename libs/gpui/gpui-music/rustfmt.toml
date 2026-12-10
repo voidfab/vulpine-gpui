@@ -1,0 +1,3 @@
+# The crate is edition 2024; its layout follows the 2021 style edition, so rustfmt on one file
+# (`rustfmt --edition 2021`) and `cargo fmt` agree.
+style_edition = "2021"

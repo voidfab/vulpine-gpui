@@ -1,0 +1,31 @@
+{
+  "id": "bigline",
+  "name": "Big line",
+  "protocol": 1,
+  "run": [
+    "/bin/sh",
+    "./bigline.sh"
+  ],
+  "permissions": {
+    "exec": [
+      "/usr/bin/head",
+      "/usr/bin/tr"
+    ],
+    "processes": 3
+  },
+  "contributes": {
+    "panels": [
+      {
+        "id": "bigline",
+        "label": "Big line",
+        "line": "Sends one line over the cap, then a status"
+      }
+    ],
+    "status": [
+      {
+        "id": "s",
+        "label": "State"
+      }
+    ]
+  }
+}

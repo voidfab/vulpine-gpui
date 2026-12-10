@@ -1,0 +1,39 @@
+[package]
+name = "vulpine-gpui-scene3d-three"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "three-rs on the GPUI library's engine: a Rust port of three.js's WebGPU renderer adopted on the view's own device (surface3d), its expression-stream scenes (the morph box, the toon robot), a beat clock and a transport for scripted scenes, and, behind `demo`, FOXFIRE (a music-synced demoscene piece with an in-crate synth)"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. A renderers-layer crate (layer 2): the scenes (kept as the record) drew, lifted
+# here so the showcase depends on a crate and not on a spike. On the engine alone (libs/gpui/gpui-surface); no vulpine
+# type (three-rs: MIT, with three.js's MIT notice).
+
+[lib]
+name = "vulpine_gpui_scene3d_three"
+path = "src/lib.rs"
+
+# macOS only, as the engine's Metal surface is: on every other target (the library's iOS check among them) the crate
+# is empty.
+[target.'cfg(target_os = "macos")'.dependencies]
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"] }
+# three-rs (Tom O'Neill, MIT; its repository carries three.js's MIT notice): a port of three.js core and its
+# WebGPURenderer on wgpu 30.0.1, the engine's pin. From voidfab's fork by git revision, never vendored. Its native
+# target also turns on wgpu's `vulkan` backend and pulls winit for its viewer; neither is used here (the engine opens
+# wgpu on Metal only, and the renderer is adopted through `Renderer::with_device`). Optional, so
+# `--no-default-features` builds the plain control scene without it.
+three-rs = { git = "https://github.com/voidfab/three-rs", rev = "a6425ff3ac4a427fd7134a5a31fc02eacfa369eb", optional = true }
+# wgpu's error scope around each draw, resolved on the producer thread (the engine's pin).
+pollster = "=0.4.0"
+
+[features]
+default = ["three"]
+three = ["dep:three-rs"]
+# FOXFIRE, the showcase's demoscene piece (its script, track, font, fox and, with `three`, its stage). Off by default:
+# a library user gets the beat clock and the transport, not a piece.
+demo = []

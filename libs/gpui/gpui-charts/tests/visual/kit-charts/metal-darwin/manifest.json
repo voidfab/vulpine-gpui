@@ -1,0 +1,63 @@
+{
+  "schema": "vulpine.visual-baselines.v1",
+  "suite": "native-kit-charts",
+  "engine": "metal",
+  "set": "metal-darwin",
+  "platform": "darwin",
+  "pins": "gpui-fast 0.1.17 + gpui-kit 0.10.0 (gpui-component, feature gpui-fast)",
+  "tolerance": {
+    "per_channel": 8,
+    "max_ratio": 0.001
+  },
+  "png_budget": 921600,
+  "set_budget": 8388608,
+  "renderer": {
+    "machine": "Apple M2 Max",
+    "os": "27.3",
+    "fonts": "5c3432178a90"
+  },
+  "files": {
+    "ascii@1200": {
+      "sha256": "550ded1c52cfae328da7f6c60b80b57708e1b588f5137a9cf5f2b6bea480c71d",
+      "bytes": 105499,
+      "width": 2400,
+      "height": 1520
+    },
+    "crt@1200": {
+      "sha256": "12cf39b0e91154e267e358547cfd86f74efb8e976977bbd928d84d167187d774",
+      "bytes": 155064,
+      "width": 2400,
+      "height": 1520
+    },
+    "dither@1200": {
+      "sha256": "505a5b4139c4145afa1e11fd79b82e716ce28193288558abcf0aab265ed06a46",
+      "bytes": 104293,
+      "width": 2400,
+      "height": 1520
+    },
+    "dot-matrix@1200": {
+      "sha256": "e7e67ff0fadbc80b9b6a2a2e817f0db173779b03f625975a13f9bbb30b169dc0",
+      "bytes": 171592,
+      "width": 2400,
+      "height": 1520
+    },
+    "flat-slate@1200": {
+      "sha256": "2bc9483704c99082da8dbec3f057dcc4f69b698ee6688af9ffc80dcfabdc09e9",
+      "bytes": 115963,
+      "width": 2400,
+      "height": 1520
+    },
+    "flat@1200": {
+      "sha256": "45e494d9d9bb37a6573415faa76d2d609297ea13b32be7184b819c16be84e518",
+      "bytes": 118442,
+      "width": 2400,
+      "height": 1520
+    },
+    "pixel@1200": {
+      "sha256": "f8c2b0e2e88fb6788c74f29ffc413d2876918910bf880148af50f7c01fe4f252",
+      "bytes": 95577,
+      "width": 2400,
+      "height": 1520
+    }
+  }
+}

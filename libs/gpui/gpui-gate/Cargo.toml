@@ -1,0 +1,96 @@
+[package]
+name = "vulpine-gpui-gate"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "Proof tools for GPUI views, dev-only: a native gate that draws a view headless on Metal against blessed baselines and reads its accessibility tree in process, a capture kit for scripted reels and stills, an occlusion probe and off-screen profile cases"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. These modules were vulpine-gpui-components'
+# (`vulpine_gpui_components::gate`, `capture`, `gate_host`, `occlusion_probe`, `draw_occluded` and surface3d's
+# `*_bench`) behind the kit's `gate`, `capture` and `test-draw-occluded` features. They draw the kit's views, so the
+# crate sits beside the kit in the components layer; nothing ships it: a window names it in its [dev-dependencies], or
+# as an optional dependency behind its own test feature. The kit itself is optional (`kit`): the kit's own tests take
+# this crate as a dev-dependency without it, since a unit test linking a second copy of the kit registers the kit's
+# actions twice and GPUI refuses the app; a window takes it with `kit` (`Headless::new`). motion_trace stayed in the
+# kit: shipped code (the dash, the contour, the Admin's shell) reads its clock.
+
+[lib]
+name = "vulpine_gpui_gate"
+path = "src/lib.rs"
+
+[[example]]
+# A kit window's NSWindow occlusion bits, state by state.
+name = "occlusion_probe"
+path = "examples/occlusion_probe.rs"
+required-features = ["gate", "kit"]
+
+[features]
+# The native gate (src/gate.rs): gpui-fast's `test-support` (HeadlessAppContext, Window::render_to_image, the
+# GPUI_A11Y_ACTIVE switch), the Metal headless renderer and the CoreText text system, and the baselines' sha256; with it
+# the host stamp (src/gate_host.rs) and the occlusion probe (src/occlusion_probe.rs). Never in a shipped window's build.
+# Was vulpine-gpui-components' `gate`.
+gate = [
+  "gpui/test-support",
+  "gpui_platform/test-support",
+  "image/png",
+  "dep:sha2",
+]
+# The capture kit (src/capture.rs): a scripted timeline filmed into numbered PNG frames, 1x or 2x, a canvas and a label
+# overlay, and the stills' helpers. Only the PNG codec of its own: a view is filmed through the gate (`gate` too), a
+# scene through the engine's off-screen render (`scene`). Was vulpine-gpui-components' `capture`.
+capture = ["image/png"]
+# The capture kit's scene half (src/capture_scene.rs): `Reel::record_scene` and `scene_still` on the engine's Metal
+# device and its off-screen render (`vulpine_gpui_surface::offscreen`, vulpine-gpui-looks'). Was keyed on the kit's
+# `surface3d`; it needs none of the kit's.
+scene = ["capture", "vulpine-gpui-surface/metal", "vulpine-gpui-looks/passes"]
+# The kit (vulpine-gpui-components): `Headless::new` (an app set up by `vulpine_gpui_components::init`, menus and cards landing whole),
+# the occlusion probe's AppKit reads and the profile cases' scenes. Every window and library but the kit asks for it.
+kit = ["dep:vulpine-gpui-components", "dep:vulpine-gpui-mac-shell"]
+# And its chapters. Were surface3d's `*_bench` modules behind the kit's `profile` and `visual`.
+bench = ["kit", "dep:vulpine-gpui-scene3d-scenes", "dep:vulpine-gpui-scene3d-live2d", "vulpine-gpui-components/profile", "vulpine-gpui-components/visual", "vulpine-gpui-surface/profile", "vulpine-gpui-looks/passes", "vulpine-gpui-looks/profile"]
+# The test-only switch (src/draw_occluded.rs): the gpui-fast fork's `draw-occluded` commit compiled in, so
+# VULPINE_TEST_DRAW_OCCLUDED=1 keeps a window drawing while macOS reports it occluded (the lock screen). Tests and live
+# proofs on a private virtual display only. Was vulpine-gpui-components' `test-draw-occluded`.
+test-draw-occluded = ["dep:gpui_macos", "gpui_macos/test-draw-occluded"]
+
+[dependencies]
+# The kit's GPUI line (gpui-fast through the library's [patch]), one copy of gpui::App with the windows it draws.
+gpui = { package = "gpui-fast", version = "=0.1.17" }
+# `kit`: the app `Headless::new` sets up (`vulpine_gpui_components::init`, `presence::land_at_once`), the AppKit calls the
+# occlusion probe makes and the profile cases' scenes.
+vulpine-gpui-components = { path = "../gpui-components", optional = true }
+# The scenes the profile and audio cases draw (`bench`), the kit's surface3d scenes.
+vulpine-gpui-scene3d-scenes = { path = "../gpui-scene3d-scenes", optional = true }
+# The puppet2d fox the pixel case draws (`bench`, src/pixel_bench.rs), the kit's `surface3d::puppet2d`.
+vulpine-gpui-scene3d-live2d = { path = "../gpui-scene3d-live2d", optional = true }
+# The occlusion probe's NSWindow and app-active reads (vulpine_gpui_mac_shell::appkit), with `kit`.
+vulpine-gpui-mac-shell = { path = "../gpui-mac-shell", optional = true }
+# The capture kit's dot-font labels; the profile cases' passes.
+vulpine-gpui-looks = { path = "../gpui-looks" }
+# The scene half's device, scene trait and off-screen render (`scene`); the profile cases' profiler (`bench`).
+vulpine-gpui-surface = { path = "../gpui-surface" }
+# The baselines' PNG codec and the captures' pixels (the version GPUI links).
+image = { version = "=0.25.10", default-features = false }
+# The baselines' manifest and the host stamp's digests (`gate`).
+sha2 = { version = "=0.10.9", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# The headless renderer (`gate`: `gpui_platform::current_headless_renderer` under its test-support) and the text system.
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", features = ["font-kit"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The gate shapes headless text with GPUI's macOS text system (`font-kit`), the copy every window links.
+gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", features = ["font-kit"] }
+# `test-draw-occluded`: GPUI's macOS platform, named only to turn on the fork's test-only switch (no new package).
+gpui_macos = { package = "gpui-fast-macos", version = "=0.1.17", optional = true }
+# The occlusion probe's NSWindow reads (the versions the kit links: no new package).
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSGeometry"] }

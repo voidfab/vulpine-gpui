@@ -1,0 +1,42 @@
+[package]
+name = "omuzaki-char-api"
+description = "Contract for the procedural character: ids, the part tree, part kinds with self-registration, built meshes, variants, hair and head parameters (spec v3 §18, §32)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+inventory.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+omuzaki-anim-api = { path = "../omuzaki-anim-api" }
+omuzaki-core = { path = "../omuzaki-core" }
+omuzaki-doc-api = { path = "../omuzaki-doc-api" }
+omuzaki-face-api = { path = "../omuzaki-face-api" }
+omuzaki-render-api = { path = "../omuzaki-render-api" }
+omuzaki-store-api = { path = "../omuzaki-store-api" }
+
+[features]
+# Adds one defaulted field to each contract struct that features extend, to prove a new field edits only this crate:
+# `cargo check --workspace --all-targets --features omuzaki-char-api/growth-probe` must pass. Not for normal builds.
+growth-probe = []
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "drivers"
+harness = false
+
+[lints]
+workspace = true
+
+[package.metadata.omuzaki]
+kind = "API"
+summary = "the procedural character (§18): ids, the part tree (`CharacterDef`), self-registering `PartKind`s, what parts publish to each other, `BuiltCharacter` with renderer-typed materials, the `PartRuntime` contract, variants as path overrides, the look (LK-06: a preset plus overrides, self-registering presets, the build-time material transform), and the head, hair and body parameters"
+registers = true

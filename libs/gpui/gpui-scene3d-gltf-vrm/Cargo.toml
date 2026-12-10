@@ -1,0 +1,95 @@
+[package]
+name = "vulpine-gpui-scene3d-gltf-vrm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "The glTF and VRM loader of the GPUI library's renderers layer: a bounded GLB reader (world-space triangles, metallic-roughness materials with KHR_materials_ior and KHR_materials_specular, the model's own rig and clips), a glTF model as a bring-your-own avatar, the avatar puppeting contract, the VRM import through omuzaki's vendored crates (feature vrm), and the VRM and Meshy scenes on the engine (features vrm-scene and meshy)"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The renderers layer's first loader crate (layer 2), on the core
+# (libs/gpui/gpui-scene3d). Callers name this crate (vulpine-gpui-components' re-exports at the old paths ended). The
+# kit's `surface3d::avatar` (the puppeting contract, into `avatar`, always built), `surface3d::vrm` (the VRM scene, as
+# `vrm_scene`: feature `vrm-scene`) and `surface3d::meshy` (feature `meshy`) moved here, drawn on the engine
+# (libs/gpui/gpui-surface) with no look and no kit. No vulpine type (omuzaki is MIT OR Apache-2.0).
+
+[lib]
+name = "vulpine_gpui_scene3d_gltf_vrm"
+path = "src/lib.rs"
+
+[dependencies]
+vulpine-gpui-scene3d = { path = "../gpui-scene3d" }
+# The GLB's JSON chunk (the versions vulpine-gpui-components links).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# `fixture`'s checker texture as PNG bytes (the version GPUI links; only its PNG encoder).
+image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
+# `vrm`: the VRM 1.0 and 0.x importers and the avatar preparation of omuzaki (Dazsel and Omuzaki contributors, MIT OR
+# Apache-2.0, unpublished), vendored with vulpine's patch at libs/gpui/vendor/omuzaki (its README): the same
+# crates and paths vulpine-gpui-components' VRM scene links, so the library's lock gains no package. Excluded from the library
+# workspace (libs/gpui/gpui-library/Cargo.toml), so the library's lints never judge upstream's code.
+omuzaki-io-vrm = { path = "../vendor/omuzaki/omuzaki-io-vrm-0.0.0", optional = true }
+omuzaki-io-api = { path = "../vendor/omuzaki/omuzaki-io-api-0.0.0", optional = true }
+omuzaki-io-ops = { path = "../vendor/omuzaki/omuzaki-io-ops-0.0.0", optional = true }
+omuzaki-avatar = { path = "../vendor/omuzaki/omuzaki-avatar-0.0.0", optional = true }
+omuzaki-avatar-api = { path = "../vendor/omuzaki/omuzaki-avatar-api-0.0.0", optional = true }
+omuzaki-render-api = { path = "../vendor/omuzaki/omuzaki-render-api-0.0.0", optional = true }
+omuzaki-store-api = { path = "../vendor/omuzaki/omuzaki-store-api-0.0.0", optional = true }
+# The VRM scene (the kit's `surface3d::vrm`). omuzaki's renderer (MToon, GPU morphs, `WgpuRenderer::from_device` on the
+# view's device), the rig with spring bones and the expression evaluator, on the engine's one wgpu (30.0.1); the same
+# vendored crates the kit linked, so the library's lock gains no package.
+omuzaki-render = { path = "../vendor/omuzaki/omuzaki-render-0.0.0", optional = true }
+omuzaki-anim-api = { path = "../vendor/omuzaki/omuzaki-anim-api-0.0.0", optional = true }
+omuzaki-char-api = { path = "../vendor/omuzaki/omuzaki-char-api-0.0.0", optional = true }
+omuzaki-core = { path = "../vendor/omuzaki/omuzaki-core-0.0.0", optional = true }
+omuzaki-rig = { path = "../vendor/omuzaki/omuzaki-rig-0.0.0", optional = true }
+# The engine the two scenes draw on (its device, frame, off-screen render and GPU timer; `metal` as the kit's
+# `surface3d` turned it on), and pollster for the scenes' blocking readbacks (the kit's versions: no new package).
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"], optional = true }
+pollster = { version = "=0.4.0", optional = true }
+
+[dev-dependencies]
+# The tests read the code-authored fixtures, whose checker texture is a PNG.
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+# The avatar contract's tests read the kit's decision fixture (tests/fixtures/avatar-instinct.v1.json, moved with them);
+# the scenes' tests draw on a headless Metal device (the engine, as in the kit).
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"] }
+pollster = "=0.4.0"
+
+[features]
+# The models authored in code (CC0) and the Khronos sample fox the tests, the showcase and vulpine-gpui-components' meshy tests
+# read (`fixture`); the tests always build it.
+fixture = ["dep:image"]
+# The VRM import (`vrm`): omuzaki's importers and avatar preparation.
+vrm = [
+  "dep:omuzaki-io-vrm",
+  "dep:omuzaki-io-api",
+  "dep:omuzaki-io-ops",
+  "dep:omuzaki-avatar",
+  "dep:omuzaki-avatar-api",
+  "dep:omuzaki-render-api",
+  "dep:omuzaki-store-api",
+]
+# The Meshy scene (the kit's `surface3d::meshy`), a static glTF/GLB model lit with KHR_materials_ior and
+# KHR_materials_specular, its textures held to a byte budget; image's PNG, JPEG and WebP decoders are already in the
+# library's lock.
+meshy = ["fixture", "dep:vulpine-gpui-surface", "dep:pollster", "image/png", "image/jpeg", "image/webp"]
+# The VRM scene (the kit's `surface3d::vrm`, `vrm_scene` here since this crate's `vrm` is the import), driven by the
+# avatar contract's picks; the code-authored idle clip (`fixture::vrma`) is the clip player's.
+vrm-scene = [
+  "vrm",
+  "fixture",
+  "dep:vulpine-gpui-surface",
+  "dep:pollster",
+  "dep:omuzaki-render",
+  "dep:omuzaki-anim-api",
+  "dep:omuzaki-char-api",
+  "dep:omuzaki-core",
+  "dep:omuzaki-rig",
+  "image/png",
+]
+# The engine's profile mode, for a window that times the VRM and Meshy passes.
+profile = ["vulpine-gpui-surface?/profile"]

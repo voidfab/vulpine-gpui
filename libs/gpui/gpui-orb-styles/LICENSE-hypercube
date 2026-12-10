@@ -1,0 +1,57 @@
+The Hypercube orb look (src/styles/hypercube.rs and hypercube.wgsl) re-derives presence/src/hypercube of the megafork
+voidfab/orbs (https://github.com/voidfab/orbs, read at e8cc136d1cfcb3dbf1a3dd787688c968681a25fb, MIT) as one WGSL
+fragment. The megafork's presence package is Fox9 / voidfab's own work plus harvested engines; its hypercube folder
+ports the n-cube construction, Gray cycle, plane rotations and a simplified 4D to 2D perspective from
+gianlucamazza/hypercube (https://github.com/gianlucamazza/hypercube, MIT; its XR, Schlegel chrome and adaptive
+projection cascade were not copied, and neither are they here). What this crate carries is that geometry (the 16
+vertices of the 4-cube by the bits of the index, the xw, yz and xz plane rotations at 1, 0.73 and 0.31 of one rate, the
+perspective distances 2.2 and 2.4, the depth and w tints, the Gray-code comet with an eight-edge tail) written again in
+WGSL and Rust; no TypeScript or canvas code is copied. Both licences:
+
+The megafork's presence package (its LICENSE; the third-party engines it names there are not used here):
+
+MIT License
+
+Copyright (c) 2026 Fox9 / voidfab
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+gianlucamazza/hypercube (its LICENSE):
+
+MIT License
+
+Copyright (c) 2026 Gianluca Mazza
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -1,0 +1,24 @@
+[package]
+name = "vulpine-gpui-music"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "Generated music, offline: filters, reverbs, a lookahead limiter, band-limited oscillators, 808/909 drums and genre patches ported from permissive and public-domain code, rendered to WAV"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock. The motion
+# layer's sibling: the library depends on std alone (its examples and tests add vulpine-gpui-audio-io, std alone too; no
+# GPUI, no vulpine type), so any toolkit, a test or an offline render can use it. Every ported file names its upstream
+# and keeps the upstream's notice (LICENSE-<upstream> beside this file); copyleft sources are technique only.
+
+[lib]
+name = "vulpine_gpui_music"
+path = "src/lib.rs"
+
+[dev-dependencies]
+# The WAV writer and the BS.1770 meter, shared with vulpine-gpui-cues: std alone too. Only the examples and tests write
+# WAVs and measure loudness, so the library itself depends on std alone (cargo-shear).
+vulpine-gpui-audio-io = { path = "../gpui-audio-io" }

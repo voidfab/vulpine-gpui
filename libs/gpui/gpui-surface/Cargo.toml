@@ -1,0 +1,123 @@
+[package]
+name = "vulpine-gpui-surface"
+version = "0.0.0"
+edition = "2024"
+publish = false
+# src/appkit/native_view is ported from Apache-2.0 code: those files stay Apache-2.0 under their own notice
+# (LICENSE-herdr-native-view), so the expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
+workspace = "../gpui-library"
+description = "The engine under the GPUI library: a Metal composition surface on the pinned GPUI fork, a shared wgpu device, a frame producer, placement and color output"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch].
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"], optional = true }
+pollster = { version = "=0.4.0", optional = true }
+raw-window-handle = { version = "=0.6.2", optional = true }
+vulpine-gpui-motion = { path = "../gpui-motion", optional = true }
+# The pinned GPUI composition bridge passes CoreGraphics pointers as c_void.
+# Admit that documented pointer equivalence, not disabled encoding assertions.
+objc2 = { version = "=0.6.5", features = ["relax-void-encoding"], optional = true }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSObject", "NSString"], optional = true }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSResponder", "NSView", "NSWindow"], optional = true }
+objc2-quartz-core = { version = "=0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer", "objc2-core-foundation"], optional = true }
+wgpu-profiler = { version = "=0.28.0", optional = true }
+# The glass's grain tile.
+image = { version = "=0.25.10", default-features = false, optional = true }
+# The in-frame route's IOSurface-backed BGRA buffers (feature `inframe`), at the versions GPUI's renderer links
+# (gpui-fast-apple), so no package joins a lock.
+objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFDictionary", "CFString", "CFNumber"], optional = true }
+objc2-core-video = { version = "=0.3.2", default-features = false, features = ["std", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVPixelBufferIOSurface", "CVReturn", "objc2-io-surface"], optional = true }
+objc2-metal = { version = "=0.3.2", default-features = false, features = ["std", "MTLAllocation", "MTLDevice", "MTLPixelFormat", "MTLResource", "MTLTexture", "MTLTypes", "objc2-io-surface"], optional = true }
+objc2-io-surface = { version = "=0.3.2", default-features = false, features = ["std", "IOSurfaceRef", "objc2-core-foundation"], optional = true }
+
+# The iOS host (src/uikit.rs), a UIView-owned CAMetalLayer over gpui-fast-ios's view. A subset of the macOS engine's
+# crates at the same versions, so no lock that names this crate changes; UIKit and QuartzCore are reached by message.
+[target.'cfg(target_os = "ios")'.dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"], optional = true }
+pollster = { version = "=0.4.0", optional = true }
+raw-window-handle = { version = "=0.6.2", optional = true }
+objc2 = { version = "=0.6.5", optional = true }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSGeometry"], optional = true }
+
+# The vector player (src/vector.rs, feature `vector`) on dXn.VectorAnimation's scene model and its Lottie and SVG
+# importers (MIT OR Apache-2.0, vendored by path under `vendor/dxn-vector-animation`, README.md there; pure Rust on
+# every target), and the Lottie palette remap (src/lottie/palette.rs, feature `lottie`), serde_json alone.
+# lyon_tessellation is the one GPUI's PathBuilder already links (its stroke caps and joins).
+[dependencies]
+dxn_vector_animation = { path = "../vendor/dxn-vector-animation/dxn_vector_animation-0.1.0", optional = true }
+dxn_vector_animation_lottie = { path = "../vendor/dxn-vector-animation/dxn_vector_animation_lottie-0.1.0", optional = true }
+dxn_vector_animation_svg = { path = "../vendor/dxn-vector-animation/dxn_vector_animation_svg-0.1.0", optional = true }
+serde_json = { version = "1.0.154", optional = true }
+lyon_tessellation = { version = "1.0.22", optional = true }
+
+# The glass stills (examples/glass_stills.rs) draw through gpui-fast's headless Metal renderer and the macOS text system
+# (test-support), as the native gate does; never in a consumer's build.
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.17", features = ["test-support"] }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", features = ["font-kit", "test-support"] }
+gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", features = ["font-kit"] }
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+
+[[example]]
+name = "glass_stills"
+required-features = ["backdrop-blur"]
+
+[features]
+default = []
+# Pure shared placement remains usable without linking a renderer.
+metal = [
+  "dep:gpui", "dep:wgpu", "dep:pollster", "dep:raw-window-handle",
+  "dep:vulpine-gpui-motion", "dep:objc2", "dep:objc2-foundation",
+  "dep:objc2-app-kit", "dep:objc2-quartz-core",
+]
+profile = ["metal", "dep:wgpu-profiler"]
+# Frosted glass (src/glass.rs), a tint and grain on any GPUI fork.
+glass = ["dep:gpui", "dep:image"]
+# One-physical-pixel borders at any display scale and the depth recipe's numbers (src/hairline.rs).
+hairline = ["dep:gpui"]
+# The system's look for glass panels (src/system_look.rs): Icon & widget style, the accent and Reduce Transparency as
+# one SystemLook, followed on macOS by KVO on the global defaults (the objc2 crates GPUI links).
+system-look = ["dep:gpui", "dep:objc2", "dep:objc2-foundation"]
+# The glass blurs its backdrop through gpui-fast's backdrop blur (Styled::backdrop_blur), which the library's pinned
+# voidfab/gpui-fast fork carries (the published gpui-fast has none).
+backdrop-blur = ["glass"]
+# The window server's blur of what lies behind a transparent window, under one rounded panel (src/window_frost.rs, an
+# NSVisualEffectView under GPUI's view); macOS only, at the versions GPUI links.
+window-frost = [
+  "glass", "dep:raw-window-handle", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit",
+  "dep:objc2-quartz-core", "objc2-app-kit/NSVisualEffectView", "objc2-app-kit/NSGraphics",
+  "objc2-app-kit/objc2-quartz-core",
+]
+# Compositor glass (src/glass_native.rs), an NSVisualEffectView on the window's composition that blurs native surfaces
+# under it (a Surface3d), which the backdrop blur cannot read.
+glass-native = ["metal"]
+# Native content views (src/appkit/native_view.rs): PDFKit's PDFView, AVKit's AVPlayerView and Quick Look's
+# QLPreviewView on a GPUI element's bounds, behind a per-kind action allowlist. The classes are reached by name with
+# their frameworks linked, so no binding crate joins a lock; macOS only.
+native-view = ["appkit"]
+# The NSWindow behind a GPUI window (src/appkit.rs's `ns_window`), for the kit's window moves and its EDR read now that
+# the kit's own AppKit helper is vulpine-gpui-mac-shell's; macOS only, no new package.
+appkit = ["dep:gpui", "dep:raw-window-handle", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
+# The Limits-bounded vector player (Lottie, dotLottie, animated SVG) and its GPUI view.
+vector = [
+  "lottie", "dep:dxn_vector_animation", "dep:dxn_vector_animation_lottie", "dep:dxn_vector_animation_svg",
+  "dep:gpui", "dep:lyon_tessellation",
+]
+# A Lottie's colours bound to a look's tones at load (src/lottie/palette.rs).
+lottie = ["dep:serde_json"]
+# A window's picture of itself (src/window_picture.rs): the window server's composition of one window by its number,
+# written as a PNG and handed back as RGBA (CoreGraphics, ImageIO and CoreFoundation, system frameworks: no crate). A
+# process reads its own windows so without the Screen Recording grant; macOS only. It ships (the orb's `--capture-at`),
+# so it lives here and not in the dev-only capture kit (libs/gpui/gpui-gate).
+window-picture = []
+# A surface3d scene drawn inside GPUI's frame (src/surface3d/inframe.rs) through IOSurface-backed BGRA buffers, so
+# GPUI's backdrop blur reads it. The app also turns on gpui-fast-apple's `upstream-surface-bgra` (the BGRA surface
+# path).
+inframe = ["metal", "dep:objc2-core-foundation", "dep:objc2-core-video", "dep:objc2-metal", "dep:objc2-io-surface"]

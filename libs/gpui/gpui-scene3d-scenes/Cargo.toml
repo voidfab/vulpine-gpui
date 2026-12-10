@@ -1,0 +1,98 @@
+[package]
+name = "vulpine-gpui-scene3d-scenes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "The GPUI library's ready scenes on the kit's 3D view (view3d): the signal filaments and the two strand looks, the thinking lattice, the living lattice (life3d), Chladni figures, a starfield, the moments tile, the spectrogram and the ripple field, each with its quality ladder and its gate"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. These modules were vulpine-gpui-components'
+# (`vulpine_gpui_components::surface3d::{filaments, strand_looks, lattice, life3d, chladni, stars, moments, spectro, ripple}`).
+# They open the kit's labeled 3D view (`view3d`, `surface3d`), read its quality ladder and draw with the looks' passes,
+# so the crate sits beside the kit in the components layer and depends on it. Paths keep their shape:
+# vulpine_gpui_components::surface3d::X -> vulpine_gpui_scene3d_scenes::X. Their gates and blessed sets (filaments with
+# the strand looks, lattice, labels) moved with them, unchanged.
+
+[lib]
+name = "vulpine_gpui_scene3d_scenes"
+path = "src/lib.rs"
+
+[[test]]
+# The signal filaments off screen: every rung of the quality ladder under its GPU budget (timestamp queries), the
+# low-power rule and the rest rule on the scene, and the gate's captures of each rung and the still
+# (tests/visual/filaments/metal-darwin). The native gate runs it; needs a Metal device, no window.
+name = "filaments_gate"
+path = "tests/filaments_gate.rs"
+test = false
+
+[[test]]
+# The thinking lattice's visual states (`surface3d::lattice` drawn off screen at half resolution: at rest, waiting on
+# the model, a tool call, the reply) against tests/visual/lattice/metal-darwin, and lit the way the work is. No window;
+# part of the native gate's headless half.
+name = "lattice_gate"
+path = "tests/lattice_gate.rs"
+test = false
+
+[[test]]
+# Labels drawn into a surface3d frame (`surface3d::labels`) off screen: over the thinking lattice and on a transparent
+# frame, against tests/visual/labels/metal-darwin; the scene's pixels outside the labels unchanged (the pass loads the
+# frame and copies nothing); a frame of labels drawn before uploads 0 bytes. No window; part of the native gate's
+# headless half.
+name = "labels_gate"
+path = "tests/labels_gate.rs"
+test = false
+
+[[example]]
+# The lattice's GPU time a frame (the driver's account by pid), full against half resolution, at the showcase's stage
+# and the conversation window's band.
+name = "lattice_bench"
+path = "examples/lattice_bench.rs"
+
+[[example]]
+# The living lattice's GPU time a step and a frame, its frames from soup to rest, and under a face.
+name = "life3d_bench"
+path = "examples/life3d_bench.rs"
+required-features = ["profile"]
+
+[[example]]
+# The strand looks' sheets: today's filaments, Signal Carrier and Signal Pelt drawn off screen at five moments of a
+# scripted voice, every rung, the Reduce Motion still, and each rung's GPU ms.
+name = "strand_sheets"
+path = "examples/strand_sheets/main.rs"
+required-features = ["profile"]
+
+# macOS only, as the kit's surface3d view and the engine's Metal surface are: on every other target (the library's iOS
+# check among them) the crate is empty.
+[target.'cfg(target_os = "macos")'.dependencies]
+# The kit's GPUI line (gpui-fast through the library's [patch]), one copy of gpui::App with the windows that draw these.
+gpui = { package = "gpui-fast", version = "=0.1.17" }
+# The kit: its labeled 3D view (`view3d::View3d`), the labeled-node rule (`a11y`), the quality ladder and the
+# low-power rule (`view3d::quality`), and its gain-mapped picture for the HDR receipt. `visual` for the one way a
+# picture moves (live, still, canary) the lattice shares with the kit's script pictures (`view3d::prims::Movement`).
+vulpine-gpui-components = { path = "../gpui-components", features = ["view3d", "visual"] }
+# The engine: the device, the frame, the scene trait, the GPU timer and the off-screen render.
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"] }
+# The post passes the scenes draw through (glow, dot matrix, bloom, EDR) and the timed shader cache.
+vulpine-gpui-looks = { path = "../gpui-looks", features = ["passes"] }
+# The WGSL noise prelude (`vulpine_gpui_motion::wgsl::NOISE`) the lattice, life3d and the filaments' look prepend.
+vulpine-gpui-motion = { path = "../gpui-motion" }
+# The lattice's states are serde-plain; the filaments' levels file is JSON lines (the kit's versions: no new package).
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The lattice's own off-screen device for its gate and bench (the kit's pin).
+pollster = "=0.4.0"
+
+[features]
+# The kit's and the engine's profile mode (named passes timed on the GPU) for the benches that read it.
+profile = ["vulpine-gpui-components/profile", "vulpine-gpui-surface/profile"]
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# The native gate for the gate tests (the kit's own dev-dependency). Only `gate`: this crate is not the kit, so one copy
+# of the kit links either way, and the capture kit stays out.
+vulpine-gpui-gate = { path = "../gpui-gate", features = ["gate"] }
+# The gates' PNG captures (the version the kit links: no new package).
+image = { version = "=0.25.10", default-features = false, features = ["png"] }

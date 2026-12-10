@@ -1,0 +1,18 @@
+# Normalized by vulpine from Cargo.toml.orig: A.R.I.A's workspace fields written out (version, edition 2024,
+# rust-version 1.95: it builds unchanged on the library's 1.98.1, license MIT, repository); the sources are upstream's,
+# unchanged (UPSTREAM.sha256). Upstream's one test (a local-model timing run) is not vendored.
+[package]
+name = "aria-model-core"
+version = "0.37.0-alpha.1"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license = "MIT"
+repository = "https://github.com/NekoUnix/A.R.I.A"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+bytemuck = { version = "1", features = ["derive"] }

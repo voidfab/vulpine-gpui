@@ -1,0 +1,167 @@
+[package]
+name = "vulpine-gpui-charts"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# src/dashboard_grid.rs (and its tests) is ported from polterware-ui's dashboard grid (Apache-2.0): those files stay
+# Apache-2.0 under their own notice (LICENSE-polterware-ui), so the expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
+workspace = "../gpui-library"
+description = "Charts and dashboards for GPUI, painted in every look: sparklines, bars, heat maps, gauges, treemaps and hex charts, a line plot and its stream, dashboard cards, a voice contour, a dashboard grid, stat tiles and a look picker"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. These modules were vulpine-gpui-components'
+# (`vulpine_gpui_components::chart`, `plot`, `dash`, `contour`, `dashboard_grid` with `seats`, `tile`, and the two drawn
+# on the charts, `hex_voice` and `look_picker`). They draw with the kit's theme, looks painter and labeled nodes, so the
+# crate sits beside the kit in the components layer and depends on it. Paths keep their shape:
+# vulpine_gpui_components::X -> vulpine_gpui_charts::X. The shader chart (`vulpine_gpui_components::view3d::chart`)
+# stays on the kit's 3D view host (`surface3d`).
+
+[lib]
+name = "vulpine_gpui_charts"
+path = "src/lib.rs"
+
+[[example]]
+# The voice contour's options page in a window (`vulpine_gpui_charts::contour::gallery`): the three looks on a synthetic
+# fixture, a button per fixture, the ribbon's colours, Reduce motion and the weekly card.
+name = "voice-contour"
+path = "examples/voice-contour.rs"
+
+[[example]]
+# The chart gallery in a window (`vulpine_gpui_charts::chart::gallery::ChartGallery`: every chart in one look, a button
+# per look) or, with `--panels`, two design-reference panels (`chart::inspo::InspoPanels`). Was kit-gallery's `--charts` and
+# `--panels` modes.
+name = "chart-gallery"
+path = "examples/chart-gallery.rs"
+
+[[example]]
+# The dashboard cards' showcase page in a window (`vulpine_gpui_charts::dash::gallery`).
+name = "dash-gallery"
+path = "examples/dash-gallery.rs"
+required-features = ["dash"]
+
+[[example]]
+# Every dashboard card drawn headless: stills per look, frame strips of each card's motion, and frame times.
+name = "dash_shots"
+path = "examples/dash_shots.rs"
+required-features = ["dash"]
+
+[[example]]
+# The cards' treatments painted against the GPU light layer (`vulpine_gpui_components::light`), headless: stills, frame
+# strips, frame times (CPU build, frame GPU, trail GPU), the fleet arc's A/B and the page at rest.
+name = "light_shots"
+path = "examples/light_shots.rs"
+required-features = ["dash"]
+
+[[test]]
+# The kit charts (`chart::gallery`) headless on Metal: every look in the Fox tokens and flat in Slate against
+# tests/visual/kit-charts/metal-darwin, and the charts as named images whose words no look changes. Part of the native
+# gate's headless half.
+name = "chart_kit_gate"
+path = "tests/chart_kit_gate.rs"
+test = false
+
+[[test]]
+# The sample panels (`chart::inspo`, the arc gauge, pips and radar) headless on Metal in every look, checked drawn and
+# written as PNGs for a look at them; no baseline set yet.
+name = "inspo_panels_gate"
+path = "tests/inspo_panels_gate.rs"
+test = false
+
+[[test]]
+# The look hand-overs (the kit's `look_handover`: a pixel dissolve, a pixelize, TV static) over the chart gallery
+# headless on Metal: seven frames of each written as PNGs for a look at them, each frame's build and draw timed against
+# the window with no cover, the middle frame checked covered and the window after checked at rest. No baseline. The
+# kit's `transition` comes through the dev-dependency below.
+name = "look_handover_gate"
+path = "tests/look_handover_gate.rs"
+test = false
+
+[[test]]
+# The voice contour headless on Metal against tests/visual/voice-contour/metal-darwin, within the gate's tolerance and a
+# CIEDE2000 bound. The dot strip at rest and in use, fed a pitch and fed the level only, and the weekly card; one wake a
+# column step while it moves (no display-rate frame), 0 frames at rest; a strobe drawn on Metal flashes at most 3 times
+# a second. `contour_sheet` (ignored, by name) writes the stills, the options page and the frame times.
+name = "voice_contour_gate"
+path = "tests/voice_contour_gate.rs"
+test = false
+
+[[test]]
+# `vulpine_gpui_charts::dashboard_grid` drawn headless: at rest no frame, a Move later press glides the cards and then
+# rests (none asked), Reduce Motion lands at once, the cards enter in a character and rest. `dashboard_grid_reel`
+# (ignored, by name) films the three characters' entrances and a rearrange.
+name = "dashboard_grid_gate"
+path = "tests/dashboard_grid_gate.rs"
+required-features = ["dashboard-grid", "gate-capture"]
+test = false
+
+[[test]]
+# The budget lanes and an interactive sparkline drawn headless; at rest and under an idle pointer they ask no frame
+# (three draws, the next-frame callbacks counted). `admin_charts_stills` and `admin_charts_reel` (ignored, by name)
+# write stills and the reel's frames on the capture kit. Nothing is blessed.
+name = "admin_charts_gate"
+path = "tests/admin_charts_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[dependencies]
+# The kit's GPUI line (gpui-fast through the library's [patch]), one copy of gpui::App with the windows that draw these.
+gpui = { package = "gpui-fast", version = "=0.1.17" }
+# gpui-kit's `Selectable` on the galleries' buttons (the kit's pin).
+gpui-component = { version = "=0.10.0", default-features = false, features = ["gpui-fast"] }
+# The kit: its theme and token files, the looks' painter (`look`), the labeled-node rule (`a11y`), its elements, the
+# hex cells' painter, the light layer and the motion trace's clock.
+vulpine-gpui-components = { path = "../gpui-components" }
+# The painter modes (`vulpine_gpui_looks::paint::PaintMode`), the dither rules and the light painter's types.
+vulpine-gpui-looks = { path = "../gpui-looks" }
+# The hex grid's geometry (`vulpine_gpui_surface::hex`) the hex charts and the voice backdrop lay out on.
+vulpine-gpui-surface = { path = "../gpui-surface" }
+# The budget lanes' allowance is serde-plain (a card block can carry it).
+serde = { version = "1", features = ["derive"] }
+# The dashboard cards' curves and reduced-motion read (`dash`), the grid's flights, springs and characters
+# (`dashboard-grid`).
+vulpine-gpui-motion = { path = "../gpui-motion", optional = true }
+
+[[test]]
+# The dot columns (`chart::tally`) drawn headless: they grow in and then ask no frame, Reduce Motion lands a change at
+# once, the pointer's lens asks no frame. `tally_stills` and `tally_reel` (ignored, by name) write stills and a
+# film on the capture kit. Nothing is blessed.
+name = "tally_gate"
+path = "tests/tally_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[features]
+# `vulpine_gpui_charts::dash`, the dashboard cards and their motion (vulpine-gpui-motion's curves and its reduced-motion
+# read on macOS). The showcase gallery and the Admin's cards turn it on. Was the kit's `dash`.
+dash = ["dep:vulpine-gpui-motion", "vulpine-gpui-motion/macos"]
+# `vulpine_gpui_charts::dashboard_grid`, a drag-reorder card grid (polterware-ui's packer, Apache-2.0,
+# LICENSE-polterware-ui beside this manifest) whose cards enter in a vulpine-gpui-motion Character, glide to new places
+# and fly home on a drop, and `vulpine_gpui_charts::seats`, where each keyed element was last drawn. The Admin's
+# Overview turns it on. Was the kit's `dashboard-grid`.
+dashboard-grid = ["dep:vulpine-gpui-motion"]
+# The capture kit for the tests and films that record frames, as the kit has it since the follow-up: a test switch
+# forwarding to the vulpine-gpui-gate dev-dependency, off by default, so a vulpine-gpui-charts test builds no capture
+# kit it did not ask for (admin_charts_gate, dashboard_grid_gate and look_handover_gate's reels ask).
+gate-capture = ["vulpine-gpui-gate/capture"]
+# `chart::tally`'s grow-in runs on the kit's fades' clock (`vulpine_gpui_components::presence`); without this feature
+# the tally is still built and every change lands at once. The Admin turns it on.
+tally = ["vulpine-gpui-components/presence"]
+
+[dev-dependencies]
+# The native gate for the gate tests, the stills examples and the unit tests that draw headless. Not its `kit`: a test
+# run over the whole library workspace unifies the members' dev-dependency features, and `kit` would link a second
+# copy of the kit into the kit's own unit tests (GPUI refuses an action registered twice); tests/common/mod.rs sets the
+# kit up through `Headless::with_init` instead. The capture kit is opt-in (`gate-capture`), as in the kit's own
+# dev-dependency.
+vulpine-gpui-gate = { path = "../gpui-gate", features = ["gate"] }
+# The look hand-overs' covers (the kit's `transition`) for tests/look_handover_gate.rs; the fades' clock (`presence`),
+# so the tally's own tests see its grow-in run instead of landing at once.
+vulpine-gpui-components = { path = "../gpui-components", features = ["transition", "presence"] }
+# The macOS app shell (libs/gpui/gpui-mac-shell, the kit's): the galleries' Accessory app and window number.
+vulpine-gpui-mac-shell = { path = "../gpui-mac-shell" }
+# The stills' PNG crops and the frame-time receipts (the versions the kit links: no new package).
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
+serde_json = "1"

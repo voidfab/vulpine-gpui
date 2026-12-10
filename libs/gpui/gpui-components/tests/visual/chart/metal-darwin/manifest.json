@@ -1,0 +1,75 @@
+{
+  "schema": "vulpine.visual-baselines.v1",
+  "suite": "native-kit-chart",
+  "engine": "metal",
+  "set": "metal-darwin",
+  "platform": "darwin",
+  "pins": "gpui-fast 0.1.17 + gpui-kit 0.10.0 (gpui-component, feature gpui-fast)",
+  "tolerance": {
+    "per_channel": 8,
+    "max_ratio": 0.001
+  },
+  "png_budget": 921600,
+  "set_budget": 8388608,
+  "renderer": {
+    "machine": "Apple M2 Max",
+    "os": "27.3",
+    "fonts": "5c3432178a90"
+  },
+  "files": {
+    "area@340": {
+      "sha256": "219f75dc42a2b29d284fb3ffc904a7159868e1efdf121096b19624cc580522da",
+      "bytes": 69635,
+      "width": 680,
+      "height": 264
+    },
+    "bars-grouped@340": {
+      "sha256": "92b08e33f95325cdc73ae9ce98b3cf63d66bdc509d38fc5ac0fdeff020c557cb",
+      "bytes": 29828,
+      "width": 680,
+      "height": 264
+    },
+    "bars-stacked@340": {
+      "sha256": "be5f5e2c210b0dbfe0cc45c54cd61d9461275d8bb0e1fafb2a7cdac84c7e15ea",
+      "bytes": 20744,
+      "width": 680,
+      "height": 264
+    },
+    "bars@340": {
+      "sha256": "4581787f9d21f7a061d9006c71c27a933912872f967e96819d891362a8486646",
+      "bytes": 14288,
+      "width": 680,
+      "height": 264
+    },
+    "forecast@340": {
+      "sha256": "ce23c73732f52c447ea08a00ec01269de28edb556b5292ecfcf6a72f379b469f",
+      "bytes": 43854,
+      "width": 680,
+      "height": 248
+    },
+    "heatmap@340": {
+      "sha256": "7f5b4c5be18312440a74f4da3cf80d45ae7f79576c1a7cab25340ca5dcfa04d8",
+      "bytes": 4552,
+      "width": 680,
+      "height": 90
+    },
+    "line@340": {
+      "sha256": "b6944e5a7433a16f1905b9ac1087934928f14b5a472e4966c875a99a80a8dd61",
+      "bytes": 43530,
+      "width": 680,
+      "height": 264
+    },
+    "sparkline@340": {
+      "sha256": "2ab7c8a888a36fd118a6067d29bbb718d6ea503a568fc987a2748f00300277ed",
+      "bytes": 32181,
+      "width": 680,
+      "height": 128
+    },
+    "step@340": {
+      "sha256": "2ce1f180a38950762e9119a78d3b572f0982b7a2416840caf1f1997d7730a7c2",
+      "bytes": 16576,
+      "width": 680,
+      "height": 264
+    }
+  }
+}

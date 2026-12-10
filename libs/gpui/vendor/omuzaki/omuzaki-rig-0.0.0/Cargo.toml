@@ -1,0 +1,21 @@
+# Normalized by vulpine from Cargo.toml.orig: omuzaki's workspace fields written out, rust-version 1.97 (it builds
+# unchanged on the library's 1.98.1), siblings by their vendored folders; dev-dependencies, build-dependencies, benches,
+# lints and metadata dropped (upstream's tests are not vendored).
+[package]
+name = "omuzaki-rig"
+description = "Rig: skeleton, humanoid pose solve, skinning matrices, spring bones and colliders (spec v3 §20; contracts omuzaki-anim-api, omuzaki-render-api)."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dazsel/omuzaki"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+thiserror = { version = "2" }
+omuzaki-core = { path = "../omuzaki-core-0.0.0" }
+omuzaki-anim-api = { path = "../omuzaki-anim-api-0.0.0" }
+omuzaki-render-api = { path = "../omuzaki-render-api-0.0.0" }

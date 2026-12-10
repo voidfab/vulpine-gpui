@@ -1,0 +1,97 @@
+{
+  "color": {
+    "page": "#f8fafc",
+    "card": "#ffffff",
+    "border": "#cbd5e1",
+    "text": "#1e293b",
+    "text_soft": "#334155",
+    "muted": "#5b6779",
+    "hint": "#5b6779",
+    "error": "#be123c",
+    "ok": "#047857",
+    "button": "#e2e8f0",
+    "focus": "#4338ca"
+  },
+  "font": {
+    "sans": "system-ui",
+    "mono": "Menlo",
+    "size_title": 20.0,
+    "size_heading": 14.0,
+    "size_body": 13.0,
+    "size_small": 12.0
+  },
+  "space": {
+    "pad": 24.0,
+    "gap": 16.0,
+    "radius": 8.0
+  },
+  "chart": {
+    "line": "#4338ca",
+    "guide": "#64748b",
+    "track": "#e2e8f0",
+    "warn": "#92400e",
+    "heat_low": "#f1f5f9",
+    "heat_high": "#0284c7",
+    "series": [
+      "#0369a1",
+      "#92400e",
+      "#047857",
+      "#be123c",
+      "#6d28d9",
+      "#0f172a"
+    ]
+  },
+  "conversation": {
+    "user_bubble": "#e2e8f0",
+    "user_text": "#0f172a",
+    "user_echo": "#475569",
+    "assistant_text": "#1e293b",
+    "readout_badge": "#cbd5e1",
+    "readout_text": "#334155",
+    "action_ok": "#047857",
+    "action_ok_bg": "#d1fae5",
+    "action_error": "#be123c",
+    "action_error_bg": "#ffe4e6",
+    "panel_card": "#ffffff",
+    "panel_border": "#cbd5e1",
+    "panel_series": [
+      "#0369a1",
+      "#92400e",
+      "#047857",
+      "#be123c",
+      "#6d28d9",
+      "#0f172a"
+    ],
+    "heat_low": "#f1f5f9",
+    "heat_high": "#0284c7",
+    "cut_marker": "#92400e",
+    "session_divider": "#cbd5e1"
+  },
+  "ui": {
+    "sunken": "#f1f5f9",
+    "ground": "#f8fafc",
+    "raised": "#eef2f7",
+    "line": "#e2e8f0",
+    "edge": "#cbd5e1",
+    "muted": "#5b6779",
+    "hint": "#475569",
+    "soft": "#334155",
+    "plain": "#1e293b",
+    "strong": "#0f172a",
+    "accent": "#4338ca",
+    "accent_solid": "#6366f1",
+    "active": "#e0e7ff",
+    "active_edge": "#a5b4fc",
+    "ok": "#047857",
+    "ok_ground": "#d1fae5",
+    "warn": "#92400e",
+    "warn_edge": "#fbbf24",
+    "warn_ground": "#fef3c7",
+    "bad": "#be123c",
+    "bad_edge": "#fda4af",
+    "bad_ground": "#ffe4e6",
+    "info": "#0369a1",
+    "primary": "#c7d2fe",
+    "confirm_ground": "#fef3c7"
+  }
+}

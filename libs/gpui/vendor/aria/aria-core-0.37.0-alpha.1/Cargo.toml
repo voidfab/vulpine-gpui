@@ -1,0 +1,22 @@
+# Normalized by vulpine from Cargo.toml.orig: A.R.I.A's workspace fields written out (version, edition 2024,
+# rust-version 1.95, license MIT, repository) with upstream's three dependencies (serde with derive, serde_json,
+# anyhow). Only three of aria-core's source files are taken, unchanged (UPSTREAM.sha256): physics.rs (the physics3
+# particle-chain solver), motion.rs (motion3 curves) and asset_limits.rs (the import ceilings both cite). lib.rs and
+# rig.rs are vulpine's: the module list and the one type the three files name from upstream's rig.rs (`RigParameter`),
+# whose other contents (the tracking bindings) are not taken.
+[package]
+name = "aria-core"
+version = "0.37.0-alpha.1"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+license = "MIT"
+repository = "https://github.com/NekoUnix/A.R.I.A"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"

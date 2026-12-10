@@ -1,0 +1,40 @@
+{
+  "id": "beacon",
+  "name": "Beacon",
+  "version": "0.1.0",
+  "protocol": 1,
+  "run": [
+    "/bin/sh",
+    "./beacon.sh"
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "beacon",
+        "label": "Beacon",
+        "line": "A shell script that answers the host",
+        "feeds": [
+          "greetings"
+        ]
+      }
+    ],
+    "status": [
+      {
+        "id": "hello",
+        "label": "Hello"
+      },
+      {
+        "id": "fed",
+        "label": "Fed"
+      }
+    ],
+    "views": [
+      {
+        "id": "dot",
+        "title": "A dot",
+        "width": 64,
+        "height": 64
+      }
+    ]
+  }
+}

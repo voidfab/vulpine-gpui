@@ -1,0 +1,132 @@
+[package]
+name = "vulpine-gpui-looks"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# src/palette/seed/mcu is material-color-utilities (Apache-2.0) as gpui-kit-material (MIT) ported it, and the
+# liquid-metal material (src/metal.rs, src/metal/, src/msl/metal.metal) carries Paper Shaders' liquidMetal stage
+# (Apache-2.0) through metal-fx: those files stay Apache-2.0 under their own notices (LICENSE-material-color-utilities,
+# LICENSE-metal-fx), so the expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
+workspace = "../gpui-library"
+description = "The looks layer of the GPUI library: dither, ASCII, CRT, dot matrix, pixel, wide-gamut HDR, bloom, foil, palettes and LUTs as post passes over a frame and looks over any GPUI subtree, with a style registry (name, WGSL, param schema, presets) and a palette-role WGSL prelude"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The looks layer (layer 3): on the engine
+# (libs/gpui/gpui-surface) and vulpine-gpui-motion, under the components (libs/gpui/gpui-components); its callers name
+# this crate (the kit's re-exports ended). No vulpine type.
+
+[lib]
+name = "vulpine_gpui_looks"
+path = "src/lib.rs"
+
+[dependencies]
+# The colors' `Rgba` and the subtree effect's elements: gpui-fast, the package the kit draws with, so a window links one
+# gpui (the version and the library's [patch] pin).
+gpui = { package = "gpui-fast", version = "=0.1.17" }
+# The subtree effect's motion (feature `effect`): vulpine-gpui-motion's stepper, at rest at 0 frames; the dot-matrix
+# board's shape-ordered reveals (feature `passes`): vulpine-gpui-motion's cellfx. Always, for the one smoothstep
+# (`vulpine_gpui_motion::easing::smoothstep`) the aura and the metal finishes read; std alone, already in the lock.
+vulpine-gpui-motion = { path = "../gpui-motion" }
+
+# The post passes (feature `passes`) draw on the engine's Metal surface: macOS only, as the engine's own modules are; on
+# iOS and wasm the CPU half (colors, dither rules, EDR math, LUTs, palettes, the registry) builds alone.
+[target.'cfg(target_os = "macos")'.dependencies]
+vulpine-gpui-surface = { path = "../gpui-surface", optional = true }
+# The engine's wgpu (30.0.1, Metal and WGSL), with `naga-ir` for the timed shader cache (`passes::shaders`).
+wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"], optional = true }
+# The shader cache's JSON report lines (the version the kit links).
+serde_json = { version = "1", optional = true }
+# The cell grid's glyph rasterizer (passes::cells::raster), the version the library's lock already resolves
+# (cosmic-text's), so no new package enters the lock.
+swash = { version = "=0.2.10", optional = true }
+
+[dev-dependencies]
+# wgpu's own naga: every registry style's WGSL, after the palette-role prelude, is parsed and validated in a test on
+# every target (no device).
+naga = { version = "=30.0.1", features = ["wgsl-in"] }
+# The rough port's test reads rough.js's reference output (tests/fixtures/rough), the version the library's lock already
+# resolves.
+serde_json = "1"
+# The generating card's rest test in GPUI's headless test context (tests/generating_view.rs); the library's gpui-fast
+# with its test support, as vulpine-gpui-convo-panel's tests take it (no new package in the lock).
+gpui = { package = "gpui-fast", version = "=0.1.17", features = ["test-support"] }
+# The view test's RenderImage frame (image::Frame), the version GPUI already resolves in the lock.
+image = { version = "0.25", default-features = false }
+# The pixel and terminal looks drawn over the 2D puppets (src/passes/pixel_fox_tests.rs and glyphs_puppet_tests.rs), the
+# renderers' tests until the Live2D loader left the kit (a renderer links no look).
+vulpine-gpui-scene3d-live2d = { path = "../gpui-scene3d-live2d" }
+
+[[test]]
+# A loading card asks for redraws, a shown one and a still under Reduce Motion for none.
+name = "generating_view"
+path = "tests/generating_view.rs"
+required-features = ["generating"]
+
+[features]
+# `effect`: a look over any GPUI subtree (ASCII, CRT, dither), drawn by the kit's renderer patch.
+effect = []
+# Tells `effect::renderer_applies()` that the window links the patched renderer (vulpine-gpui-components' `effect-renderer`).
+effect-renderer = ["effect"]
+# `passes`: the post passes over a surface3d frame (dither, ASCII cells, dot matrix, pixel, EDR, bloom, foil, palette).
+passes = [
+  "dep:vulpine-gpui-surface",
+  "vulpine-gpui-surface/metal",
+  "dep:wgpu",
+  "wgpu/naga-ir",
+  "dep:serde_json",
+  "dep:swash",
+]
+# `passes::cells::PLEX_MONO`, IBM Plex Mono Regular compiled in (fonts/, SIL Open Font License 1.1, its licence beside
+# it). Off by default, so the library's default build ships MIT code alone; the showcase turns it on, and the crate's
+# own tests read the file without it.
+plex-mono = ["passes"]
+# Every pass timed on the GPU and named (vulpine-gpui-surface's profile mode).
+profile = ["passes", "vulpine-gpui-surface/profile"]
+# `generating`, img-fx's loader that becomes the picture (a pixel mosaic recoloured from the picture that resolves into
+# it): the field on the CPU, the reveal on vulpine-gpui-motion's cellfx, drawn as GPUI quads on every target.
+generating = []
+
+[[example]]
+# The listening glow's stills from its CPU twin (five levels, the thinking beam, a recording pill).
+name = "aura_stills"
+path = "examples/aura_stills.rs"
+
+[[example]]
+# The glow's GPU ms per frame (the many-line look summed and resolved, cut and hue-kept, at 2x).
+name = "glow_cost"
+path = "examples/glow_cost.rs"
+required-features = ["profile"]
+
+[[example]]
+# The datamosh hand-over's GPU ms per frame (the motion search and the decode, at a panel, a window and a desktop, at
+# 2x).
+name = "mosh_cost"
+path = "examples/mosh_cost.rs"
+required-features = ["profile"]
+
+[[example]]
+# The lens flare's stills for three prescriptions, the Sonnar's reel as its source sweeps, and the bake's milliseconds
+# (CPU).
+name = "flare_bake"
+path = "examples/flare_bake.rs"
+required-features = ["passes"]
+
+[[example]]
+# The generating card's CPU a frame (the field per cell and the reveal) at a chat card's sizes.
+name = "generating_cost"
+path = "examples/generating_cost.rs"
+required-features = ["generating"]
+
+[[example]]
+# The dot-reveal board's stills (mid radial, spiral and diamond, a six-frame sheet) and its rest.
+name = "cellfx_stills"
+path = "examples/cellfx_stills.rs"
+required-features = ["passes"]
+
+[[example]]
+name = "ribbon_feed"
+path = "examples/ribbon_feed/main.rs"
+required-features = ["passes"]

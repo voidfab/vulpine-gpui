@@ -1,0 +1,9 @@
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-print-in-tests = true
+
+disallowed-methods = [
+    { path = "std::env::set_var", reason = "process-wide and racy under threaded tests: hold the crate's env lock and restore the value with a guard, or #[expect] it with the reason no thread exists yet" },
+    { path = "std::env::remove_var", reason = "process-wide and racy under threaded tests: hold the crate's env lock and restore the value with a guard, or #[expect] it with the reason no thread exists yet" },
+]

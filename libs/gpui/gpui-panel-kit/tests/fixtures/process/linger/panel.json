@@ -1,0 +1,30 @@
+{
+  "id": "linger",
+  "name": "Linger",
+  "protocol": 1,
+  "run": [
+    "/bin/sh",
+    "./linger.sh"
+  ],
+  "permissions": {
+    "exec": [
+      "/bin/sleep"
+    ],
+    "processes": 2
+  },
+  "contributes": {
+    "panels": [
+      {
+        "id": "linger",
+        "label": "Linger",
+        "line": "Ignores its stdin closing and leaves a child behind"
+      }
+    ],
+    "status": [
+      {
+        "id": "s",
+        "label": "State"
+      }
+    ]
+  }
+}

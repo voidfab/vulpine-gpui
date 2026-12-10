@@ -1,0 +1,69 @@
+{
+  "schema": "vulpine.visual-baselines.v1",
+  "suite": "native-kit-strand-looks",
+  "engine": "metal",
+  "set": "metal-darwin",
+  "platform": "darwin",
+  "pins": "gpui-fast 0.1.17 + gpui-kit 0.10.0 (gpui-component, feature gpui-fast)",
+  "tolerance": {
+    "per_channel": 8,
+    "max_ratio": 0.001
+  },
+  "png_budget": 921600,
+  "set_budget": 8388608,
+  "renderer": {
+    "machine": "Apple M2 Max",
+    "os": "27.3",
+    "fonts": "5c3432178a90"
+  },
+  "files": {
+    "carrier-full@338": {
+      "sha256": "6a1cc879d037db01b77fe4d54941da6173d02ac881471816b942b408db31b417",
+      "bytes": 182729,
+      "width": 676,
+      "height": 248
+    },
+    "carrier-low@338": {
+      "sha256": "60de3be2c332d20a2318c18ae43addc22b6e481bedef7890fbc007dce281a3b1",
+      "bytes": 160099,
+      "width": 676,
+      "height": 248
+    },
+    "carrier-medium@338": {
+      "sha256": "b4bc5c201ac4e14c93613e3656e73885ea45eb9e9ecc0d73a674aa45a2e45824",
+      "bytes": 153528,
+      "width": 676,
+      "height": 248
+    },
+    "carrier-still@338": {
+      "sha256": "f343943d1a4b1e4d3444e51f600c5cfb76ba9dfcfc1e235f534d0d2c09dbe9da",
+      "bytes": 54049,
+      "width": 676,
+      "height": 248
+    },
+    "pelt-full@338": {
+      "sha256": "8bc636c52a1bc9bd6aca3a49a140bb70b273ab4d370d81dbb18ce4302f14d7c6",
+      "bytes": 86428,
+      "width": 676,
+      "height": 248
+    },
+    "pelt-low@338": {
+      "sha256": "778d58d6580d3906ab187e3d84fd6b3fdf92bd4a1af35b9ea71f5d96f78e2ead",
+      "bytes": 69604,
+      "width": 676,
+      "height": 248
+    },
+    "pelt-medium@338": {
+      "sha256": "45a7a67f67484b02ef0d25ca8447f68838d98270f6281e9304a678ba528d9a12",
+      "bytes": 86623,
+      "width": 676,
+      "height": 248
+    },
+    "pelt-still@338": {
+      "sha256": "befb13baab0f3d37fb0f5982106a9c9aaaa074f4772ca9f085c12ce41e0db153",
+      "bytes": 66063,
+      "width": 676,
+      "height": 248
+    }
+  }
+}

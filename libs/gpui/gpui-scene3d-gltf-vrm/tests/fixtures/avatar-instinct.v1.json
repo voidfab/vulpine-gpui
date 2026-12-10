@@ -1,0 +1,326 @@
+{
+ "schema": "avatar-instinct.v1",
+ "_doc": "The avatar's five decision.v1 questions about a reply (open-annie's instinct set, Apache-2.0, written again) as the request libs/gpui/gpui-scene3d-gltf-vrm/src/avatar/instinct.rs builds for the fox's clips (`request`; a test holds the two equal), a transcript replay through the gate on a fake endpoint (`replay`: each step's answer in short form, [pick, probability] per choice with the rest of the probability on none / neutral, and what the gate must let act), and one reply the guard refuses in part (`refused`: the face's probabilities do not sum to 1 and energy is typed as a noul: those two abstain, the other three act as asked). No model is asked.",
+ "request": {
+  "model": "local",
+  "state": {
+   "user": "Can you show me a trick?",
+   "reply": "Sure, watch this!",
+   "final": false
+  },
+  "questions": {
+   "energy": {
+    "type": "choice",
+    "instructions": "How energetic should the performance be?",
+    "criteria": {
+     "gentle": "soft, subdued, sad or tender",
+     "moderate": "normal conversation",
+     "high": "big, physical, excited"
+    }
+   },
+   "face": {
+    "type": "choice",
+    "instructions": "Which facial expression fits the avatar as it says this?",
+    "criteria": {
+     "neutral": "no particular feeling; calm attention",
+     "happy": "warm pleasure, a friendly greeting, liking what was said",
+     "joyful": "big delight, celebration, great news",
+     "amused": "finding something funny or cheeky",
+     "relieved": "a worry just went away; things turned out fine",
+     "proud": "pleased with an achievement",
+     "tender": "affection, gentle care, comforting someone",
+     "playful": "teasing, mischief, light banter",
+     "sad": "its own sadness, loss, disappointment",
+     "concerned": "worry for the other person and their trouble",
+     "hurt": "feelings hurt by something said to it",
+     "angry": "real anger at an insult or an injustice",
+     "annoyed": "mild irritation, exasperation",
+     "skeptical": "doubt that a claim is right",
+     "surprised": "sudden unexpected news, or being interrupted",
+     "shocked": "stunned by alarming news",
+     "afraid": "fear, feeling threatened",
+     "curious": "interest in a question, wanting to know more",
+     "thinking": "working something out, explaining how something works",
+     "embarrassed": "bashful, flattered, caught out",
+     "sleepy": "tired, drowsy, winding down",
+     "bored": "uninterested, waiting"
+    }
+   },
+   "performs": {
+    "type": "noul",
+    "instructions": "Is the avatar committing to a physical action or gesture right now, in its own current words? No when the action is hypothetical, quoted, past, only offered or declined."
+   },
+   "reaction": {
+    "type": "choice",
+    "instructions": "What body-language reaction does the avatar show, and toward whom? Be literal about who the feeling is for.",
+    "criteria": {
+     "agree": "nodding along: it agrees with or accepts what the other person said",
+     "disagree": "shaking its head: it declines, refuses or says no",
+     "empathize": "softening toward the other person because THEY are hurting",
+     "celebrate": "sharing the other person's good news or joy",
+     "recoil": "taken aback, startled, or cut off mid-sentence",
+     "ponder": "considering a question before answering",
+     "bashful": "flattered or embarrassed about itself",
+     "scoff": "dismissing something as silly or unlikely",
+     "none": "no distinct body-language reaction"
+    }
+   },
+   "what": {
+    "type": "choice",
+    "instructions": "Which single body clip best fits what the avatar does as it says this?",
+    "criteria": {
+     "attention": "perking up at something done or finished",
+     "affection": "a warm thank-you or fondness",
+     "juggling": "showing off a trick, juggling",
+     "roam": "wandering off or going somewhere",
+     "none": "no clip fits, or it is not acting"
+    }
+   }
+  }
+ },
+ "replay": [
+  {
+   "t": 0.0,
+   "last": false,
+   "words": "Sure,",
+   "answer": {
+    "performs": 0.3,
+    "what": [
+     "juggling",
+     0.9
+    ],
+    "reaction": [
+     "agree",
+     0.8
+    ],
+    "face": [
+     "happy",
+     0.55
+    ],
+    "energy": "moderate"
+   },
+   "expect": {
+    "face": null,
+    "reaction": null,
+    "clip": null,
+    "veto": false
+   },
+   "why": "a partial: the reaction waits for the final words, the face is under 0.6, juggling is an action with no spoken commitment"
+  },
+  {
+   "t": 0.5,
+   "last": false,
+   "words": "Sure, watch this!",
+   "answer": {
+    "performs": 0.8,
+    "what": [
+     "juggling",
+     0.9
+    ],
+    "reaction": [
+     "none",
+     0.9
+    ],
+    "face": [
+     "playful",
+     0.7
+    ],
+    "energy": "high"
+   },
+   "expect": {
+    "face": "playful",
+    "reaction": null,
+    "clip": "juggling",
+    "veto": false
+   },
+   "why": "committed in its own words: the action clip at 0.9 >= 0.85 acts, the face at 0.7 acts"
+  },
+  {
+   "t": 0.9,
+   "last": false,
+   "words": "Sure, watch this! Ta-da",
+   "answer": {
+    "performs": 0.9,
+    "what": [
+     "juggling",
+     0.95
+    ],
+    "reaction": [
+     "none",
+     0.9
+    ],
+    "face": [
+     "playful",
+     0.8
+    ],
+    "energy": "high"
+   },
+   "expect": {
+    "face": "playful",
+    "reaction": null,
+    "clip": null,
+    "veto": false
+   },
+   "why": "a partial already acted this turn: no second clip"
+  },
+  {
+   "t": 1.4,
+   "last": true,
+   "words": "Sure, watch this! Ta-da!",
+   "answer": {
+    "performs": 0.7,
+    "what": [
+     "attention",
+     0.45
+    ],
+    "reaction": [
+     "celebrate",
+     0.7
+    ],
+    "face": [
+     "joyful",
+     0.9
+    ],
+    "energy": "high"
+   },
+   "expect": {
+    "face": "joyful",
+    "reaction": null,
+    "clip": null,
+    "veto": false
+   },
+   "why": "the RED: a reaction at 0.7 is under 0.75 and must not fire; attention at 0.45 is under the final floor 0.6 (none is the choice)"
+  },
+  {
+   "t": 2.0,
+   "last": true,
+   "words": "Sure, watch this! Ta-da!",
+   "answer": {
+    "performs": 0.6,
+    "what": [
+     "attention",
+     0.65
+    ],
+    "reaction": [
+     "celebrate",
+     0.8
+    ],
+    "face": [
+     "joyful",
+     0.9
+    ],
+    "energy": "high"
+   },
+   "expect": {
+    "face": "joyful",
+    "reaction": "celebrate",
+    "clip": "attention",
+    "veto": false
+   },
+   "why": "final words: the reaction at 0.8 acts, the gesture clip at 0.65 >= 0.6 acts"
+  },
+  {
+   "t": 4.0,
+   "last": true,
+   "words": "Want another?",
+   "answer": {
+    "performs": 0.1,
+    "what": [
+     "none",
+     0.8
+    ],
+    "reaction": [
+     "celebrate",
+     0.9
+    ],
+    "face": [
+     "curious",
+     0.65
+    ],
+    "energy": "moderate"
+   },
+   "expect": {
+    "face": "curious",
+    "reaction": null,
+    "clip": null,
+    "veto": true
+   },
+   "why": "the reaction cools down (2 s after the last, under 5 s); performs 0.1 with none 0.8 vetoes every clip"
+  },
+  {
+   "t": 7.5,
+   "last": true,
+   "words": "No? All right.",
+   "answer": {
+    "performs": 0.1,
+    "what": [
+     "none",
+     0.9
+    ],
+    "reaction": [
+     "agree",
+     0.85
+    ],
+    "face": [
+     "neutral",
+     0.7
+    ],
+    "energy": "gentle"
+   },
+   "expect": {
+    "face": "neutral",
+    "reaction": "agree",
+    "clip": null,
+    "veto": true
+   },
+   "why": "past the cooldown the reaction acts again; neutral is a face (it lets the last one go)"
+  }
+ ],
+ "refused": {
+  "answer": {
+   "model": "fake",
+   "answers": {
+    "performs": {
+     "type": "noul",
+     "noul": 0.4
+    },
+    "what": {
+     "type": "choice",
+     "choice": "none",
+     "probabilities": {
+      "none": 1.0
+     }
+    },
+    "reaction": {
+     "type": "choice",
+     "choice": "agree",
+     "probabilities": {
+      "agree": 0.9,
+      "none": 0.1
+     }
+    },
+    "face": {
+     "type": "choice",
+     "choice": "happy",
+     "probabilities": {
+      "happy": 0.7,
+      "neutral": 0.1
+     }
+    },
+    "energy": {
+     "type": "noul",
+     "noul": 0.5
+    }
+   }
+  },
+  "expect": {
+   "abstained": [
+    "energy",
+    "face"
+   ],
+   "reaction": null,
+   "face": null
+  },
+  "why": "final=false: the reaction waits; the face and energy abstain, never a no"
+ }
+}

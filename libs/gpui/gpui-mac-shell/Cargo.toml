@@ -1,0 +1,168 @@
+[package]
+name = "vulpine-gpui-mac-shell"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "A macOS app shell for GPUI: the AppKit calls GPUI does not make, a menu-bar item and the app that lives in it, hold-to-talk and chord keys, an overlay panel policy and unanimated ordering, a WKWebView panel, the focus read, the wake after a close and a save panel"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. These modules were vulpine-gpui-components'
+# (`vulpine_gpui_components::appkit`, `tray`, `tray_app`, `hotkey`, `window_policy`, `window_order`, `webpanel`,
+# `focus`, `close` and `save`). They draw nothing: they are the shell a window runs in, so the crate sits beside the kit
+# in the components layer and leaves the kit visual-only. Paths keep their shape: vulpine_gpui_components::X ->
+# vulpine_gpui_mac_shell::X. Each module keeps the gate it had in the kit: `webpanel` (the geometry, the allowlist, the
+# termination policy) builds everywhere and `save` off wasm; the rest, and every AppKit dependency below, is macOS only.
+# The web panel's WebKit half (`webpanel::live`) joins its page under a kit node, so the kit is a dependency only with
+# `webpanel`.
+
+[lib]
+name = "vulpine_gpui_mac_shell"
+path = "src/lib.rs"
+
+[[example]]
+# A small floating overlay with the Glyph's panel policy, a tray and a hold-to-talk key.
+name = "overlay-demo"
+path = "examples/overlay-demo.rs"
+
+[[test]]
+# Opens a GPUI window, applies the overlay policy and reads every flag back from the NSWindow. AppKit wants the main
+# thread, which libtest's runner does not give, so the test is its own main.
+name = "window_policy"
+path = "tests/window_policy.rs"
+harness = false
+
+[[test]]
+# The tray's menu snapshot and the hold-to-talk key, through a running AppKit loop (main thread, like window_policy).
+name = "tray_hotkey"
+path = "tests/tray_hotkey.rs"
+harness = false
+
+[[test]]
+# Closing the main window leaves the app running with its status item (src/tray_app.rs): the close hides, the mark, Show
+# and Quit, through a running AppKit loop (main thread, like window_policy; no focus).
+name = "tray_app"
+path = "tests/tray_app.rs"
+harness = false
+
+[[test]]
+# The conversation window's panel policy read back and its ⌘⌥Space chord through synthesized events in this app's own
+# queue (main thread, like window_policy).
+name = "panel_chord"
+path = "tests/panel_chord.rs"
+harness = false
+
+[[test]]
+# A web panel's page in the window's accessibility tree, live: a window with a panel on screen, read from outside by an
+# accessibility-tree reader (GLYPH_AX names its binary): the page's AXWebArea under the panel's node, the two frames
+# equal before and after a resize and a move, and the window's wakeups at rest. WEBPANEL_AX_JOIN=0 is the canary (the
+# spike's path, no join) that must fail. Its own main (AppKit wants the main thread). Needs a display: the native gate.
+name = "webpanel_ax"
+path = "tests/webpanel_ax.rs"
+harness = false
+required-features = ["webpanel"]
+
+[[test]]
+# A web panel whose WebContent process stops, live: the test ends the panel's own WebContent process (SIGKILL) and the
+# panel must count one termination, hear WebKit's reason (the private callback) and load its page again in a new
+# process. WEBPANEL_TERMINATE_RECOVER=0 is the canary (recovery off) that must fail. Its own main; needs a display.
+name = "webpanel_terminate"
+path = "tests/webpanel_terminate.rs"
+harness = false
+required-features = ["webpanel"]
+
+[[test]]
+# The toggle chord's tiers through the window server: posted at the HID level, swallowed by the chord's filter event
+# tap, heard (and passed on) by the listen-only tier, judged by a witness tap after every filter (the monitors as the
+# control). Its own main (AppKit's run loop wants the main thread); BLOCKED without Accessibility or while secure event
+# input is on (a locked screen).
+name = "chord_tap"
+path = "tests/chord_tap.rs"
+harness = false
+
+[[test]]
+# `WindowPolicy::hiding_on_key_loss`: a panel hides when it stops being key (AppKit's resign-key notification), through
+# the owner's hide when one is set; a control panel stays (main thread, like window_policy).
+name = "key_loss"
+path = "tests/key_loss.rs"
+harness = false
+
+[features]
+# Web panels (src/webpanel/live.rs): a WKWebView child on a GPUI element, its page joined under the panel's node (the
+# kit's labeled node, vulpine_gpui_components::a11y) in the window's accessibility tree. The geometry and the allowlist
+# (src/webpanel.rs) build without it. Was vulpine-gpui-components' `webpanel`.
+webpanel = ["dep:wry", "dep:vulpine-gpui-components"]
+
+[dependencies]
+# The kit's GPUI (gpui-fast at the library's pin), so a window links one copy of gpui::App.
+gpui = { package = "gpui-fast", version = "=0.1.17" }
+# The shared native-child placement rules (the tray's dropdown anchor, the web panel's tracker; pure geometry).
+vulpine-gpui-surface = { path = "../gpui-surface" }
+# The web panel's node (vulpine_gpui_components::a11y), with `webpanel` only.
+vulpine-gpui-components = { path = "../gpui-components", optional = true }
+# The web panel's WebKit host (feature `webpanel`): wry 0.55.1, the version Tauri 2.11.5 links and the showdown measured
+# inside a GPUI window (MIT OR Apache-2.0). Linking it loads WebKit at launch, so only a window that shows a web panel
+# turns it on.
+wry = { version = "=0.55.1", optional = true, default-features = false, features = ["protocol", "os-webview"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The Accessory application (appkit::accessory_application, focus::application) on the kit's platform crate.
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", features = ["font-kit"] }
+raw-window-handle = "0.6"
+# The focus reading and the close counts as JSON for the tests' receipts.
+serde = { version = "1", features = ["derive"] }
+# The NSWindow calls GPUI does not make (the window number, the no-focus float), at the versions GPUI links.
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "NSAccessibilityProtocols",
+  "NSApplication",
+  # A tray's drawn template image as raw pixels (NSBitmapImageRep), never a TIFF through ImageIO, whose TIFF reader
+  # crashed a sandboxed launch (SIGBUS in SetupTIFFErrorHandler). bitflags is already its dependency in every lock, so
+  # no new package.
+  "NSBitmapImageRep",
+  "NSButton",
+  "NSControl",
+  "NSEvent",
+  "NSGraphics",
+  "NSGraphicsContext",
+  "NSImage",
+  "NSImageRep",
+  "NSMenu",
+  "NSMenuItem",
+  "NSPanel",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSScreen",
+  "NSStatusBar",
+  "NSStatusBarButton",
+  "NSStatusItem",
+  "NSView",
+  "NSWindow",
+  "NSWorkspace",
+] }
+# The overlay's notification observer, the tray's titles and the hotkey's monitors (window_policy, tray, hotkey), at the
+# versions GPUI already links (no new package in Cargo.lock).
+objc2-foundation = { version = "=0.3.2", default-features = false, features = [
+  "std",
+  "block2",
+  "NSArray",
+  # The tray's readout image from bytes (NSImage initWithData:)
+  "NSData",
+  "NSGeometry",
+  "NSNotification",
+  "NSObject",
+  "NSOperation",
+  "NSString",
+] }
+block2 = "=0.6.2"
+
+[dev-dependencies]
+# The tests draw kit windows (the theme, the labeled elements, the gallery) around the shell's pieces.
+vulpine-gpui-components = { path = "../gpui-components" }
+# The overlay demo's and the web-panel tests' JSON lines.
+serde_json = "1"

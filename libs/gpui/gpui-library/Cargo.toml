@@ -1,0 +1,88 @@
+# The GPUI library workspace: the shared GPUI crates under one lockfile, one gpui-fast pin and one [patch] table.
+# Layers, bottom up: the engine (libs/gpui/gpui-surface), the renderers (libs/gpui/gpui-scene3d, the core: the rig, the
+# camera's framing and the avatar and 2D-puppet traits; libs/gpui/gpui-scene3d-gltf-vrm, the glTF and VRM loader), the
+# looks (libs/gpui/gpui-looks: the post passes, the subtree effect and the style registry; libs/gpui/gpui-orb-styles,
+# the voice orbs' looks on vulpine-gpui-motion alone), the components (libs/gpui/gpui-components, and
+# libs/gpui/gpui-convo-panel, the conversation panel the macOS window and the phone share); vulpine-gpui-motion is the
+# toolkit-free motion layer under both. No member names an application's types.
+#
+# A virtual root with no package: this folder is the workspace's root. An application outside it takes the members from
+# git. Cargo applies a [patch] only from the root of the workspace it builds, so such an application repeats the pin
+# below in its own root.
+[workspace]
+resolver = "3"
+members = [
+  "../gpui-motion",
+  # Generated music on std alone, beside vulpine-gpui-motion in the motion layer.
+  "../gpui-music",
+  # The WAV writer and reader and the BS.1770 meter vulpine-gpui-music and vulpine-gpui-cues share (motion's layer).
+  "../gpui-audio-io",
+  "../gpui-surface",
+  "../gpui-scene3d",
+  "../gpui-scene3d-gltf-vrm",
+  # The Live2D loader (the Live2D model and the 2D puppet, out of the kit's surface3d) beside the glTF/VRM loader in the
+  # renderers layer.
+  "../gpui-scene3d-live2d",
+  # Three-rs on the engine (the renderers layer).
+  "../gpui-scene3d-three",
+  "../gpui-looks",
+  # The voice orbs' looks (WGSL fragments with a param schema, the face, the driver) on vulpine-gpui-motion alone, in
+  # the looks layer.
+  "../gpui-orb-styles",
+  "../gpui-components",
+  # The native gate, the capture kit and the proof tools, dev-only, beside the kit. WARNING: never
+  # `cargo test --workspace --all-features` here. It turns on vulpine-gpui-gate's `kit` (and `bench`) in the kit's own
+  # test build, so the kit's unit tests link two copies of the kit, GPUI registers its actions twice and every headless
+  # app panics. Test the kit by its own manifest.
+  "../gpui-gate",
+  # The charts, the dashboard cards and the voice contour, out of the kit (on it).
+  "../gpui-charts",
+  # The macOS app shell (AppKit helpers, the window policy and order, the tray and the tray app, the keys, the web
+  # panel, focus, the close wake, the save panel), out of the kit.
+  "../gpui-mac-shell",
+  # The scenes (filaments, strand looks, lattice, life3d, chladni, stars, moments, spectro, ripple) with their gates,
+  # out of the kit's surface3d (on it).
+  "../gpui-scene3d-scenes",
+  "../gpui-convo-panel",
+  # The creator kit's panel contract, a components-layer crate on GPUI alone (no kit, no vulpine type).
+  "../gpui-panel-kit",
+  # Themed interface sounds as data, rendered offline to samples; pure DSP, no GPUI (motion's layer).
+  "../gpui-cues",
+  # The cards' library half on the kit (components layer).
+  "../gpui-cards",
+]
+# The vendored upstream crates are path dependencies, never members, so the library's lints and tests never judge
+# upstream's code (Cargo makes a member's path dependency a member unless it is excluded here). They live in the
+# libraries' one vendor folder, libs/gpui/vendor (omuzaki and A.R.I.A for the kit, dXn.VectorAnimation for
+# vulpine-gpui-surface's `vector` feature).
+exclude = ["../vendor"]
+
+[profile.release]
+debug = false
+
+# The orb styles' browser module's profile (the dev, test and release profiles are untouched): small, and no unwinding
+# tables. It is here because cargo reads a profile only from the workspace root.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# The gpui-fast crates from vulpine's fork of gpui-fast, voidfab/gpui-fast at tag vulpine-0.1.17-6 (d30de48): the
+# published gpui-fast plus the kit's patches as commits (the idle display link, the two list patches, the in-frame
+# painter, the wide gamut, the metal prefix map, the backdrop blur, the half-float surfaces, the continuous corners,
+# the hidden-window wake, and the held ones behind their features). All ten together, so one gpui-fast is built, for
+# macOS and iOS alike: the library's one [patch].
+[patch.crates-io]
+gpui-fast = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-apple = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-ios = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-linux = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-macos = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-macros = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-platform = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-web = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-wgpu = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast-windows = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }

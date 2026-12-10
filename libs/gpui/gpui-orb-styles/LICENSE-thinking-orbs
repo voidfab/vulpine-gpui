@@ -1,0 +1,78 @@
+thinking-orbs (https://github.com/Jakubantalik/thinking-orbs, 0.3.1 at e04f3e87075faa6dd7d42f3073198434d26ba730, MIT,
+Jakub Antalik) is the source of libs/gpui/gpui-orb-styles/src/thinking/: its engine (the dotted-sphere math, the mode
+painters, the density profiles and the shipped presets) is ported from TypeScript to Rust as the megafork voidfab/orbs
+carries it (thinking-orbs-mega, read at e8cc136d1cfcb3dbf1a3dd787688c968681a25fb, MIT), and src/thinking/golden.txt
+summarises that tree's spec/orbs-golden.json. The megafork's fork extras ported here are under the megafork's licence
+(below) and, where it extracted them from another fork, that fork's (its NOTICE.md and SOURCES.md name the remotes;
+checked):
+
+- the 128 px anchor table (PRESETS_128, "Danko's Swift .large table"): https://github.com/MichaelWDanko/thinking-orbs-swift,
+  vendored in the megafork at thinking-orbs-mega/ports/ios/ThinkingOrbsKit; MIT, "Copyright (c) 2026 Jakub Antalik" and
+  "Copyright (c) 2026 Michael Danko" (the licence text is the MIT text below with those two lines);
+- waiting's sonar (engine/rings.ts): https://github.com/maslinedwin/thinking-orbs; MIT, "Copyright (c) 2026 Jakub
+  Antalik" and "Copyright (c) 2026 Nowah";
+- idle's resting shell (buildRest in engine/rest.ts): https://github.com/Ogyeet10/thinking-orbs-animated; MIT,
+  "Copyright (c) 2026 Jakub Antalik";
+- presence, cognition and speaking (engine/presence.ts): the megafork's own dotted code, under the megafork's licence;
+- building's cube (src/thinking/cube.rs, and the Cube look, src/styles/cube.wgsl): the Solid port's engine/cube.ts,
+  https://github.com/Mvkweb/solid-thinking-orbs, vendored in the megafork at thinking-orbs-mega/ports/solid (read at the
+  same commit); MIT, "Copyright (c) 2026 Jakub Antalik (Original React Implementation)" and "Copyright (c) 2026 Mvkweb
+  (SolidJS Port)" (the licence text is the MIT text below with those two lines).
+
+The dotted looks (src/styles/dotted.wgsl, orbits, ribbon, web and cube) draw the working, composing and connecting
+states' figures and building's cube per pixel on the GPU, as registry looks; the figures are the ones src/thinking
+ports, held to it by src/dotted_tests.rs.
+
+The megafork's licence. Its licence:
+
+MIT License
+
+Copyright (c) 2026 Jakub Antalik
+Copyright (c) 2026 Fox9 / voidfab (Conversation Seam and megafork additions)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+The focusing, pondering and recalling states are gpui-thinking-orbs' focus, gyroscope and echo concepts
+(https://github.com/FrancoEscob/gpui-thinking-orbs, vendored in the megafork at thinking-orbs-mega/ports/gpui and
+ported back there to TypeScript). Its licence:
+
+MIT License
+
+Copyright (c) 2026 gpui-thinking-orbs contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Animation design and tuning from thinking-orbs (https://github.com/Jakubantalik/thinking-orbs)
+by Jakub Antalik, MIT License.

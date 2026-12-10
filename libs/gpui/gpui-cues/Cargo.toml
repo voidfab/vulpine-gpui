@@ -1,0 +1,33 @@
+[package]
+name = "vulpine-gpui-cues"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# The crate is MIT OR Apache-2.0; its recipes, themes and renderer are ported from cuelume (MIT, LICENSE-cuelume).
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "Themed interface sounds as data: fourteen cues, three emphases, per-play variation from a seed and themes as JSON files, rendered offline to samples; a port of cuelume (MIT)"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. Pure DSP like vulpine-gpui-motion: no GPU,
+# no GPUI, no vulpine type, and nothing here plays a sound. An app renders a cue once and plays the samples itself,
+# behind its own policy (off by default, silent in quiet hours and when muted).
+
+[lib]
+name = "vulpine_gpui_cues"
+path = "src/lib.rs"
+
+[dependencies]
+# The WAV writer and the BS.1770 meter, shared with vulpine-gpui-music.
+vulpine-gpui-audio-io = { path = "../gpui-audio-io" }
+# A theme is a JSON file (themes/*.json), read with unknown fields refused so a creator's typo is named, not ignored.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[example]]
+# The ear test: every cue of two themes at three emphases as WAVs, one reel with its index, and the waveform and
+# spectrogram stills a contact sheet is made from. Writes files only; it never plays a sound.
+name = "reel"
+path = "examples/reel.rs"

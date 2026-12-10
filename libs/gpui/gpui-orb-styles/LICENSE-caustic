@@ -1,0 +1,61 @@
+caustic (https://github.com/zqkra/caustic, the caustic-main archive at commit fd41d65807 read)
+
+The glass status marks (src/marks/mod.rs and src/marks/caustic.wgsl) port caustic's fragment shader
+(shader/caustic.frag.glsl: the studio, the Fresnel term, the tone curve, the pose, the ring and gem forms, the camera,
+the glass shading and the table; src/caustic.js: the state weights' easing, the clocks and the still parameters) to
+WGSL. Changes: GLSL ES 3.0 to WGSL, two of the nine forms, the uniforms from the style block by place, the
+integer-hash dither left out, the clocks held (not reset) when a mark returns to idle, premultiplied output. caustic's
+own notice, kept whole:
+
+caustic
+Copyright (c) 2026 Zakra Gaviria
+
+Everything here is original work under the MIT license, except the
+pieces listed below, which are adapted from the sources named.
+
+Signed distance functions in shader/caustic.frag.glsl
+  fBox (rounded box), fRoundCyl (rounded cylinder), fExtrude (extrusion
+  of a 2D distance) and fHex2 (hexagon) follow the formulas published by
+  Inigo Quilez at https://iquilezles.org/articles/distfunctions/ and
+  https://iquilezles.org/articles/distfunctions2d/.
+  The code snippets on that site are MIT licensed.
+  Copyright (c) Inigo Quilez.
+
+Integer hash used for dithering in shader/caustic.frag.glsl
+  The mixing constants are Chris Wellons' "lowbias32" from
+  https://github.com/skeeto/hash-prospector, released into the public
+  domain (Unlicense).
+
+Fresnel term
+  Schlick's approximation, C. Schlick, "An Inexpensive BRDF Model for
+  Physically-based Rendering", Computer Graphics Forum 13(3), 1994.
+
+Tone curve
+  tone() is our own least-squares fit. Its shape follows the ACES filmic
+  response, as approximated by Krzysztof Narkowicz ("ACES Filmic Tone
+  Mapping Curve", 2016). ACES is a trademark of the Academy of Motion
+  Picture Arts and Sciences; this project is not affiliated with it.
+
+caustic's licence:
+
+MIT License
+
+Copyright (c) 2026 Zakra Gaviria
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

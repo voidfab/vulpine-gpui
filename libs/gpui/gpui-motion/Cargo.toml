@@ -1,0 +1,33 @@
+[package]
+name = "vulpine-gpui-motion"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "Motion without a toolkit: analytic springs with velocity hand-off, the CSS easing set, keyframes, reduce-motion and a stepper that asks for frames only while something moves"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. It depends on nothing beyond std, so any
+# GPUI line (gpui-pre or gpui-fast) and any other toolkit can path-depend on it, and its tests run without a window.
+
+[lib]
+name = "vulpine_gpui_motion"
+path = "src/lib.rs"
+
+[features]
+# `system_prefers_reduced_motion()`: reads NSWorkspace's accessibilityDisplayShouldReduceMotion through the
+# Objective-C runtime (libobjc and AppKit, both system frameworks), so the feature adds no crate.
+macos = []
+
+[[example]]
+# The idle proof: one value springs in a plain 60 Hz loop, then the loop runs 5 s more and counts frame requests.
+name = "idle"
+path = "examples/idle.rs"
+
+[[example]]
+# Cellfx's CPU a frame on a 64 x 16 and a 160 x 48 grid, and 0 frames after settles_at.
+name = "cellfx_cost"
+path = "examples/cellfx_cost.rs"

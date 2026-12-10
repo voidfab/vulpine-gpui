@@ -1,0 +1,33 @@
+{
+  "color": {
+    "page": "#020617",
+    "card": "#0f172a",
+    "border": "#334155",
+    "text": "#e2e8f0",
+    "text_soft": "#cbd5e1",
+    "muted": "#64748b",
+    "hint": "#94a3b8",
+    "error": "#fda4af",
+    "ok": "#6ee7b7",
+    "button": "#1e293b",
+    "focus": "#a5b4fc"
+  },
+  "font": {
+    "sans": "system-ui",
+    "mono": "Menlo",
+    "size_title": 20.0,
+    "size_heading": 14.0,
+    "size_body": 13.0,
+    "size_small": 12.0
+  },
+  "space": { "pad": 24.0, "gap": 16.0, "radius": 8.0 },
+  "chart": {
+    "line": "#a5b4fc",
+    "guide": "#64748b",
+    "track": "#1e293b",
+    "warn": "#fcd34d",
+    "heat_low": "#0f172a",
+    "heat_high": "#6FD3FF",
+    "series": ["#6FD3FF", "#fcd34d", "#6ee7b7", "#fda4af", "#c4b5fd", "#f8fafc"]
+  }
+}

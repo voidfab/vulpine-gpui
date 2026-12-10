@@ -1,0 +1,4 @@
+Freeverb (Jezar at Dreampoint, June 2000; public domain; read in anklang's copy on 2026-12-05,
+https://github.com/tim-janik/anklang/tree/master/devices/freeverb) is the source of src/fx.rs's Freeverb: the comb and
+allpass tunings, the stereo spread, the feedback and damping scales and the fixed gain are his published values. No
+licence text applies; this note records the source.

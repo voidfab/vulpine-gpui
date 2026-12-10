@@ -1,0 +1,80 @@
+[package]
+name = "vulpine-gpui-convo-panel"
+version = "0.1.0"
+edition = "2024"
+publish = false
+# src/inline_runs.rs is ported from mdhtml2gpui (Apache-2.0): it stays Apache-2.0 under its own notice
+# (LICENSE-mdhtml2gpui), so the expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
+workspace = "../gpui-library"
+description = "A conversation panel as a GPUI component: a protocol-neutral view-model (turns, the partial transcript, tool chips, typed card blocks, the input) and the view that draws it, for macOS and iOS alike"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The components layer, shared by the macOS
+# conversation window and the phone app: it names no vulpine type and no protocol; each app maps its own events into the
+# view-model. GPUI alone, not the kit: the kit's graph carries packages under other licenses (the baseline), and the
+# panel draws with its own tokens (`Look`), which an app fills from its theme.
+
+[lib]
+name = "vulpine_gpui_convo_panel"
+path = "src/lib.rs"
+
+[features]
+# The view (`view`, `panel`, `look`, `a11y`) is the GPUI half, on by default. With it off the crate is the view-model
+# alone (`model`, `blocks`) and depends on nothing, as the web view-model does without React: a host with
+# another toolkit (a terminal, a test, a web view) reduces the same events. It builds that way
+# with `--no-default-features`. The view was one feature and, carried the header's Lottie mark with it:
+# vulpine-gpui-surface's vector player, three vendored crates and five `i_*` crates in every lock that took the panel's
+# GPUI half. It is three now, each a superset of the one before:
+# - `inline`: the GPUI half of the inline Markdown alone (`inline::runs`, `inline::styled`, `InlineLook`): GPUI and
+#   nothing else. A host's card view draws a card's text with it.
+# - `view`: the panel (`view`, `panel`, `look`, `a11y`, `pictures`), its header without a mark.
+# - `mark`: the header's animated mark (`mark`, `ConvoPanel::with_mark`, `load_mark`, `mark_view`).
+# All on by default, so a host that names the crate plainly gets what it got before.
+default = ["view", "mark"]
+inline = ["dep:gpui"]
+view = ["inline", "dep:image"]
+mark = ["view", "dep:vulpine-gpui-surface"]
+# `Tokens::from_theme_json`, the panel's tokens read from the theme file the Mac's windows read (`look_file`), so a
+# user's theme reaches the phone's panel. serde_json alone (already in GPUI's graph).
+serde = ["view", "dep:serde_json"]
+
+[dependencies]
+gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+# The picture store's decode (src/pictures.rs). The same `image` GPUI already builds with every format on (already in
+# GPUI's own graph, the same version and features): nothing new is fetched or compiled.
+image = { version = "0.25", default-features = false, optional = true }
+# The header's animated mark: vulpine-gpui-surface's vector player and Lottie palette remap (the engine layer, below
+# this one; dXn.VectorAnimation's MIT OR Apache-2.0 crates, pure Rust, no renderer).
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["vector"], optional = true }
+# The theme file's reader (feature `serde`).
+serde_json = { version = "1", optional = true }
+
+[dev-dependencies]
+# The headless test context (TestAppContext, the test platform's window) for tests/panel_draws.rs.
+gpui = { package = "gpui-fast", version = "=0.1.17", features = ["test-support"] }
+# The crate's own tests build with `serde`, so the default test step runs tests/look_file.rs (a `required-features`
+# target is one that step skips).
+vulpine-gpui-convo-panel = { path = ".", default-features = false, features = ["serde"] }
+
+# The whole panel laid out in GPUI's headless test context: the view's test.
+[[test]]
+name = "panel_draws"
+required-features = ["view"]
+
+# The header's mark: frames while the turn loops, none at rest or under Reduce Motion.
+[[test]]
+name = "mark_draws"
+required-features = ["mark"]
+
+# The live seam's frames (none at rest, none under Reduce Motion) and the board laid out.
+[[test]]
+name = "seam_draws"
+required-features = ["view"]
+
+# Older turns put in above keep the reader's line where it is, in the frame that draws them.
+[[test]]
+name = "scroll_anchor"
+required-features = ["view"]

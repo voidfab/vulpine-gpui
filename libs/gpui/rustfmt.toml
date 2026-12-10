@@ -1,0 +1,5 @@
+# The GPUI library's crates are edition 2024; their layout follows the 2021 style edition, so rustfmt on one file
+# (`rustfmt --edition 2021`) and `cargo fmt --check --manifest-path libs/gpui/gpui-library/Cargo.toml` agree for every
+# member, including one with no rustfmt.toml of its own. The vendored crates (vendor/) are path dependencies,
+# never members: the check formats the members only (no --all), so upstream bytes keep their own layout.
+style_edition = "2021"

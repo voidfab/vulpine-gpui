@@ -1,0 +1,154 @@
+{
+  "name": "mech",
+  "about": "cuelume's mech theme: dry, precise machined parts; no room, no ring beyond a struck part's own.",
+  "source": "cuelume (MIT, Copyright (c) 2026 Daniel Belyi), src/sounds/mech.ts with its layer builders expanded; LICENSE-cuelume",
+  "cues": {
+    "tap": {
+      "masterGain": 0.964,
+      "vary": {"pitch": 0.02, "level": 0.1},
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 2650, "filterQ": 1.5, "attack": 0.001, "decay": 0.00413, "peak": 0.08},
+        {"kind": "tone", "waveform": "sine", "frequency": 728, "glideTo": 455, "glideTime": 0.018, "attack": 0.001, "decay": 0.0156, "peak": 0.02},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 4600, "filterQ": 2, "attack": 0.001, "decay": 0.00222, "peak": 0.05, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 215, "filterQ": 2, "attack": 0.001, "decay": 0.0216, "peak": 0.3, "from": "strong"}
+      ]
+    },
+    "type": {
+      "masterGain": 0.484,
+      "vary": {"pitch": 0.05, "level": 0.15},
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 3000, "filterQ": 1.2, "attack": 0.001, "decay": 0.003, "peak": 0.1},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 2150, "filterQ": 5, "attack": 0.001, "decay": 0.00737, "peak": 0.18, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 750, "filterQ": 3, "attack": 0.001, "decay": 0.00898, "peak": 0.22},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 330, "filterQ": 2.5, "attack": 0.001, "decay": 0.0173, "peak": 0.3, "from": "strong"}
+      ]
+    },
+    "select": {
+      "masterGain": 0.295,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 3650, "filterQ": 3, "attack": 0.001, "decay": 0.00273, "peak": 0.2, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1500, "filterQ": 8, "attack": 0.001, "decay": 0.00762, "peak": 0.35},
+        {"kind": "tone", "waveform": "sine", "frequency": 1480, "attack": 0.001, "decay": 0.0433, "peak": 0.012},
+        {"kind": "tone", "waveform": "sine", "frequency": 400, "glideTo": 250, "glideTime": 0.018, "attack": 0.001, "decay": 0.0188, "peak": 0.025, "from": "strong"}
+      ]
+    },
+    "toggle": {
+      "masterGain": 0.293,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1650, "filterQ": 2, "attack": 0.001, "decay": 0.00381, "peak": 0.14},
+        {"kind": "tone", "waveform": "sine", "frequency": 528, "glideTo": 330, "glideTime": 0.018, "attack": 0.001, "decay": 0.0288, "peak": 0.04},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 2650, "filterQ": 3, "attack": 0.001, "decay": 0.00553, "peak": 0.18, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 250, "filterQ": 2, "attack": 0.001, "decay": 0.0259, "peak": 0.3, "from": "strong"}
+      ]
+    },
+    "open": {
+      "masterGain": 0.869,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 2150, "filterQ": 3, "attack": 0.001, "decay": 0.00375, "peak": 0.16},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1160, "filterQ": 2, "glideTo": 2150, "glideTime": 0.05, "attack": 0.02, "decay": 0.031, "peak": 0.08},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1330, "filterQ": 5, "attack": 0.001, "decay": 0.00763, "peak": 0.14, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 290, "filterQ": 2, "attack": 0.001, "decay": 0.0265, "peak": 0.25, "from": "strong"}
+      ]
+    },
+    "close": {
+      "masterGain": 0.96,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 2150, "filterQ": 2, "glideTo": 1080, "glideTime": 0.04, "attack": 0.015, "decay": 0.0288, "peak": 0.04},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1000, "filterQ": 4, "attack": 0.001, "decay": 0.00898, "peak": 0.22},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 3300, "filterQ": 2, "attack": 0.001, "decay": 0.003, "peak": 0.1, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 180, "filterQ": 2, "attack": 0.001, "decay": 0.0302, "peak": 0.3, "from": "strong"}
+      ]
+    },
+    "success": {
+      "masterGain": 0.662,
+      "layers": [
+        {"kind": "noise", "filterType": "lowpass", "filterFrequency": 2200, "filterQ": -3, "attack": 0.001, "decay": 0.0035, "peak": 0.05},
+        {"kind": "tone", "waveform": "sine", "frequency": 698.46, "attack": 0.003, "decay": 0.121, "peak": 0.03},
+        {"kind": "tone", "waveform": "sine", "frequency": 1927.7495999999999, "attack": 0.003, "decay": 0.05650717017201604, "peak": 0.009, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 3771.6840000000007, "attack": 0.003, "decay": 0.03415781251483799, "peak": 0.003, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 1046.5, "attack": 0.003, "decay": 0.149, "peak": 0.026},
+        {"kind": "tone", "waveform": "sine", "frequency": 2888.3399999999997, "attack": 0.003, "decay": 0.06958320955066438, "peak": 0.0078, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 1760, "attack": 0.003, "decay": 0.106, "peak": 0.018},
+        {"kind": "tone", "waveform": "sine", "frequency": 4857.599999999999, "attack": 0.003, "decay": 0.04950214907631157, "peak": 0.005399999999999999, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 4150, "filterQ": 2, "attack": 0.001, "decay": 0.00324, "peak": 0.06, "from": "strong"}
+      ]
+    },
+    "error": {
+      "masterGain": 0.59,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 430, "filterQ": 4, "attack": 0.001, "decay": 0.0173, "peak": 0.3},
+        {"kind": "tone", "waveform": "sine", "frequency": 293.66, "attack": 0.003, "decay": 0.0678, "peak": 0.045},
+        {"kind": "tone", "waveform": "sine", "frequency": 810.5016, "attack": 0.003, "decay": 0.031662695352584196, "peak": 0.0135, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 1585.7640000000004, "attack": 0.003, "decay": 0.028, "peak": 0.0045, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 698.46, "attack": 0.003, "decay": 0.0522, "peak": 0.02},
+        {"kind": "tone", "waveform": "sine", "frequency": 1927.7495999999999, "attack": 0.003, "decay": 0.028, "peak": 0.006, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 3771.6840000000007, "attack": 0.003, "decay": 0.028, "peak": 0.002, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1830, "filterQ": 3, "attack": 0.001, "decay": 0.006, "peak": 0.1, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 150, "filterQ": 2, "attack": 0.001, "decay": 0.0345, "peak": 0.3, "from": "strong"}
+      ]
+    },
+    "navigate": {
+      "masterGain": 0.804,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 750, "filterQ": 1.8, "glideTo": 1400, "glideTime": 0.13, "attack": 0.05, "decay": 0.096, "peak": 0.1},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 2500, "filterQ": 4, "attack": 0.001, "decay": 0.003, "peak": 0.1, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 250, "filterQ": 1.5, "attack": 0.04, "decay": 0.109, "peak": 0.12, "from": "strong"}
+      ]
+    },
+    "warning": {
+      "masterGain": 0.484,
+      "layers": [
+        {"kind": "noise", "filterType": "lowpass", "filterFrequency": 2000, "filterQ": -3, "attack": 0.001, "decay": 0.0035, "peak": 0.05},
+        {"kind": "tone", "waveform": "sine", "frequency": 587.33, "attack": 0.003, "decay": 0.0922, "peak": 0.04},
+        {"kind": "tone", "waveform": "sine", "frequency": 1621.0308, "attack": 0.003, "decay": 0.04305752966826347, "peak": 0.012, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 3171.5820000000003, "attack": 0.003, "decay": 0.028, "peak": 0.004, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 880, "attack": 0.003, "decay": 0.0969, "peak": 0.03},
+        {"kind": "tone", "waveform": "sine", "frequency": 2428.7999999999997, "attack": 0.003, "decay": 0.04525243627825087, "peak": 0.009, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 4752, "attack": 0.003, "decay": 0.028, "peak": 0.003, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 300, "filterQ": 2, "attack": 0.001, "decay": 0.0265, "peak": 0.25, "from": "strong"}
+      ]
+    },
+    "loading": {
+      "masterGain": 0.223,
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 500, "filterQ": 1, "attack": 0.35, "decay": 0.848, "peak": 0.03},
+        {"kind": "tone", "waveform": "sine", "frequency": 233.08, "attack": 0.35, "decay": 0.965, "peak": 0.015},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1000, "filterQ": 2, "attack": 0.35, "decay": 0.883, "peak": 0.005, "from": "normal"},
+        {"kind": "noise", "filterType": "lowpass", "filterFrequency": 250, "filterQ": 0.7, "attack": 0.35, "decay": 0.807, "peak": 0.04, "from": "strong"}
+      ]
+    },
+    "ready": {
+      "masterGain": 0.546,
+      "layers": [
+        {"kind": "noise", "filterType": "lowpass", "filterFrequency": 2000, "filterQ": -3, "attack": 0.001, "decay": 0.0035, "peak": 0.05},
+        {"kind": "tone", "waveform": "sine", "frequency": 523.25, "attack": 0.003, "decay": 0.178, "peak": 0.05},
+        {"kind": "tone", "waveform": "sine", "frequency": 1444.1699999999998, "attack": 0.003, "decay": 0.08312625033569301, "peak": 0.015, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 2825.55, "attack": 0.003, "decay": 0.050248682873067455, "peak": 0.005000000000000001, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 261.63, "attack": 0.003, "decay": 0.242, "peak": 0.03, "from": "strong"},
+        {"kind": "tone", "waveform": "sine", "frequency": 722.0988, "attack": 0.003, "decay": 0.11301434034403209, "peak": 0.009, "from": "strong"},
+        {"kind": "tone", "waveform": "sine", "frequency": 1412.8020000000001, "attack": 0.003, "decay": 0.06831562502967597, "peak": 0.003, "from": "strong"}
+      ]
+    },
+    "attention": {
+      "masterGain": 0.481,
+      "layers": [
+        {"kind": "noise", "filterType": "lowpass", "filterFrequency": 2500, "filterQ": -3, "attack": 0.001, "decay": 0.0035, "peak": 0.04},
+        {"kind": "tone", "waveform": "sine", "frequency": 880, "attack": 0.003, "decay": 0.231, "peak": 0.04},
+        {"kind": "tone", "waveform": "sine", "frequency": 2428.7999999999997, "attack": 0.003, "decay": 0.10787732487384881, "peak": 0.012, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 4752, "attack": 0.003, "decay": 0.0652103693465089, "peak": 0.004, "from": "normal"},
+        {"kind": "tone", "waveform": "sine", "frequency": 1318.51, "attack": 0.003, "decay": 0.242, "peak": 0.03},
+        {"kind": "tone", "waveform": "sine", "frequency": 3639.0876, "attack": 0.003, "decay": 0.11301434034403209, "peak": 0.009, "from": "normal"},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 300, "filterQ": 2, "attack": 0.001, "decay": 0.0265, "peak": 0.25, "from": "strong"}
+      ]
+    },
+    "count": {
+      "masterGain": 0.654,
+      "vary": {"pitch": 0.03, "level": 0.1},
+      "layers": [
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 500, "filterQ": 2, "glideTo": 900, "glideTime": 0.6, "attack": 0.1, "decay": 0.648, "peak": 0.06, "stretch": true},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 1900, "filterQ": 4, "glideTo": 3300, "glideTime": 0.6, "attack": 0.1, "decay": 0.606, "peak": 0.03, "from": "normal", "stretch": true},
+        {"kind": "noise", "filterType": "bandpass", "filterFrequency": 220, "filterQ": 2, "attack": 0.1, "decay": 0.5, "peak": 0.1, "from": "strong", "stretch": true}
+      ]
+    }
+  }
+}

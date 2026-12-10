@@ -1,0 +1,24 @@
+{
+  "id": "crash",
+  "name": "Crash",
+  "protocol": 1,
+  "run": [
+    "/bin/sh",
+    "./crash.sh"
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "crash",
+        "label": "Crash",
+        "line": "A script that fails at once"
+      }
+    ],
+    "status": [
+      {
+        "id": "s",
+        "label": "State"
+      }
+    ]
+  }
+}

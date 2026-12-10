@@ -1,0 +1,19 @@
+# Vendored from dXn.VectorAnimation (MIT OR Apache-2.0; README.md beside this folder): upstream's manifest is
+# Cargo.toml.orig. Normalized for the GPUI library: the workspace's fields written out, the siblings named by their
+# vendored folders, versions matched to the library's lock, lints, tests and metadata dropped.
+[package]
+name = "dxn_vector_animation_svg"
+description = "Reads animated SVG (CSS animations as Figma Motion writes them) into a dxn_vector_animation scene"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dXnSix/dXn.VectorAnimation"
+publish = false
+
+[dependencies]
+base64 = "0.22.1"
+dxn_vector_animation = { path = "../dxn_vector_animation-0.1.0" }
+kurbo = { version = "0.13.1", default-features = false, features = ["std"] }
+roxmltree = "0.21.1"
+svgtypes = "0.16.1"

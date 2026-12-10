@@ -1,0 +1,5 @@
+# The GPUI library's toolchain: the GPUI fork it is pinned to (gpui-fast 0.1.17) needs Rust 1.98 or newer, and the
+# library is built and tested on exactly this one.
+[toolchain]
+channel = "1.98.1"
+components = ["rustfmt", "clippy"]

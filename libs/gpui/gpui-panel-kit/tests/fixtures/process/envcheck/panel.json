@@ -1,0 +1,33 @@
+{
+  "id": "envcheck",
+  "name": "Env check",
+  "protocol": 1,
+  "run": [
+    "/bin/sh",
+    "./envcheck.sh"
+  ],
+  "permissions": {
+    "exec": [
+      "/usr/bin/env",
+      "/usr/bin/sed",
+      "/usr/bin/sort",
+      "/usr/bin/tr"
+    ],
+    "processes": 6
+  },
+  "contributes": {
+    "panels": [
+      {
+        "id": "envcheck",
+        "label": "Env check",
+        "line": "Says which environment names it was given"
+      }
+    ],
+    "status": [
+      {
+        "id": "names",
+        "label": "Names"
+      }
+    ]
+  }
+}

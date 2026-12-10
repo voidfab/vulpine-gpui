@@ -1,0 +1,23 @@
+# Normalized by vulpine from Cargo.toml.orig: omuzaki's workspace fields written out, rust-version 1.97 (it builds
+# unchanged on the library's 1.98.1), siblings by their vendored folders; dev-dependencies, build-dependencies, benches,
+# lints and metadata dropped (upstream's tests are not vendored).
+[package]
+name = "omuzaki-avatar"
+description = "Imported avatars at run time (EX-12): the ExpressionEvaluator that turns channels into morph weights and material bind deltas with VRM 1.0's override and isBinary rules."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/dazsel/omuzaki"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+omuzaki-anim-api = { path = "../omuzaki-anim-api-0.0.0" }
+omuzaki-avatar-api = { path = "../omuzaki-avatar-api-0.0.0" }
+omuzaki-char-api = { path = "../omuzaki-char-api-0.0.0" }
+omuzaki-core = { path = "../omuzaki-core-0.0.0" }
+omuzaki-io-api = { path = "../omuzaki-io-api-0.0.0" }
+omuzaki-render-api = { path = "../omuzaki-render-api-0.0.0" }

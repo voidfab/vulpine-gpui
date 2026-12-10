@@ -1,0 +1,37 @@
+#: the syllable onsets of the sample voice (the CC0 reply sample-voice-bands.txt reads), seconds from
+# its first sample: "Hi, I'm your Vulpine operator. The line is open, so tell me what you need, and I'll take it from here."
+# Labelled by eye, not by ear: on the clip's waveform, its 250-2500 Hz energy envelope (5 ms hop) and its spectrogram,
+# read against the words; each mark is where a syllable's energy starts (a vowel after a dip, a burst after a closure,
+# a fricative's noise), to about 20 ms.
+# onset: a clear syllable start (after a dip, a closure or a pause): the detector must find it.
+# soft: a syllable start inside connected speech with no dip before it (a glide, a vowel run on): a pulse there is
+# right, but none is required.
+onset 0.070 Hi
+onset 0.330 I'm
+onset 0.645 Vul-
+onset 0.815 -pine
+onset 1.180 -per-
+onset 1.330 -tor
+onset 1.810 The
+onset 2.230 o-
+onset 2.420 -pen
+onset 2.660 so
+onset 2.860 tell
+onset 3.210 you
+onset 3.780 and
+onset 3.980 take
+onset 4.140 it
+onset 4.220 from
+soft 0.970 o-
+soft 1.050 -pe-
+soft 1.900 line
+soft 2.050 is
+soft 2.780 so's vowel
+soft 3.000 me
+soft 3.130 what
+soft 3.240 you's vowel
+soft 3.380 need
+soft 3.580 need's release
+soft 3.880 I'll
+soft 4.300 from's vowel
+soft 4.400 here
