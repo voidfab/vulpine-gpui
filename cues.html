@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Themed interface sounds as data, rendered offline to samples; the app decides when, and whether, to play them.">
+<title>vulpine-gpui-cues · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#motion">motion</a></p><h1>vulpine-gpui-cues</h1><p class="lede">Themed interface sounds as data, rendered offline to samples; the app decides when, and whether, to play them.</p><div class="media"><figure class="film"><video src="media/cues/film.mp4" poster="media/cues/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-cues: Every cue of a theme, three emphases"></video><figcaption>Every cue of a theme, three emphases</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/cues/set/cue-strip-default.mp4" poster="media/cues/set/cue-strip-default.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-cues: Every cue of the default theme"></video><figcaption>Every cue of the default theme</figcaption></figure></li><li><figure><video src="media/cues/set/cue-themes.mp4" poster="media/cues/set/cue-themes.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-cues: One job, two themes"></video><figcaption>One job, two themes</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Interface sounds as data: fourteen jobs (tap, toggle, success, error and the rest), each in three emphases, rendered offline from a theme file of tones and noise layers. The app renders a cue once and decides itself when, and whether, to play it. For example, the <code>bubble</code> theme's success cue renders to samples a window plays on a finished save.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-cues --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links no GPUI, so it needs nothing else.</p></section><section class="first"><h2>A first program</h2><p>Every cue of the built-in palette at its three emphases, rendered to samples and measured (nothing is played: an app plays the samples itself, behind its own policy).</p><pre class="program"><code>use vulpine_gpui_cues::{Cue, Emphasis, Play, Renderer, SoundTheme};
+
+fn main() {
+    let rate = 48_000;
+    let theme = SoundTheme::default_palette();
+    let renderer = Renderer::new(rate);
+    for cue in Cue::ALL {
+        let plays: Vec&lt;String&gt; = Emphasis::ALL
+            .iter()
+            .map(|&amp;emphasis| {
+                let samples = renderer.render(&amp;theme, cue, &amp;Play::new(emphasis));
+                let peak = samples.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+                format!(
+                    &quot;{:&gt;4} ms, peak {peak:.2}&quot;,
+                    samples.len() * 1000 / rate as usize
+                )
+            })
+            .collect();
+        println!(&quot;{:&lt;10} {}&quot;, cue.name(), plays.join(&quot;  |  &quot;));
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">Every cue of a theme, three emphases</span> <span class="made">Drawn by these docs from the WAVs and spectrograms the crate&#x27;s reel example writes.</span></li><li><span class="chapter">Every cue of the default theme</span> <span class="made">Drawn by these docs from the WAVs and spectrograms the crate&#x27;s reel example writes.</span></li><li><span class="chapter">One job, two themes</span> <span class="made">Drawn by these docs from the WAVs and spectrograms the crate&#x27;s reel example writes for two themes.</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-cues">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

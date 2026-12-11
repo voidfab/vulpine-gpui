@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Voice orbs as data: WGSL styles with a parameter schema and per-state presets that read input and output energy.">
+<title>vulpine-gpui-orb-styles · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#looks">looks</a></p><h1>vulpine-gpui-orb-styles</h1><p class="lede">Voice orbs as data: WGSL styles with a parameter schema and per-state presets that read input and output energy.</p><div class="media"><figure class="film"><video src="media/orb-styles/film.mp4" poster="media/orb-styles/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-orb-styles: Eight everyday orbs, rapid fire"></video><figcaption>Eight everyday orbs, rapid fire</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/orb-styles/set/orb-styles.mp4" poster="media/orb-styles/set/orb-styles.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-orb-styles: Voice orbs"></video><figcaption>Voice orbs</figcaption></figure></li><li><figure><video src="media/orb-styles/set/scene-backdrops.mp4" poster="media/orb-styles/set/scene-backdrops.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-orb-styles: Ambient backdrops"></video><figcaption>Ambient backdrops</figcaption></figure></li><li><figure><video src="media/orb-styles/set/scene-marks.mp4" poster="media/orb-styles/set/scene-marks.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-orb-styles: Glass marks, live"></video><figcaption>Glass marks, live</figcaption></figure></li><li><figure><video src="media/orb-styles/set/part-thinking-orbs.mp4" poster="media/orb-styles/set/part-thinking-orbs.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-orb-styles: Thinking orbs"></video><figcaption>Thinking orbs</figcaption></figure></li><li><figure><video src="media/orb-styles/set/scene-burst.mp4" poster="media/orb-styles/set/scene-burst.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-orb-styles: Burst accents"></video><figcaption>Burst accents</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Voice orbs as data: each style is a WGSL fragment, a parameter schema and presets per state, and every style reads the same two signals, the speaker's energy and the reply's. A driver glides between states on a spring, with no phase jump. For example, an orb that breathes slowly at rest swells and spins when the energy rises.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-orb-styles --git https://github.com/voidfab/vulpine-gpui --features stills</code></pre><p>It links no GPUI, so it needs nothing else.</p></section><section class="first"><h2>A first program</h2><p>Every orb style in the registry by name, with what it looks like, and its 64 px still written to orbs/&lt;id&gt;.png.</p><pre class="program"><code>use vulpine_gpui_orb_styles::{STYLES, still_png};
+
+fn main() -&gt; std::io::Result&lt;()&gt; {
+    std::fs::create_dir_all(&quot;orbs&quot;)?;
+    for style in STYLES.iter().filter(|style| !style.labs) {
+        match still_png(style.id) {
+            Some(png) =&gt; {
+                std::fs::write(format!(&quot;orbs/{}.png&quot;, style.id), png)?;
+                println!(&quot;{:&lt;12} {}&quot;, style.name, style.note);
+            }
+            None =&gt; println!(&quot;{:&lt;12} {} (no still)&quot;, style.name, style.note),
+        }
+    }
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">Ambient backdrops</span></li><li><span class="chapter">Burst accents</span></li><li><span class="chapter">Voice orbs</span></li><li><span class="chapter">Glass marks, live</span></li><li><span class="chapter">Thinking: the lattice</span></li><li><span class="chapter">Thinking orbs</span></li><li><span class="chapter">The face&#x27;s cues: beckon</span></li><li><span class="chapter">The face&#x27;s cues: delight</span></li><li><span class="chapter">The face&#x27;s cues: breath</span></li><li><span class="chapter">The face&#x27;s cues: ring</span></li><li><span class="chapter">The face&#x27;s cues: trail</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-orb-styles">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

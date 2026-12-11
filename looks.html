@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Dither, ASCII, CRT, dot matrix, pixel, wide-gamut HDR, bloom, palettes and LUTs, over a frame or any GPUI subtree.">
+<title>vulpine-gpui-looks · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#looks">looks</a></p><h1>vulpine-gpui-looks</h1><p class="lede">Dither, ASCII, CRT, dot matrix, pixel, wide-gamut HDR, bloom, palettes and LUTs, over a frame or any GPUI subtree.</p><div class="media"><figure class="film"><video src="media/looks/film.mp4" poster="media/looks/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-looks: Look lab"></video><figcaption>Look lab</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/looks/set/looks.mp4" poster="media/looks/set/looks.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-looks: ASCII and CRT looks"></video><figcaption>ASCII and CRT looks</figcaption></figure></li><li><figure><video src="media/looks/set/dither-family.mp4" poster="media/looks/set/dither-family.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-looks: The dither family side by side"></video><figcaption>The dither family side by side</figcaption></figure></li><li><figure><video src="media/looks/set/crt-beam.mp4" poster="media/looks/set/crt-beam.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-looks: A CRT beam"></video><figcaption>A CRT beam</figcaption></figure></li><li><figure><video src="media/looks/set/palettes.mp4" poster="media/looks/set/palettes.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-looks: Palettes, LUTs and colormaps"></video><figcaption>Palettes, LUTs and colormaps</figcaption></figure></li><li><figure><video src="media/looks/set/ascii-fox.mp4" poster="media/looks/set/ascii-fox.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-looks: A fox on a terminal"></video><figcaption>A fox on a terminal</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Post passes and styles: dither, ASCII, CRT, dot matrix, pixel and wide-gamut HDR, with bloom, foil, palettes and LUTs. They apply over a 3D frame or over any GPUI subtree. For example, the same sitting fox is drawn in dots of a dither in the look lab, and a chart picks its look from the same list.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-looks --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A hue wheel in OKLCh at one lightness and chroma: which colours sRGB holds, which only Display P3 holds, and the sRGB colour a look falls back to for each.</p><pre class="program"><code>use vulpine_gpui_looks::color::{self, Oklch};
+
+fn main() {
+    for hue in (0..360).step_by(30) {
+        let lab = Oklch {
+            l: 0.7,
+            c: 0.2,
+            h: hue as f32,
+        }
+        .to_oklab();
+        let gamut = if color::in_srgb(lab) {
+            &quot;sRGB&quot;
+        } else if color::in_p3(lab) {
+            &quot;Display P3 only&quot;
+        } else {
+            &quot;outside P3&quot;
+        };
+        let fallback = color::clipped_srgb(color::oklch(0.7, 0.2, hue as f32, 1.0));
+        println!(&quot;hue {hue:&gt;3}  {gamut:&lt;16} sRGB fallback {fallback:?}&quot;);
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">Look lab</span></li><li><span class="chapter">A picture on its way</span></li><li><span class="chapter">Charts: a latency budget</span></li><li><span class="chapter">A plush fox</span></li><li><span class="chapter">The listening glow</span></li><li><span class="chapter">Light and metal: a glowing readout</span></li><li><span class="chapter">Light and metal: a metal rim</span></li><li><span class="chapter">The Field</span></li><li><span class="chapter">ASCII and CRT looks</span></li><li><span class="chapter">The dither family side by side</span></li><li><span class="chapter">A CRT beam</span></li><li><span class="chapter">Palettes, LUTs and colormaps</span></li><li><span class="chapter">A fox on a terminal</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-looks">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

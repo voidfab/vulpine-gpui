@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The glTF and VRM loader: a bounded GLB reader, metallic-roughness materials and the model&#x27;s own rig and clips.">
+<title>vulpine-gpui-scene3d-gltf-vrm · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#renderers">renderers</a></p><h1>vulpine-gpui-scene3d-gltf-vrm</h1><p class="lede">The glTF and VRM loader: a bounded GLB reader, metallic-roughness materials and the model&#x27;s own rig and clips.</p><div class="media"><figure class="film"><video src="media/scene3d-gltf-vrm/film.mp4" poster="media/scene3d-gltf-vrm/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-scene3d-gltf-vrm: A Meshy model, lit"></video><figcaption>A Meshy model, lit</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/scene3d-gltf-vrm/set/dither-diorama.mp4" poster="media/scene3d-gltf-vrm/set/dither-diorama.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-gltf-vrm: A model as a printed sticker"></video><figcaption>A model as a printed sticker</figcaption></figure></li><li><figure><video src="media/scene3d-gltf-vrm/set/hdr-emissive.mp4" poster="media/scene3d-gltf-vrm/set/hdr-emissive.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-gltf-vrm: A model lit from inside"></video><figcaption>A model lit from inside</figcaption></figure></li><li><figure><video src="media/scene3d-gltf-vrm/set/pixel-fox.mp4" poster="media/scene3d-gltf-vrm/set/pixel-fox.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-gltf-vrm: The pixel fox that talks"></video><figcaption>The pixel fox that talks</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>The glTF and VRM loader: a bounded GLB reader, metallic-roughness materials, and the model's own rig and clips, drawn on the engine behind the <code>meshy</code> and <code>vrm-scene</code> features. For example, a Khronos sample fox loads from its GLB, lit, and runs the clips the file carries.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-scene3d-gltf-vrm --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A GLB file read with no GPU: its vertices, triangles, materials and bounds, and the animation clips its rig carries. Run it with the path of any .glb file.</p><pre class="program"><code>use vulpine_gpui_scene3d_gltf_vrm::glb;
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let path = std::env::args()
+        .nth(1)
+        .ok_or(&quot;give the path of a .glb file&quot;)?;
+    let bytes = std::fs::read(&amp;path)?;
+    let model = glb::read(&amp;bytes).map_err(|e| format!(&quot;{path}: {e:?}&quot;))?;
+    println!(
+        &quot;{} vertices, {} triangles, {} materials&quot;,
+        model.vertex_count(),
+        model.triangle_count(),
+        model.materials.len()
+    );
+    println!(&quot;bounds {:?} to {:?}&quot;, model.bounds.0, model.bounds.1);
+    for clip in model.rig.iter().flat_map(|rig| &amp;rig.clips) {
+        println!(&quot;clip {:&lt;16} {:.2} s&quot;, clip.name, clip.duration);
+    }
+    for finding in &amp;model.findings {
+        println!(&quot;read differently: {finding}&quot;);
+    }
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first -- model.glb</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-scene3d-gltf-vrm">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

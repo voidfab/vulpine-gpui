@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Ready scenes on the 3D view: signal filaments, strand looks, the thinking lattice, a starfield and the spectrogram.">
+<title>vulpine-gpui-scene3d-scenes · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-scene3d-scenes</h1><p class="lede">Ready scenes on the 3D view: signal filaments, strand looks, the thinking lattice, a starfield and the spectrogram.</p><div class="media"><figure class="film"><video src="media/scene3d-scenes/film.mp4" poster="media/scene3d-scenes/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-scene3d-scenes: Signal filaments"></video><figcaption>Signal filaments</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/scene3d-scenes/set/scene-strands.mp4" poster="media/scene3d-scenes/set/scene-strands.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-scenes: Strand looks"></video><figcaption>Strand looks</figcaption></figure></li><li><figure><video src="media/scene3d-scenes/set/thinking.mp4" poster="media/scene3d-scenes/set/thinking.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-scenes: Thinking: panels in depth"></video><figcaption>Thinking: panels in depth</figcaption></figure></li><li><figure><video src="media/scene3d-scenes/set/scene-lattice.mp4" poster="media/scene3d-scenes/set/scene-lattice.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-scenes: Thinking: the lattice"></video><figcaption>Thinking: the lattice</figcaption></figure></li><li><figure><a href="media/scene3d-scenes/set/scene-strands--strands-pelt.png"><img src="media/scene3d-scenes/set/scene-strands--strands-pelt.png" width="960" height="600" alt="vulpine-gpui-scene3d-scenes: Strand looks: a pelt" loading="lazy" decoding="async"></a><figcaption>Strand looks: a pelt</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Ready scenes on the kit's 3D view, each woken only while it moves: signal filaments that draw a voice as strands, two strand looks, a thinking lattice, a 3D cellular automaton, Chladni figures, a starfield and a spectrogram. For example, the filaments thicken and glow as a voice gets louder.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-scene3d-scenes --git https://github.com/voidfab/vulpine-gpui
+cargo add vulpine-gpui-surface --git https://github.com/voidfab/vulpine-gpui --features metal</code></pre><p>The first program below also uses vulpine-gpui-surface, so it adds that as well.</p><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>The thinking lattice drawn off screen on Metal in each of its states (at rest, waiting, a tool call, the reply), each written to lattice-&lt;state&gt;.ppm and its mean brightness printed: each kind of work lights more of it.</p><pre class="program"><code>use vulpine_gpui_scene3d_scenes::lattice::{self, LatticeColors, RESOLUTION, Renderer};
+use vulpine_gpui_surface::wgpu;
+
+fn main() -&gt; Result&lt;(), String&gt; {
+    let (device, queue) = lattice::offscreen_gpu()?;
+    let mut renderer = Renderer::new(&amp;device, wgpu::TextureFormat::Rgba8Unorm);
+    let size = (880, 96);
+    for (name, look) in lattice::states() {
+        let rgba = lattice::render_offscreen(
+            &amp;device,
+            &amp;queue,
+            &amp;mut renderer,
+            size,
+            2.0,
+            &amp;look,
+            &amp;LatticeColors::signal(),
+            RESOLUTION,
+        )?;
+        let mut ppm = format!(&quot;P6 {} {} 255\n&quot;, size.0, size.1).into_bytes();
+        ppm.extend(rgba.chunks(4).flat_map(|p| [p[0], p[1], p[2]]));
+        std::fs::write(format!(&quot;lattice-{name}.ppm&quot;), ppm).map_err(|e| e.to_string())?;
+        let lit = rgba
+            .chunks(4)
+            .map(|p| f64::from(p[0].max(p[1]).max(p[2])))
+            .sum::&lt;f64&gt;()
+            / f64::from(size.0 * size.1);
+        println!(&quot;{name:&lt;8} mean brightness {lit:5.1}&quot;);
+    }
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">Signal filaments</span></li><li><span class="chapter">Strand looks</span></li><li><span class="chapter">Thinking: panels in depth</span></li><li><span class="chapter">Thinking: the lattice</span></li><li><span class="chapter">Past white</span></li><li><span class="chapter">Strand looks: a pelt</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-scene3d-scenes">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

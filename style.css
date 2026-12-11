@@ -1,0 +1,188 @@
+/* The GPUI libraries' Pages site. No font files are shipped: the faces below are the reader's own system faces. */
+
+:root {
+  color-scheme: dark light;
+  --ground: #070b17;
+  --raised: #0f1526;
+  --edge: #1e2840;
+  --ink: #dde4f2;
+  --dim: #8d99b3;
+  --accent: #5fa8ff;
+  --accent-ink: #06101f;
+  --code: #111a2e;
+  --radius: 10px;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ground: #f6f7fb;
+    --raised: #ffffff;
+    --edge: #d9deea;
+    --ink: #121826;
+    --dim: #566179;
+    --accent: #1f63d6;
+    --accent-ink: #ffffff;
+    --code: #eef1f8;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.55 var(--sans);
+}
+
+a { color: var(--accent); text-underline-offset: 0.2em; }
+
+code, pre { font-family: var(--mono); font-size: 0.9em; }
+
+code { background: var(--code); border-radius: 4px; padding: 0.05em 0.3em; overflow-wrap: anywhere; }
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1rem clamp(1rem, 4vw, 2rem);
+  border-bottom: 1px solid var(--edge);
+}
+
+.mark { color: var(--ink); font: 600 1.05rem/1 var(--mono); text-decoration: none; letter-spacing: 0.02em; }
+
+.repo { font-size: 0.9rem; }
+
+main { max-width: 72rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 3rem; }
+
+main > *, .media > * { min-width: 0; }
+
+h1 { font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.15; margin: 0.5rem 0 0.75rem; }
+
+h2 { font-size: 1.15rem; margin: 2.25rem 0 0.5rem; }
+
+h3 { font: 600 1rem/1.3 var(--mono); margin: 0.75rem 0 0.25rem; overflow-wrap: anywhere; }
+
+.lede { color: var(--dim); font-size: 1.05rem; max-width: 44rem; }
+
+.layer-words { color: var(--dim); margin: 0 0 1rem; }
+
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.card a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.75rem;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.card a:hover, .card a:focus-visible { border-color: var(--accent); }
+
+.card p { color: var(--dim); font-size: 0.92rem; margin: 0 0 0.75rem; }
+
+.card .layer {
+  margin-top: auto;
+  align-self: flex-start;
+  font: 0.75rem/1 var(--mono);
+  color: var(--dim);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 0.3em 0.6em;
+}
+
+img, video { display: block; width: 100%; height: auto; border-radius: calc(var(--radius) - 4px); background: #02061a; }
+
+picture { display: block; }
+
+.gap-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border: 1px dashed var(--edge);
+  border-radius: calc(var(--radius) - 4px);
+  color: var(--dim);
+  font: 0.85rem/1.3 var(--mono);
+  text-align: center;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.gap { font-size: 0.88rem; color: var(--dim); font-style: italic; }
+
+.media { display: grid; gap: 1rem; margin: 1.5rem 0; }
+
+.hero, .film { margin: 0; }
+
+.hero figcaption, .film figcaption { color: var(--dim); font-size: 0.85rem; margin-top: 0.4rem; }
+
+.set h2 { margin-top: 1.5rem; }
+
+.strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
+.strip figure { margin: 0; }
+
+.strip figcaption { color: var(--dim); font-size: 0.85rem; margin-top: 0.4rem; }
+
+.strip a { display: block; }
+
+.install, .program {
+  background: var(--code);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.install code, .program code { background: none; padding: 0; }
+
+.program { line-height: 1.45; }
+
+.about, .install + p, .first p { max-width: 46rem; }
+
+.chapters { padding-left: 1.1rem; }
+
+.chapters code { color: var(--dim); font-size: 0.8em; }
+
+.chapters .made { display: block; color: var(--dim); font-size: 0.85rem; }
+
+.crumbs { margin: 0; font: 0.85rem/1 var(--mono); }
+
+.source { margin-top: 2.5rem; }
+
+.foot { max-width: 72rem; margin: 0 auto; padding: 1.5rem clamp(1rem, 4vw, 2rem) 2.5rem; border-top: 1px solid var(--edge); color: var(--dim); font-size: 0.85rem; }
+
+@media (min-width: 60rem) {
+  .media:has(> .hero) { grid-template-columns: 3fr 2fr; align-items: start; }
+  .media:not(:has(> .hero)) { max-width: 48rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto; }
+}

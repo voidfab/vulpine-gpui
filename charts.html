@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Charts and dashboards painted in every look: sparklines, bars, heat, gauges, the line plot and its stream, stat tiles.">
+<title>vulpine-gpui-charts · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-charts</h1><p class="lede">Charts and dashboards painted in every look: sparklines, bars, heat, gauges, the line plot and its stream, stat tiles.</p><div class="media"><figure class="film"><video src="media/charts/film.mp4" poster="media/charts/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-charts: Charts: a latency budget"></video><figcaption>Charts: a latency budget</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/charts/set/part-plot-stream.mp4" poster="media/charts/set/part-plot-stream.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-charts: Charts: a live plot stream"></video><figcaption>Charts: a live plot stream</figcaption></figure></li><li><figure><video src="media/charts/set/part-treemap.mp4" poster="media/charts/set/part-treemap.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-charts: Charts: a treemap that keeps its tiles"></video><figcaption>Charts: a treemap that keeps its tiles</figcaption></figure></li><li><figure><video src="media/charts/set/part-rearrange.mp4" poster="media/charts/set/part-rearrange.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-charts: A dashboard that rearranges"></video><figcaption>A dashboard that rearranges</figcaption></figure></li><li><figure><video src="media/charts/set/chart-families.mp4" poster="media/charts/set/chart-families.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-charts: Eleven chart families"></video><figcaption>Eleven chart families</figcaption></figure></li><li><figure><a href="media/charts/set/part-latency--look-dot-matrix.png"><img src="media/charts/set/part-latency--look-dot-matrix.png" width="960" height="600" alt="vulpine-gpui-charts: A latency budget in dot matrix" loading="lazy" decoding="async"></a><figcaption>A latency budget in dot matrix</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Charts and dashboards that take numbers, words and colours and paint them in every look: sparklines, bars, heat maps, gauges, a treemap, a line plot and its live stream, stat tiles and a card grid that rearranges. For example, a latency budget shows each leg of a request against its ceiling, and the stream below scrolls as new points arrive.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-charts --git https://github.com/voidfab/vulpine-gpui
+cargo add vulpine-gpui-components --git https://github.com/voidfab/vulpine-gpui</code></pre><p>The first program below also uses vulpine-gpui-components, so it adds that as well.</p><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>The voice contour&#x27;s page in a window: a pitch and level contour drawn as a dot-matrix strip, a phosphor scope and a ribbon, on contours made in code (nothing is heard).</p><pre class="program"><code>use vulpine_gpui_charts::contour::gallery::ContourGallery;
+use vulpine_gpui_components::gpui::{
+    App, AppContext, Bounds, WindowBounds, WindowOptions, px, size,
+};
+use vulpine_gpui_components::gpui_component::Root;
+
+fn main() {
+    vulpine_gpui_components::gpui_platform::application().run(|cx: &amp;mut App| {
+        vulpine_gpui_components::init(cx);
+        let bounds = Bounds::centered(None, size(px(1240.0), px(900.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..Default::default()
+        };
+        cx.open_window(options, |window, cx| {
+            let gallery = cx.new(ContourGallery::new);
+            cx.new(|cx| Root::new(gallery, window, cx))
+        })
+        .expect(&quot;the window opens&quot;);
+        cx.activate(true);
+    });
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">A dashboard that rearranges</span></li><li><span class="chapter">Hex experiments</span></li><li><span class="chapter">Charts: a live plot stream</span></li><li><span class="chapter">Charts: a latency budget</span></li><li><span class="chapter">Charts: a treemap that keeps its tiles</span></li><li><span class="chapter">Eleven chart families</span></li><li><span class="chapter">A latency budget in dot matrix</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-charts">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

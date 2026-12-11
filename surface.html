@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The Metal surface engine under the library: the device, the frame and its producer, frosted glass and vector drawing.">
+<title>vulpine-gpui-surface · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#engine">engine</a></p><h1>vulpine-gpui-surface</h1><p class="lede">The Metal surface engine under the library: the device, the frame and its producer, frosted glass and vector drawing.</p><div class="media"><figure class="film"><video src="media/surface/film.mp4" poster="media/surface/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-surface: Frosted glass"></video><figcaption>Frosted glass</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/surface/set/part-vector.mp4" poster="media/surface/set/part-vector.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-surface: A Lottie fox and an animated SVG"></video><figcaption>A Lottie fox and an animated SVG</figcaption></figure></li><li><figure><video src="media/surface/set/hex.mp4" poster="media/surface/set/hex.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-surface: Hex experiments"></video><figcaption>Hex experiments</figcaption></figure></li><li><figure><a href="media/surface/set/part-frost--glass-sheet.png"><img src="media/surface/set/part-frost--glass-sheet.png" width="960" height="600" alt="vulpine-gpui-surface: Frosted glass: a sheet" loading="lazy" decoding="async"></a><figcaption>Frosted glass: a sheet</figcaption></figure></li><li><figure><a href="media/surface/set/part-vector--asset-animated-svg.png"><img src="media/surface/set/part-vector--asset-animated-svg.png" width="960" height="600" alt="vulpine-gpui-surface: An animated SVG" loading="lazy" decoding="async"></a><figcaption>An animated SVG</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>The Metal surface engine the drawing layers share: the device, a frame and its producer, input and output colour, frosted glass that blurs what lies behind it, hairline edges one device pixel wide, and vector drawing. macOS only. For example, a glass panel dragged across a picture blurs whatever is under it, in the window's own renderer.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-surface --git https://github.com/voidfab/vulpine-gpui --features metal</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A scene drawn once off screen on Metal, with no window, and read back: it clears to an orange, and the program prints the picture&#x27;s size and its middle pixel.</p><pre class="program"><code>use vulpine_gpui_surface::offscreen;
+use vulpine_gpui_surface::{Frame, Gpu, Scene3d, Wake, wgpu};
+
+struct Clear;
+
+impl Scene3d for Clear {
+    fn draw(&amp;mut self, frame: &amp;mut Frame&lt;&#x27;_&gt;) -&gt; Wake {
+        let orange = wgpu::Color {
+            r: 0.93,
+            g: 0.45,
+            b: 0.13,
+            a: 1.0,
+        };
+        frame
+            .encoder
+            .begin_render_pass(&amp;wgpu::RenderPassDescriptor {
+                label: Some(&quot;clear&quot;),
+                color_attachments: &amp;[Some(wgpu::RenderPassColorAttachment {
+                    view: frame.target,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(orange),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+        Wake::Idle
+    }
+}
+
+fn main() -&gt; Result&lt;(), String&gt; {
+    let gpu = Gpu::headless().map_err(|e| e.to_string())?;
+    let picture = offscreen::render(&amp;gpu, &amp;mut Clear, (320, 200), 2.0, 0.0)?;
+    println!(
+        &quot;{} x {}, the middle pixel {:?}&quot;,
+        picture.width,
+        picture.height,
+        picture.pixel(160, 100)
+    );
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-surface">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Springs, easing, keyframes and a frame stepper with no toolkit in them; it asks for a frame only while something moves.">
+<title>vulpine-gpui-motion · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#motion">motion</a></p><h1>vulpine-gpui-motion</h1><p class="lede">Springs, easing, keyframes and a frame stepper with no toolkit in them; it asks for a frame only while something moves.</p><div class="media"><figure class="film"><video src="media/motion/film.mp4" poster="media/motion/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-motion: Paths that move"></video><figcaption>Paths that move</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/motion/set/part-flight.mp4" poster="media/motion/set/part-flight.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-motion: Moves that rest: a card in flight"></video><figcaption>Moves that rest: a card in flight</figcaption></figure></li><li><figure><video src="media/motion/set/part-unfold.mp4" poster="media/motion/set/part-unfold.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-motion: Moves that rest: a sheet that unfolds"></video><figcaption>Moves that rest: a sheet that unfolds</figcaption></figure></li><li><figure><video src="media/motion/set/part-voice-env.mp4" poster="media/motion/set/part-voice-env.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-motion: Moves that rest: a voice&#x27;s envelope"></video><figcaption>Moves that rest: a voice&#x27;s envelope</figcaption></figure></li><li><figure><video src="media/motion/set/part-follow.mp4" poster="media/motion/set/part-follow.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-motion: Moves that rest: a list that follows its tail"></video><figcaption>Moves that rest: a list that follows its tail</figcaption></figure></li><li><figure><video src="media/motion/set/part-liquid.mp4" poster="media/motion/set/part-liquid.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-motion: Pieces that merge like liquid"></video><figcaption>Pieces that merge like liquid</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Motion maths with no toolkit in it: a damped spring in closed form, easing curves, keyframes and a frame stepper that asks for a frame only while something moves, so a still window costs nothing. It draws nothing itself; the views on these pages move by it. For example, a card that is dragged and let go settles on a <code>Spring</code> that gives the same curve at 60 Hz, at 120 Hz or after a stall.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-motion --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links no GPUI, so it needs nothing else.</p></section><section class="first"><h2>A first program</h2><p>A spring from 0 to 1, printed a frame at a time at 60 fps until it comes to rest: it overshoots once and settles.</p><pre class="program"><code>use vulpine_gpui_motion::{Spring, SpringConfig};
+
+fn main() {
+    // A 0.35 s response a little under critical damping.
+    let spring = Spring::new(0.0, 1.0, 0.0, SpringConfig::from_response(0.35, 0.8), 0.0);
+    for frame in 0.. {
+        let t = f64::from(frame) / 60.0;
+        let x = spring.position(t);
+        println!(
+            &quot;{t:5.3} s {x:6.3} {}&quot;,
+            &quot;#&quot;.repeat((x * 40.0).round().max(0.0) as usize)
+        );
+        if spring.is_settled(t) {
+            break;
+        }
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">A voice, metered</span></li><li><span class="chapter">Words: a line typed in</span></li><li><span class="chapter">A dashboard that rearranges</span></li><li><span class="chapter">Moves that rest: a card in flight</span></li><li><span class="chapter">Moves that rest: a list that follows its tail</span></li><li><span class="chapter">Pieces that merge like liquid</span></li><li><span class="chapter">Paths that move</span></li><li><span class="chapter">An edge that ripples</span></li><li><span class="chapter">Moves that rest: a sheet that unfolds</span></li><li><span class="chapter">Moves that rest: a voice&#x27;s envelope</span></li><li><span class="chapter">Hand-overs: a list on stage</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-motion">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

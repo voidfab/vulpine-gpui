@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="WAV bytes in and out and the ITU-R BS.1770 loudness meter, on std alone; nothing here plays a sound.">
+<title>vulpine-gpui-audio-io · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#motion">motion</a></p><h1>vulpine-gpui-audio-io</h1><p class="lede">WAV bytes in and out and the ITU-R BS.1770 loudness meter, on std alone; nothing here plays a sound.</p><div class="media"><figure class="film"><video src="media/audio-io/film.mp4" poster="media/audio-io/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-audio-io: A render&#x27;s loudness, read back and metered"></video><figcaption>A render&#x27;s loudness, read back and metered</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/audio-io/set/wav-dubstep.mp4" poster="media/audio-io/set/wav-dubstep.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-audio-io: A render read back: dubstep"></video><figcaption>A render read back: dubstep</figcaption></figure></li><li><figure><video src="media/audio-io/set/wav-dark-ambient.mp4" poster="media/audio-io/set/wav-dark-ambient.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-audio-io: A render read back: dark ambient"></video><figcaption>A render read back: dark ambient</figcaption></figure></li><li><figure><video src="media/audio-io/set/wav-chip.mp4" poster="media/audio-io/set/wav-chip.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-audio-io: A render read back: chip"></video><figcaption>A render read back: chip</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>WAV bytes in and out and loudness as numbers: a 16- or 24-bit WAV writer, a reader for PCM and float WAVs, and the ITU-R BS.1770 meter with its K-weighting, gated integrated LUFS and the sample peak. It has no dependency and never plays a sound. For example, <code>loudness::integrated</code> tells a render's loudness before anyone hears it.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-audio-io --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links no GPUI, so it needs nothing else.</p></section><section class="first"><h2>A first program</h2><p>A second of a 440 Hz tone written as a 16-bit WAV file, read back and metered: its peak and its gated integrated loudness (ITU-R BS.1770).</p><pre class="program"><code>use std::f32::consts::TAU;
+
+use vulpine_gpui_audio_io::{loudness, wav};
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let rate = 48_000;
+    let tone: Vec&lt;f32&gt; = (0..rate)
+        .map(|i| 0.5 * (TAU * 440.0 * i as f32 / rate as f32).sin())
+        .collect();
+    std::fs::write(
+        &quot;tone.wav&quot;,
+        wav::encode(&amp;[&amp;tone], rate, wav::BitDepth::Pcm16),
+    )?;
+    let read = wav::decode(&amp;std::fs::read(&quot;tone.wav&quot;)?).map_err(|e| format!(&quot;tone.wav: {e:?}&quot;))?;
+    let mono = read.mono();
+    println!(&quot;{} frames at {} Hz&quot;, read.frames(), read.sample_rate);
+    println!(&quot;peak {:.2} dBFS&quot;, 20.0 * loudness::peak(&amp;mono).log10());
+    println!(
+        &quot;loudness {:.1} LUFS&quot;,
+        loudness::integrated(&amp;[&amp;mono], read.sample_rate)
+    );
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">A render&#x27;s loudness, read back and metered</span> <span class="made">Drawn by these docs from the WAVs the render_genres example writes, read back and metered.</span></li><li><span class="chapter">A render read back: dubstep</span> <span class="made">Drawn by these docs from a WAV the render_genres example writes, read back and metered.</span></li><li><span class="chapter">A render read back: dark ambient</span> <span class="made">Drawn by these docs from a WAV the render_genres example writes, read back and metered.</span></li><li><span class="chapter">A render read back: chip</span> <span class="made">Drawn by these docs from a WAV the render_genres example writes, read back and metered.</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-audio-io">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Proof tools for development: a view drawn headless on Metal against blessed baselines, and the capture kit behind these films.">
+<title>vulpine-gpui-gate · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-gate</h1><p class="lede">Proof tools for development: a view drawn headless on Metal against blessed baselines, and the capture kit behind these films.</p><div class="media"><figure class="film"><video src="media/gate/film.mp4" poster="media/gate/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-gate: A view against its baseline, and a stale one"></video><figcaption>A view against its baseline, and a stale one</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/gate/set/gate-states.mp4" poster="media/gate/set/gate-states.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-gate: Three states of a view, drawn headless"></video><figcaption>Three states of a view, drawn headless</figcaption></figure></li><li><figure><video src="media/gate/set/gate-diff.mp4" poster="media/gate/set/gate-diff.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-gate: A draw beside its diff"></video><figcaption>A draw beside its diff</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Proof tools for development only: a GPUI view drawn headless on Metal and compared with a blessed baseline, its accessibility tree read in process, and the capture kit that films every still and film on these pages. Nothing here ships in an app. For example, a test draws a settings page headless and fails when one pixel row moves.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add --dev vulpine-gpui-gate --git https://github.com/voidfab/vulpine-gpui --features gate,kit
+cargo add --dev vulpine-gpui-components --git https://github.com/voidfab/vulpine-gpui</code></pre><p>The first program below also uses vulpine-gpui-components, so it adds that as well.</p><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A view drawn headless on Metal and held against its blessed picture. The first run with VULPINE_NATIVE_GATE=update blesses tests/visual/card; every run after it fails when a pixel moves past the tolerance.</p><pre class="program"><code>use vulpine_gpui_components::gpui::{
+    AppContext, Context, IntoElement, ParentElement, Render, Styled, Window, div, rgb,
+};
+use vulpine_gpui_gate::gate::{BaselinePolicy, BaselineSet, Headless, out_dir};
+
+struct Card;
+
+impl Render for Card {
+    fn render(&amp;mut self, _: &amp;mut Window, _: &amp;mut Context&lt;Self&gt;) -&gt; impl IntoElement {
+        div()
+            .size_full()
+            .p_4()
+            .bg(rgb(0x10101a))
+            .text_color(rgb(0xe8e6f0))
+            .child(&quot;Held against its baseline&quot;)
+    }
+}
+
+#[test]
+fn the_card_matches_its_baseline() {
+    let mut gate = Headless::new();
+    let window = gate
+        .open(&quot;card&quot;, 320.0, 200.0, |_, cx| cx.new(|_| Card))
+        .expect(&quot;the window opens&quot;);
+    let shot = gate.capture(window.into()).expect(&quot;a capture&quot;);
+    let root = std::path::Path::new(env!(&quot;CARGO_MANIFEST_DIR&quot;));
+    let policy = BaselinePolicy::from_env().expect(&quot;VULPINE_NATIVE_GATE&quot;);
+    let mut set = BaselineSet::open(
+        root.join(&quot;tests/visual/card&quot;),
+        out_dir(root, &quot;card&quot;),
+        &quot;card&quot;,
+        policy,
+    )
+    .expect(&quot;the set opens&quot;);
+    let outcome = set.apply(&quot;card@320&quot;, &amp;shot).expect(&quot;the card holds&quot;);
+    eprintln!(&quot;{outcome:?}&quot;);
+    set.finish().expect(&quot;the set holds&quot;);
+}
+</code></pre><p>Save it as <code>tests/first.rs</code> in your package and run <code>cargo test --test first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">A view against its baseline, and a stale one</span> <span class="made">Drawn by these docs from the pictures a native gate test of the kit writes in check mode.</span></li><li><span class="chapter">Three states of a view, drawn headless</span> <span class="made">Drawn by these docs from the pictures a native gate test of the kit writes in check mode.</span></li><li><span class="chapter">A draw beside its diff</span> <span class="made">Drawn by these docs from the pictures a native gate test of the kit writes in check mode.</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-gate">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

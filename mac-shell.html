@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The macOS shell a GPUI window runs in: the menu-bar item, hotkeys, overlay panels, the web panel and the save panel.">
+<title>vulpine-gpui-mac-shell · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-mac-shell</h1><p class="lede">The macOS shell a GPUI window runs in: the menu-bar item, hotkeys, overlay panels, the web panel and the save panel.</p><div class="media"><figure class="film"><video src="media/mac-shell/film.mp4" poster="media/mac-shell/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-mac-shell: Same scene: native first"></video><figcaption>Same scene: native first</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/mac-shell/set/dot-matrix.mp4" poster="media/mac-shell/set/dot-matrix.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-mac-shell: Dot matrix"></video><figcaption>Dot matrix</figcaption></figure></li><li><figure><video src="media/mac-shell/set/dot-readout.mp4" poster="media/mac-shell/set/dot-readout.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-mac-shell: A menu-bar readout in dots"></video><figcaption>A menu-bar readout in dots</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>The macOS side of a GPUI window: the AppKit calls GPUI does not make, an overlay panel that takes no focus, the menu-bar item and its app, a hold-to-talk key and a chord, a web panel, and the save panel. It draws nothing of its own. For example, a scene drawn natively sits beside the same scene in a web panel, in one window.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-mac-shell --git https://github.com/voidfab/vulpine-gpui
+cargo add vulpine-gpui-components --git https://github.com/voidfab/vulpine-gpui</code></pre><p>The first program below also uses vulpine-gpui-components, so it adds that as well.</p><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A window that floats without taking focus: an accessory app (no Dock icon) whose window shows over the app you are typing in and leaves your typing where it was.</p><pre class="program"><code>use vulpine_gpui_components::gpui::{
+    App, AppContext, Bounds, Context, IntoElement, ParentElement, Render, Styled, Window,
+    WindowBounds, WindowOptions, div, px, rgb, size,
+};
+use vulpine_gpui_mac_shell::{close, focus};
+
+struct Note;
+
+impl Render for Note {
+    fn render(&amp;mut self, _: &amp;mut Window, _: &amp;mut Context&lt;Self&gt;) -&gt; impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgb(0x10101a))
+            .text_color(rgb(0xe8e6f0))
+            .child(&quot;Floating. Your typing stays where it was.&quot;)
+    }
+}
+
+fn main() {
+    focus::application(true).run(|cx: &amp;mut App| {
+        vulpine_gpui_components::init(cx);
+        close::install(cx);
+        let bounds = Bounds::centered(None, size(px(420.0), px(120.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            focus: false,
+            show: true,
+            ..Default::default()
+        };
+        cx.open_window(options, |_, cx| cx.new(|_| Note))
+            .expect(&quot;the window opens&quot;);
+    });
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-mac-shell">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

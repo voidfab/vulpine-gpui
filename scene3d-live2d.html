@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The Live2D loader and the 2D puppet, drawn as surface scenes and driven by the avatar puppeting contract.">
+<title>vulpine-gpui-scene3d-live2d · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#renderers">renderers</a></p><h1>vulpine-gpui-scene3d-live2d</h1><p class="lede">The Live2D loader and the 2D puppet, drawn as surface scenes and driven by the avatar puppeting contract.</p><div class="media"><figure class="film"><video src="media/scene3d-live2d/film.mp4" poster="media/scene3d-live2d/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-scene3d-live2d: The pixel fox that talks"></video><figcaption>The pixel fox that talks</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/scene3d-live2d/set/pixel-cards.mp4" poster="media/scene3d-live2d/set/pixel-cards.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-live2d: Pixel cards that light with a turn"></video><figcaption>Pixel cards that light with a turn</figcaption></figure></li><li><figure><video src="media/scene3d-live2d/set/face-states.mp4" poster="media/scene3d-live2d/set/face-states.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-live2d: A 2D face, state by state"></video><figcaption>A 2D face, state by state</figcaption></figure></li><li><figure><video src="media/scene3d-live2d/set/face-talk.mp4" poster="media/scene3d-live2d/set/face-talk.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-live2d: A 2D face that glances, listens and talks"></video><figcaption>A 2D face that glances, listens and talks</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>A Live2D model and a flat 2D puppet as scenes on the engine's Metal device, woken only while they move, and driven by the same avatar contract as the 3D loaders. It reads models with an MIT model core; no proprietary runtime is linked. For example, a pixel fox drawn from flat parts talks and blinks while a meter beside it fills.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-scene3d-live2d --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A Live2D model read without the Cubism runtime: its parameters, parts and drawables, from the path of its .model3.json (the .moc3 and the texture pages beside it).</p><pre class="program"><code>use std::path::Path;
+
+use vulpine_gpui_scene3d_live2d::moc::{LoadOptions, MocModel};
+
+fn main() -&gt; Result&lt;(), String&gt; {
+    let path = std::env::args()
+        .nth(1)
+        .ok_or(&quot;give the path of a .model3.json&quot;)?;
+    let model = MocModel::load(Path::new(&amp;path), LoadOptions::default())?;
+    println!(&quot;{:#?}&quot;, model.info);
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first -- model.model3.json</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">The pixel fox that talks</span></li><li><span class="chapter">A 2D face, state by state</span> <span class="made">Drawn by these docs from the stills the crate&#x27;s vulpi_sheet example writes.</span></li><li><span class="chapter">A 2D face that glances, listens and talks</span> <span class="made">Drawn by these docs from the strip of stills the crate&#x27;s vulpi_sheet example writes.</span></li><li><span class="chapter">Pixel cards that light with a turn</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-scene3d-live2d">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

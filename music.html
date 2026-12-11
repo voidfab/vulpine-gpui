@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Generated music rendered offline to files: oscillators, filters, reverbs, a limiter, drums and genre patches, on std alone.">
+<title>vulpine-gpui-music · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#motion">motion</a></p><h1>vulpine-gpui-music</h1><p class="lede">Generated music rendered offline to files: oscillators, filters, reverbs, a limiter, drums and genre patches, on std alone.</p><div class="media"><figure class="film"><video src="media/music/film.mp4" poster="media/music/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-music: Four genre patches, drawn as they render"></video><figcaption>Four genre patches, drawn as they render</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/music/set/music-dubstep.mp4" poster="media/music/set/music-dubstep.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-music: A genre patch: dubstep"></video><figcaption>A genre patch: dubstep</figcaption></figure></li><li><figure><video src="media/music/set/music-witch-house.mp4" poster="media/music/set/music-witch-house.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-music: A genre patch: witch house"></video><figcaption>A genre patch: witch house</figcaption></figure></li><li><figure><video src="media/music/set/music-dark-ambient.mp4" poster="media/music/set/music-dark-ambient.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-music: A genre patch: dark ambient"></video><figcaption>A genre patch: dark ambient</figcaption></figure></li><li><figure><video src="media/music/set/music-chip.mp4" poster="media/music/set/music-chip.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-music: A genre patch: chip"></video><figcaption>A genre patch: chip</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Music rendered offline to samples, on the standard library alone: PolyBLEP oscillators, ladder and biquad filters, envelopes, Freeverb, an 808 kit and a set of genre patches behind one <code>Patch</code> trait. Nothing here plays sound; a render goes to a buffer or a WAV file. For example, a patch renders four bars to a 24-bit WAV that a game or a test reads back.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-music --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links no GPUI, so it needs nothing else.</p></section><section class="first"><h2>A first program</h2><p>A chip lead playing a C minor arpeggio, rendered offline (nothing is played) and drawn as a level meter in the terminal, one row every 20 ms.</p><pre class="program"><code>use vulpine_gpui_music::patch::{ChipLead, midi_hz, render_note};
+
+fn main() {
+    let rate = 48_000;
+    let lead = ChipLead::default();
+    for note in [60.0, 63.0, 67.0, 72.0] {
+        let samples = render_note(&amp;lead, midi_hz(note), 0.2, 0.1, rate);
+        println!(
+            &quot;note {note} ({:.1} Hz), {} samples&quot;,
+            midi_hz(note),
+            samples.len()
+        );
+        for window in samples.chunks(rate as usize / 50) {
+            let rms = (window.iter().map(|s| s * s).sum::&lt;f32&gt;() / window.len() as f32).sqrt();
+            println!(&quot;  {}&quot;, &quot;#&quot;.repeat((rms * 80.0).round() as usize));
+        }
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">Four genre patches, drawn as they render</span> <span class="made">Drawn by these docs from the WAVs and spectrograms the crate&#x27;s render_genres example writes.</span></li><li><span class="chapter">A genre patch: dubstep</span> <span class="made">Drawn by these docs from the sheet and stats table the crate&#x27;s render_genres example writes.</span></li><li><span class="chapter">A genre patch: witch house</span> <span class="made">Drawn by these docs from the sheet and stats table the crate&#x27;s render_genres example writes.</span></li><li><span class="chapter">A genre patch: dark ambient</span> <span class="made">Drawn by these docs from the sheet and stats table the crate&#x27;s render_genres example writes.</span></li><li><span class="chapter">A genre patch: chip</span> <span class="made">Drawn by these docs from the sheet and stats table the crate&#x27;s render_genres example writes.</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-music">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

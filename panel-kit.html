@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="A panel as one folder: its manifest, the JSON feeds it reads and its GPUI view, registered without editing the host.">
+<title>vulpine-gpui-panel-kit · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-panel-kit</h1><p class="lede">A panel as one folder: its manifest, the JSON feeds it reads and its GPUI view, registered without editing the host.</p><div class="media"><figure class="film"><video src="media/panel-kit/film.mp4" poster="media/panel-kit/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-panel-kit: A panel&#x27;s card, heading and status chips"></video><figcaption>A panel&#x27;s card, heading and status chips</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><a href="media/panel-kit/set/part-panel-chrome--read-stale.png"><img src="media/panel-kit/set/part-panel-chrome--read-stale.png" width="960" height="600" alt="vulpine-gpui-panel-kit: A panel after a failed read" loading="lazy" decoding="async"></a><figcaption>A panel after a failed read</figcaption></figure></li><li><figure><a href="media/panel-kit/set/part-panel-chrome--next-reading.png"><img src="media/panel-kit/set/part-panel-chrome--next-reading.png" width="960" height="600" alt="vulpine-gpui-panel-kit: A panel on its next reading" loading="lazy" decoding="async"></a><figcaption>A panel on its next reading</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>A panel as one folder: a manifest, the JSON feeds it reads and a GPUI view, registered with a host window without editing the host. It also gives a panel's chrome, so every panel draws one card corner and one heading style. For example, a small status panel reads one feed and shows a count and its three latest lines.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-panel-kit --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A panel&#x27;s manifest checked the way every host checks it before listing the panel: a good one, and one with three mistakes, each named in plain words.</p><pre class="program"><code>use vulpine_gpui_panel_kit::{Feed, Manifest};
+
+const GOOD: Manifest = Manifest {
+    id: &quot;turn-pulse&quot;,
+    label: &quot;Pulse&quot;,
+    line: &quot;How fast the last turns answered&quot;,
+    feeds: &amp;[Feed {
+        name: &quot;turns&quot;,
+        every_ms: 1000,
+    }],
+    labs: false,
+};
+
+const BAD: Manifest = Manifest {
+    id: &quot;Turn Pulse&quot;,
+    label: &quot;&quot;,
+    line: &quot; trailing space &quot;,
+    feeds: &amp;[],
+    labs: false,
+};
+
+fn main() {
+    for manifest in [GOOD, BAD] {
+        let problems = manifest.problems();
+        if problems.is_empty() {
+            println!(&quot;{}: ready to list&quot;, manifest.id);
+        }
+        for problem in problems {
+            println!(&quot;{}: {problem}&quot;, manifest.id);
+        }
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-panel-kit">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

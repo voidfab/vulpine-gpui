@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The conversation panel: a protocol-neutral view-model (turns, partials, tool chips, cards, the input) and its view.">
+<title>vulpine-gpui-convo-panel · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-convo-panel</h1><p class="lede">The conversation panel: a protocol-neutral view-model (turns, partials, tool chips, cards, the input) and its view.</p><div class="media"><figure class="film"><video src="media/convo-panel/film.mp4" poster="media/convo-panel/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-convo-panel: The conversation panel"></video><figcaption>The conversation panel</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/convo-panel/set/part-seam.mp4" poster="media/convo-panel/set/part-seam.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-convo-panel: The Conversation Seam"></video><figcaption>The Conversation Seam</figcaption></figure></li><li><figure><video src="media/convo-panel/set/part-changes.mp4" poster="media/convo-panel/set/part-changes.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-convo-panel: What a session changed"></video><figcaption>What a session changed</figcaption></figure></li><li><figure><video src="media/convo-panel/set/part-words.mp4" poster="media/convo-panel/set/part-words.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-convo-panel: Words: lines as they land"></video><figcaption>Words: lines as they land</figcaption></figure></li><li><figure><a href="media/convo-panel/set/part-convo--card-bars.png"><img src="media/convo-panel/set/part-convo--card-bars.png" width="960" height="600" alt="vulpine-gpui-convo-panel: The conversation panel with a bar card" loading="lazy" decoding="async"></a><figcaption>The conversation panel with a bar card</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>A conversation panel in two halves: a view-model with no protocol in it (turns, partial lines, tool chips, cards, a question asked back, the input row) and its GPUI view, which builds for macOS and iOS. The host maps its own events into the model. For example, a reply lands word by word while a forecast card arrives under it.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-convo-panel --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>The panel&#x27;s view-model: a spoken question, a tool call and a streamed reply applied as the panel&#x27;s own events, then read back as the turns the panel draws.</p><pre class="program"><code>use vulpine_gpui_convo_panel::model::{ChipState, Heard, PanelEvent, Transcript};
+
+fn main() {
+    let mut transcript = Transcript::new();
+    let turn = || &quot;turn-1&quot;.to_string();
+    let events = [
+        PanelEvent::Phase(&quot;listening&quot;.into()),
+        PanelEvent::Heard {
+            text: &quot;what is the weather tomorrow&quot;.into(),
+            heard: Heard::Final,
+        },
+        PanelEvent::ToolStarted {
+            words: &quot;forecast for tomorrow&quot;.into(),
+        },
+        PanelEvent::ToolEnded {
+            state: ChipState::Ok,
+            ms: Some(240),
+        },
+        PanelEvent::ReplyStarted {
+            turn: turn(),
+            voice: None,
+        },
+        PanelEvent::ReplyDelta {
+            turn: turn(),
+            text: &quot;Clear and cold, &quot;.into(),
+        },
+        PanelEvent::ReplyDelta {
+            turn: turn(),
+            text: &quot;with a high of 4 degrees.&quot;.into(),
+        },
+        PanelEvent::ReplyDone { turn: turn() },
+    ];
+    for event in events {
+        transcript.apply(event);
+    }
+    for turn in transcript.turns() {
+        println!(&quot;{turn:#?}&quot;);
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">What a session changed</span></li><li><span class="chapter">Words: lines as they land</span></li><li><span class="chapter">A Lottie fox and an animated SVG</span></li><li><span class="chapter">The Conversation Seam</span></li><li><span class="chapter">The conversation panel</span></li><li><span class="chapter">The conversation panel with a bar card</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-convo-panel">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

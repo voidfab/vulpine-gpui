@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Cards drawn on the kit: panel looks, materials, painters, lit bars on a stage, the border beam and a card&#x27;s entrance.">
+<title>vulpine-gpui-cards · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-cards</h1><p class="lede">Cards drawn on the kit: panel looks, materials, painters, lit bars on a stage, the border beam and a card&#x27;s entrance.</p><div class="media"><figure class="film"><video src="media/cards/film.mp4" poster="media/cards/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-cards: Lit cards: a forecast, a heatmap, shares and a week against the last"></video><figcaption>Lit cards: a forecast, a heatmap, shares and a week against the last</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/cards/set/part-surfaces.mp4" poster="media/cards/set/part-surfaces.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-cards: Materials on continuous corners"></video><figcaption>Materials on continuous corners</figcaption></figure></li><li><figure><a href="media/cards/set/part-surfaces--ground-light.png"><img src="media/cards/set/part-surfaces--ground-light.png" width="960" height="600" alt="vulpine-gpui-cards: Materials on a light ground" loading="lazy" decoding="async"></a><figcaption>Materials on a light ground</figcaption></figure></li><li><figure><a href="media/cards/set/part-surfaces--corner-difference.png"><img src="media/cards/set/part-surfaces--corner-difference.png" width="960" height="600" alt="vulpine-gpui-cards: Continuous corners against round ones" loading="lazy" decoding="async"></a><figcaption>Continuous corners against round ones</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Cards drawn on the kit from plain look tokens and plain numbers: the panel looks, what a card is made of (flat, glass, bevel, clay, chrome), the painters for text runs, chips, rings and icons, the lit pictures a bar becomes on a stage, the light that travels a card's border, and a card's entrance on a spring. No card format lives here; a host builds its cards from these parts. For example, a week's forecast card draws its two temperature lines, its rain bars and a day's icon.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-cards --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>Numbers as a card prints them: a value with its unit, the change since the last reading, and a share, the words a card&#x27;s blocks are drawn with.</p><pre class="program"><code>use vulpine_gpui_cards::format::{format_delta, format_share, format_value};
+
+fn main() {
+    let readings = [
+        (1234.5, Some(&quot;ms&quot;)),
+        (0.000042, Some(&quot;s&quot;)),
+        (12_500_000.0, None),
+        (6.8, Some(&quot;h&quot;)),
+    ];
+    for (value, unit) in readings {
+        println!(
+            &quot;{:&gt;14}  {:&gt;10}&quot;,
+            format_value(value, unit),
+            format_delta(-value * 0.13, unit)
+        );
+    }
+    println!(&quot;{} of the turns were spoken&quot;, format_share(0.4567));
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-cards">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

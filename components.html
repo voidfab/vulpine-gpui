@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The kit every window builds on: tokens, controls, lists, materials, motion helpers and the labeled 3D view.">
+<title>vulpine-gpui-components · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-components</h1><p class="lede">The kit every window builds on: tokens, controls, lists, materials, motion helpers and the labeled 3D view.</p><div class="media"><figure class="film"><video src="media/components/film.mp4" poster="media/components/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-components: One drag, one edit, one yes"></video><figcaption>One drag, one edit, one yes</figcaption></figure><figure class="hero"><picture><source media="(prefers-color-scheme: light)" srcset="media/components/still-light@1x.png 1x, media/components/still-light.png 2x"><img src="media/components/still@1x.png" srcset="media/components/still@1x.png 1x, media/components/still.png 2x" width="960" height="600" alt="Materials on continuous corners" loading="eager" decoding="async"></picture><figcaption>Materials on continuous corners</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/components/set/part-nav.mp4" poster="media/components/set/part-nav.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-components: Controls: a sidebar and its pages"></video><figcaption>Controls: a sidebar and its pages</figcaption></figure></li><li><figure><video src="media/components/set/part-table.mp4" poster="media/components/set/part-table.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-components: Controls: a filtered event table"></video><figcaption>Controls: a filtered event table</figcaption></figure></li><li><figure><video src="media/components/set/part-settings.mp4" poster="media/components/set/part-settings.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-components: Controls: a settings page"></video><figcaption>Controls: a settings page</figcaption></figure></li><li><figure><video src="media/components/set/part-live-list.mp4" poster="media/components/set/part-live-list.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-components: A list being written"></video><figcaption>A list being written</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>The kit a GPUI window builds on: colour tokens, controls, lists and tables, materials on continuous corners, motion helpers and a labeled 3D view, where every element is a labeled node an accessibility tree can read. For example, one drag, one edit and one confirm run through the kit's controls, each settling on a spring.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-components --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>The kit&#x27;s gallery in a window: the theme, a labeled button row, a list and a card, every node named for a screen reader.</p><pre class="program"><code>use vulpine_gpui_components::gallery::Gallery;
+use vulpine_gpui_components::gpui::{
+    App, AppContext, Bounds, WindowBounds, WindowOptions, px, size,
+};
+use vulpine_gpui_components::gpui_component::Root;
+
+fn main() {
+    vulpine_gpui_components::gpui_platform::application().run(|cx: &amp;mut App| {
+        vulpine_gpui_components::init(cx);
+        let bounds = Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            ..Default::default()
+        };
+        cx.open_window(options, |window, cx| {
+            let gallery = cx.new(|_| Gallery::new(None));
+            cx.new(|cx| Root::new(gallery, window, cx))
+        })
+        .expect(&quot;the window opens&quot;);
+        cx.activate(true);
+    });
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><section><h2>Scenes drawn with it</h2><ul class="chapters"><li><span class="chapter">One drag, one edit, one yes</span></li><li><span class="chapter">Past white</span></li><li><span class="chapter">Paths that move</span></li><li><span class="chapter">Hex experiments</span></li><li><span class="chapter">Pieces that merge like liquid</span></li><li><span class="chapter">Hand-overs: one look to the next</span></li><li><span class="chapter">Fox</span></li><li><span class="chapter">Words: a line typed in</span></li><li><span class="chapter">A fleet at work</span></li><li><span class="chapter">Materials on continuous corners</span></li><li><span class="chapter">An edge that ripples</span></li><li><span class="chapter">A voice, metered</span></li><li><span class="chapter">Words: lines as they land</span></li><li><span class="chapter">A list being written</span></li><li><span class="chapter">A plush fox</span></li><li><span class="chapter">A code that draws in</span></li><li><span class="chapter">Controls: a sidebar and its pages</span></li><li><span class="chapter">Controls: a settings page</span></li><li><span class="chapter">Controls: a filtered event table</span></li><li><span class="chapter">Controls: a setup checklist</span></li><li><span class="chapter">Controls: text fields</span></li><li><span class="chapter">Controls: receipts and verb cards</span></li><li><span class="chapter">The listening glow</span></li><li><span class="chapter">Light and metal: a glowing readout</span></li><li><span class="chapter">Light and metal: a metal rim</span></li><li><span class="chapter">Hand-overs: a list on stage</span></li><li><span class="chapter">Hand-overs: a conversation revealed</span></li></ul></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-components">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

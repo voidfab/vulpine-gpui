@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="three-rs, a Rust port of three.js&#x27;s WebGPU renderer, on the engine&#x27;s own device: scripted scenes and a demo.">
+<title>vulpine-gpui-scene3d-three · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#renderers">renderers</a></p><h1>vulpine-gpui-scene3d-three</h1><p class="lede">three-rs, a Rust port of three.js&#x27;s WebGPU renderer, on the engine&#x27;s own device: scripted scenes and a demo.</p><div class="media"><figure class="film"><video src="media/scene3d-three/film.mp4" poster="media/scene3d-three/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-scene3d-three: FOXFIRE demo"></video><figcaption>FOXFIRE demo</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/scene3d-three/set/three-rs.mp4" poster="media/scene3d-three/set/three-rs.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-three: three-rs robot"></video><figcaption>three-rs robot</figcaption></figure></li><li><figure><video src="media/scene3d-three/set/web-vs-native.mp4" poster="media/scene3d-three/set/web-vs-native.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d-three: Same scene: native first"></video><figcaption>Same scene: native first</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>Scenes drawn by three-rs, a Rust port of three.js, on the engine's own device, so a three.js-style scene sits inside a GPUI window. macOS only today. For example, the FOXFIRE demo flies a camera over a glowing wire landscape under a starfield.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-scene3d-three --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;d30de48cb6226a5ee8d185b753144c5c3d153257&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>The beat clock the scripted scenes run on: where every half second falls at the demo&#x27;s tempo (the bar, the beat, the sixteenth), a pure function of time a scene and its music both read.</p><pre class="program"><code>use vulpine_gpui_scene3d_three::demo::beat::{BPM, Tempo};
+
+fn main() {
+    let tempo = Tempo::new(BPM);
+    println!(
+        &quot;{BPM} BPM: a beat is {:.3} s, a bar {:.3} s&quot;,
+        tempo.beat_s(),
+        tempo.bar_s()
+    );
+    for i in 0..16 {
+        let t = f64::from(i) * 0.5;
+        let at = tempo.at(t);
+        println!(
+            &quot;{t:4.1} s  bar {} beat {} step {:&gt;2}  {}&quot;,
+            at.bar,
+            at.beat,
+            at.step,
+            &quot;#&quot;.repeat((at.bar_phase * 32.0) as usize)
+        );
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-scene3d-three">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="The renderers&#x27; core: a model&#x27;s own rig posed on the CPU, the camera&#x27;s framing, and the avatar and 2D-puppet traits.">
+<title>vulpine-gpui-scene3d · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#renderers">renderers</a></p><h1>vulpine-gpui-scene3d</h1><p class="lede">The renderers&#x27; core: a model&#x27;s own rig posed on the CPU, the camera&#x27;s framing, and the avatar and 2D-puppet traits.</p><div class="media"><figure class="film"><video src="media/scene3d/film.mp4" poster="media/scene3d/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-scene3d: Fox"></video><figcaption>Fox</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/scene3d/set/meshy.mp4" poster="media/scene3d/set/meshy.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d: A Meshy model, lit"></video><figcaption>A Meshy model, lit</figcaption></figure></li><li><figure><video src="media/scene3d/set/scene-ps1.mp4" poster="media/scene3d/set/scene-ps1.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d: The PS1 look, a directed camera, a pinch"></video><figcaption>The PS1 look, a directed camera, a pinch</figcaption></figure></li><li><figure><video src="media/scene3d/set/fox-coats.mp4" poster="media/scene3d/set/fox-coats.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-scene3d: One fox, three coats"></video><figcaption>One fox, three coats</figcaption></figure></li><li><figure><a href="media/scene3d/set/scene-ps1--snap-80-cells.png"><img src="media/scene3d/set/scene-ps1--snap-80-cells.png" width="960" height="600" alt="vulpine-gpui-scene3d: The PS1 look, snapped to 80 cells" loading="lazy" decoding="async"></a><figcaption>The PS1 look, snapped to 80 cells</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>The renderers' core, with no dependency: a model's own rig posed on the CPU (nodes, skins, morph targets and clips), the camera's framing and a directed camera with shots and cuts, a low-resolution console look, and the avatar and 2D-puppet traits every loader meets. For example, a loaded fox plays its own walk clip while the camera frames it on a narrow view.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-scene3d --git https://github.com/voidfab/vulpine-gpui</code></pre><p>It links no GPUI, so it needs nothing else.</p></section><section class="first"><h2>A first program</h2><p>The camera&#x27;s framing: the vertical field of view a 50 degree reference opens to as a window narrows, so a subject framed for a wide window keeps its width in a tall one instead of being cropped.</p><pre class="program"><code>use vulpine_gpui_scene3d::camera::vertical_fov;
+
+fn main() {
+    let reference = 50f32.to_radians();
+    for (width, height) in [
+        (1920.0f32, 1080.0f32),
+        (1280.0, 800.0),
+        (800.0, 800.0),
+        (390.0, 844.0),
+    ] {
+        let field = vertical_fov(reference, width / height);
+        println!(
+            &quot;{width:&gt;6} x {height:&lt;6} vertical field {:5.1} degrees&quot;,
+            field.to_degrees()
+        );
+    }
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-scene3d">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn headless from the libraries' own output, with no window and no sound.</p></footer>
+</body>
+</html>
