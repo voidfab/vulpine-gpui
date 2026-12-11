@@ -1,5 +1,5 @@
-//! Draw_occluded's verdict, judged without a window. The rows are what a MacBook Pro read under its lock screen (the
-//! the kit's tier): the window opened already occluded (bits 0x2000, no visible bit) and drew 128 frames a second
+//! Draw_occluded's verdict, judged without a window. The rows are a window opened under a lock screen (the kit's
+//! tier): the window opened already occluded (bits 0x2000, no visible bit) and drew 128 frames a second
 //! ordered front and ordered out, so the order-out made no occlusion change.
 //!
 //! That run is no longer BLOCKED. A window that never read the visible bit is a window nobody can see (under the lock
@@ -36,7 +36,7 @@ const HIDDEN_BITS: usize = 8192;
 
 #[test]
 fn a_window_that_opened_under_the_lock_screen_and_drew_on_ordered_out_fails() {
-    // The rows, a MacBook Pro locked: the defect, no longer BLOCKED.
+    // The rows of a window opened under a lock screen: the defect, a FAIL and never BLOCKED.
     let rows = Rows {
         front: 128,
         front_bits: HIDDEN_BITS,

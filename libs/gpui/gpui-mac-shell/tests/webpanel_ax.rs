@@ -18,7 +18,7 @@
 //!    requestAnimationFrame loop that writes its rate into the page's title; the web area must read 50 fps or more
 //!    (the page animates on its own surface while GPUI has nothing to draw), and the window's wakeups are recorded.
 //!
-//! `WEBPANEL_AX_JOIN=0` opens the same panel without the join (the spike's path): the canary, which must FAIL at
+//! `WEBPANEL_AX_JOIN=0` opens the same panel without the join: the canary, which must FAIL at
 //! step 1. Exit 0 PASS, 1 FAIL, 3 BLOCKED (no reader, no grant, the page never loaded, the display asleep, the
 //! screen locked);
 //! `WEBPANEL_AX_OUT=<file>` writes the receipt as JSON. Nothing audible, no network (the outside link is never

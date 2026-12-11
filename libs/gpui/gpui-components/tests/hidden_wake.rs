@@ -27,28 +27,28 @@
 //!
 //! Each row also carries its trace, one entry a second: the wakeups, the watched window's display link and the cover's
 //! as GPUI's debug state reads them (`run`, `paused`, `none`; `+held` while gpui-fast holds it for a hidden window,
-//! `/vis` with the visible bit) and whether the operator used the machine. On that laptop the covered row failed at 6
-//! to 43 wakeups a second with both links paused and held in every second and neither window drawing; the extra wakeups
-//! ran on AppKit's `com.apple.NSEventThread` and the main thread, and came only while someone was using the machine (with someone
-//! at it, 5 of 8 covered counts went over the limit while ordered-out and miniaturized stayed at 1.1/s; none of 14 runs
-//! with the HID idle past 3 minutes did). So a link read running, or unreadable, while out is a FAIL at any rate; a
-//! count over `LIMIT` with the link paused or stopped in every second and the operator's input in every second over the
-//! limit is counted again (`COUNTS`) and reads BLOCKED, never PASS, if it stays disturbed; a pass after such a count
-//! stands only when a quiet count (no input) confirms it; a count over the limit with no input, or with seconds over it
-//! that had none, is a FAIL as before. A miniaturize macOS lets pass is asked again, and a window that never minimizes
-//! reads BLOCKED with what AppKit said.
+//! `/vis` with the visible bit) and whether anyone used the machine. In the runs that set these rules the covered row
+//! failed at 6 to 43 wakeups a second with both links paused and held in every second and neither window drawing; the
+//! extra wakeups ran on AppKit's `com.apple.NSEventThread` and the main thread, and came only while someone was using
+//! the machine (with someone at it, 5 of 8 covered counts went over the limit while ordered-out and miniaturized stayed
+//! at 1.1/s; none of 14 runs with the HID idle past 3 minutes did). So a link read running, or unreadable, while out is
+//! a FAIL at any rate; a count over `LIMIT` with the link paused or stopped in every second and someone's input in
+//! every second over the limit is counted again (`COUNTS`) and reads BLOCKED, never PASS, if it stays disturbed; a pass
+//! after such a count stands only when a quiet count (no input) confirms it; a count over the limit with no input, or
+//! with seconds over it that had none, is a FAIL as before. A miniaturize macOS lets pass is asked again, and a window
+//! that never minimizes reads BLOCKED with what AppKit said.
 //!
-//! The run starts only under the load floor (load1 under 12, waited for up to 180 s, else BLOCKED naming the load,
-//! the busiest processes and WindowServer's CPU: support/load_floor.rs), and each case's line splits its back time: the
+//! The run starts only under the load floor (load1 under 12, waited for up to 180 s, else BLOCKED naming the load, the
+//! busiest processes and WindowServer's CPU: support/load_floor.rs), and each case's line splits its back time: the
 //! back call's own time (`back_call_ms`, the window server's fence), when AppKit's visible bit came back (`visible_ms`)
-//! and the draw (`back_ms`), with load1, WindowServer's CPU and the operator's idle seconds. On that laptop GPUI drew 8
-//! to 14 ms after the visible bit in every case (covered back in 25 to 44 ms, the deminiaturize's visible bit at 101 to
+//! and the draw (`back_ms`), with load1, WindowServer's CPU and the user's idle seconds. In those runs GPUI drew 8 to
+//! 14 ms after the visible bit in every case (covered back in 25 to 44 ms, the deminiaturize's visible bit at 101 to
 //! 131 ms); 14 CPU spinners at load1 12 to 17 left all five runs passing, so the earlier misses (WindowServer at 112 %
-//! under the operator's use) were the window server's. A miniaturize macOS refuses three times is asked once more as a
-//! stock window (normal level, stock collection behaviour, put back after the case; `out_via` says so, and the verdict
-//! line names the case); a refusal of that too reads BLOCKED with what the desktop was doing. load1 stands in for a
-//! busy window server, it does not cure one; a BLOCKED with the screen seen refuses a push as a FAIL did, after up to
-//! 180 s of waiting (idle_wakeups waits as long first: about 6 minutes on a busy push).
+//! while someone used the machine) were the window server's. A miniaturize macOS refuses three times is asked once more
+//! as a stock window (normal level, stock collection behaviour, put back after the case; `out_via` says so, and the
+//! verdict line names the case); a refusal of that too reads BLOCKED with what the desktop was doing. load1 stands in
+//! for a busy window server, it does not cure one; a BLOCKED with the screen seen refuses a push as a FAIL did, after
+//! up to 180 s of waiting (idle_wakeups waits as long first: about 6 minutes on a busy push).
 //!
 //! One JSON line per row and a verdict line (`vulpine.hidden-wake.v1`); exit 0 PASS, 1 FAIL, 3 BLOCKED.
 //! `harness = false`: AppKit wants the main thread; behind the `gate` feature, as the idle row. Nothing audible, no
@@ -698,7 +698,7 @@ mod macos {
 
     /// Takes the window out and waits for it to read hidden: (gone, why not, `stock` when it went out only as a stock
     /// window). A miniaturize macOS let pass (the window still visible a second later) is asked again, up to
-    /// `MINIATURIZE_ASKS` times (on that laptop about half the runs found the window still on screen 1 s after one ask,
+    /// `MINIATURIZE_ASKS` times (about half the runs that set this found the window still on screen 1 s after one ask,
     /// and read a BLOCKED nobody could tell from a missing feed). Then once more as a stock window (normal level, the
     /// stock collection behaviour; put back after the case), and a refusal says what the desktop was doing (Stage
     /// Manager, minimize into the app icon, the front app).

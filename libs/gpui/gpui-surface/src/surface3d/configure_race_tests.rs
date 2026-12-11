@@ -27,13 +27,13 @@ use super::{acquire, configure, Build, Producer, Target};
 use crate::surface3d::{wgpu, Frame, Gpu, Scene3d, Wake, FORMAT};
 
 /// The resizes view A makes in the gate: 1,000 configures, each one a window in which B can acquire and write. In a
-/// debug build on a MacBook Air M3 a turn costs about 8 ms, so the gate resizes for about 8 s while B draws flat out,
-/// and B draws inside about half of A's configures (the receipt: 462 of 1,000). A live drag reconfigures at most once
-/// per display frame, so that is as many reconfigures as 8-16 s of continuous dragging beside an animating view. The
-/// receipt's long run ([`a_long_resize_run_is_never_refused`]) is 20,000.
+/// debug build a turn costs about 8 ms, so the gate resizes for about 8 s while B draws flat out, and B draws inside
+/// about half of A's configures (one measured run: 462 of 1,000). A live drag reconfigures at most once per display
+/// frame, so that is as many reconfigures as 8-16 s of continuous dragging beside an animating view. The long run
+/// ([`a_long_resize_run_is_never_refused`]) is 20,000.
 const RESIZES: u64 = 1_000;
 
-/// The receipt's long run (about 3 minutes in a debug build): run by hand, not in every suite.
+/// The long run (about 3 minutes in a debug build): run by hand, not in every suite.
 const LONG_RESIZES: u64 = 20_000;
 
 /// The canary's resizes: enough for an unlocked submitter to land inside one configure's wait.

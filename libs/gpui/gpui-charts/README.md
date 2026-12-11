@@ -3,7 +3,7 @@
 Charts and dashboard parts on the kit (`libs/gpui/gpui-components`), in the components layer of the GPUI library
 (`libs/gpui/gpui-library`). Numbers, words and colors go in; nothing about what they mean, and no vulpine type. Every
 chart paints through the kit's looks (flat, dither, dot matrix, CRT, pixel, ASCII) in the kit's tokens and is a labeled
-node. Split out of the kit; `vulpine_gpui_components::X` became `vulpine_gpui_charts::X`.
+node.
 
 | module | what |
 |---|---|
@@ -21,7 +21,8 @@ The shader chart (`vulpine_gpui_components::view3d::chart`) stays in the kit.
 ## Run and test
 
 - `cargo run --manifest-path libs/gpui/gpui-charts/Cargo.toml --example chart-gallery` opens the chart gallery
-  (`-- --panels` for the inspo panels); `--example voice-contour` and `--features dash --example dash-gallery` the
+  (`-- --panels` for the two sample panels in `chart::inspo`, short for inspiration: panels drawn after design
+  references); `--example voice-contour` and `--features dash --example dash-gallery` the
   others.
 - The native gate runs `chart_kit_gate` and `voice_contour_gate` against `libs/gpui/gpui-charts/tests/visual/kit-charts`
   and `libs/gpui/gpui-charts/tests/visual/voice-contour`.

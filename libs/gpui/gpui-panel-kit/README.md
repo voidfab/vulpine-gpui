@@ -1,6 +1,7 @@
 # vulpine-gpui-panel-kit: a panel as one folder
 
-The creator kit's panel contract: a panel a person adds to a GPUI host window as **one folder**, with no edit to the
+A panel contract (the panel half of Vulpine's creator kit, which lets a person add a page of their own to the
+gateway app): a panel a person adds to a GPUI host window as **one folder**, with no edit to the
 host's source. GPUI alone, no vulpine type.
 
 - `Manifest` and `Feed` (std only): the panel's id, its sidebar word, its header line and the named JSON feeds it
@@ -19,9 +20,9 @@ host's source. GPUI alone, no vulpine type.
   file it includes. A folder whose name starts with `_` is skipped; a broken folder stops the build with its rule.
 
 - `process` (feature `process`, on by default; its GPUI half `ProcessPanel` with `view`): a panel that is a separate
-  program in any language, a folder with `panel.json`, spoken to in JSON lines (protocol 1, after pi-gpui's app
-  plugins, MIT: `LICENSE-pi-gpui`). Nothing runs until the person trusts it (by a fingerprint of `panel.json` and the
-  folder files its `run` names with `./`; not the files those import nor an interpreter found on PATH); it runs in its own
+  program in any language, a folder with `panel.json`, spoken to in JSON lines (protocol 1, after pi-gpui's app plugins,
+  MIT: `LICENSE-pi-gpui`). Nothing runs until the person trusts it (by a fingerprint of `panel.json` and the folder
+  files its `run` names with `./`; not the files those import nor an interpreter found on PATH); it runs in its own
   process group with PATH, HOME, LANG and TMPDIR only and, on macOS, without the host's privacy grants; it stops when
   its page closes, a crash becomes one notice, nothing paints at rest. Unix only.
 

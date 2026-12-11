@@ -41,7 +41,7 @@ pub fn judge(rows: Rows, switch: Switch, screen: ScreenState) -> (i32, String) {
         );
     }
     // A front window without the visible bit is one nobody can see (the lock screen, off every screen). No occlusion
-    // change ever comes to stop it (on a MacBook Pro under its lock screen it opened at 0x2000 and drew 128 frames a
+    // change ever comes to stop it (under a lock screen a window can open at 0x2000 and draw 128 frames a
     // second in both rows): it may draw through the show intent's grace, and once
     // ordered out it must draw nothing. With the switch on, a locked screen is the live proof, judged below.
     if rows.front_bits & VISIBLE == 0 && !switch.requested {

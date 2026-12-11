@@ -1,6 +1,6 @@
 //! A fleet row: a glyph, the host's name and the activity's word, on the shared clock. A building block for a status
 //! line (the caller names the host, picks the activity and passes the clock's step); the gallery's board draws it and
-//! no window uses it yet (the Admin's herdr rows draw [`super::decor`] in rows of their own).
+//! a host may lay out its own rows from [`super::decor`] instead.
 
 use gpui::{div, px, ElementId, ParentElement, Role, SharedString, Styled};
 

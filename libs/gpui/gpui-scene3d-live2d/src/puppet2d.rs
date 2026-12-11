@@ -1,6 +1,6 @@
 //! A 2D puppet as a surface3d scene (the engine's view): the shape of a Live2D model (parameters, keyforms, warp and
 //! rotation deformers, art meshes) posed on the CPU and drawn on the view's device, from a rig invented here
-//! ([`fox::fox`], CC0). It is the spike the native Live2D tile builds on: no Cubism code, no moc3 reader, no
+//! ([`fox::fox`], CC0). It is the base a Live2D tile builds on: no Cubism code, no moc3 reader, no
 //! third-party Live2D runtime. Which runtime reads a user's own model is the host's call (a licence question); a reader that yields
 //! the same deformers and meshes drops into [`rig::Rig`].
 //!

@@ -144,6 +144,28 @@ Each crate's folder is `libs/gpui/gpui-<name>` (its package is `vulpine-gpui-<na
 workspace root is `libs/gpui/gpui-library`, and `libs/gpui/vendor` holds the vendored upstream crates, each with its
 upstream URL and license.
 
+## Words the crate READMEs use
+
+The crates were built for Vulpine, and their READMEs name the places in it where a crate is used. None of those places
+is in this repository; read each as an example of a host app.
+
+- **The kit** is vulpine-gpui-components.
+- **Vulpine's windows and apps:** the orb window (the voice orb) and the conversation window (the transcript and its
+  cards) of the Mac app, Glyph; the fox window (a 3D fox avatar); the gateway app and its Admin; the phone app;
+  Vigil, the web frontend.
+- **Vulpine's wire shapes:** card.v1 (a card the assistant shows), chart.v1 (a chart block in a card) and decision.v1
+  (typed questions in, typed answers out; a `noul` is one answer, a 0 to 1 reading of one proposition). A crate that
+  takes data in one of these shapes links none of Vulpine's code.
+- **The model** is the language model or agent behind the assistant; a view that shows "the model's work" draws what a
+  host reports about it.
+- **The megafork** is voidfab/orbs, a fork of thinking-orbs (MIT) that gathers several orb projects; the orb styles and
+  the conversation panel port looks from it.
+- **Meshy** is a text-to-3D service. vulpine-gpui-scene3d-gltf-vrm's `meshy` module and feature are named for it: they
+  were first built to show its GLB exports, and they read any GLB within the reader's bounds.
+- **Labs** marks an experimental look, offered after the everyday ones.
+- **Inspo** (in vulpine-gpui-charts' `chart::inspo` and `InspoPanels`) is short for inspiration: sample panels drawn
+  after design references.
+
 ## Build and test
 
 ```sh

@@ -1,8 +1,8 @@
 //! The load floor for the kit's live idle rows (hidden_wake, idle_wakeups).
 //!
-//! On a busy laptop the rows' back-on-screen and show latencies missed their limits only on a busy host: hidden_wake's
+//! The rows' back-on-screen and show latencies miss their limits only on a busy host: hidden_wake's
 //! covered, miniaturized and ordered-out rows came back in 252 to 1165 ms at load1 10 to 18 with WindowServer the top
-//! process at 112 % CPU while the operator used the machine (14 of 14 runs at load under 5 came back in 24 to 176 ms),
+//! process at 112 % CPU while someone used the machine (14 of 14 runs at load under 5 came back in 24 to 176 ms),
 //! and idle_wakeups' show row read a 108 ms p95 at load 12 where 10 runs at load 3 to 6 read 15 to 33 ms. The time is
 //! the window server's, not GPUI's: the order-front call's own fence took 23 to 33 ms at p95 in the failing show runs
 //! against 0.4 to 7 ms in the passing ones, and hidden_wake's trace has GPUI draw 8 to 14 ms after AppKit's visible bit

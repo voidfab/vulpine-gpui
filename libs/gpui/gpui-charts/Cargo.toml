@@ -31,8 +31,8 @@ path = "examples/voice-contour.rs"
 
 [[example]]
 # The chart gallery in a window (`vulpine_gpui_charts::chart::gallery::ChartGallery`: every chart in one look, a button
-# per look) or, with `--panels`, two design-reference panels (`chart::inspo::InspoPanels`). Was kit-gallery's `--charts` and
-# `--panels` modes.
+# per look) or, with `--panels`, two design-reference panels (`chart::inspo::InspoPanels`; inspo is short for
+# inspiration).
 name = "chart-gallery"
 path = "examples/chart-gallery.rs"
 
@@ -135,7 +135,7 @@ test = false
 
 [features]
 # `vulpine_gpui_charts::dash`, the dashboard cards and their motion (vulpine-gpui-motion's curves and its reduced-motion
-# read on macOS). The showcase gallery and the Admin's cards turn it on. Was the kit's `dash`.
+# read on macOS). The showcase gallery and the Admin's cards turn it on.
 dash = ["dep:vulpine-gpui-motion", "vulpine-gpui-motion/macos"]
 # `vulpine_gpui_charts::dashboard_grid`, a drag-reorder card grid (polterware-ui's packer, Apache-2.0,
 # LICENSE-polterware-ui beside this manifest) whose cards enter in a vulpine-gpui-motion Character, glide to new places

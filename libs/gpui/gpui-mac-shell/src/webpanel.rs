@@ -7,7 +7,7 @@
 //! - **The page was missing from the window's tree.** gpui-fast's AccessKit adapter answers for the window's content
 //!   view, so AppKit never walks the web view under it. [`live`] (feature `webpanel`) adds the web view to the
 //!   accessibility children of the panel's AccessKit node (see `live/ax.rs` for how and why).
-//! - **It was a spike.** Here the geometry, the navigation allowlist and the local page source are pure and tested in
+//! - **Pure where it can be.** The geometry, the navigation allowlist and the local page source are pure and tested in
 //!   every build; only the WebKit half sits behind the `webpanel` feature, because linking wry loads WebKit at launch
 //!   and a window without a web panel must not carry it (the idle row).
 //!

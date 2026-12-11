@@ -3,8 +3,9 @@
 `Fox.glb` is byte for byte the Khronos Group's sample model, fetched from
 https://github.com/KhronosGroup/glTF-Sample-Assets (`Models/Fox/glTF-Binary/Fox.glb`, fetched on or before 2026-10-31,
 the day it was added here), sha256 `d97044e701822bac5a62696459b27d7b375aada5de8574ed4362edbba94771f7`, 162,852 bytes. It
-is the native kit's rigged test fixture: one skin of 24 joints and three clips (Survey, Walk, Run) that the meshy reader
-plays.
+is this crate's rigged test fixture: one skin of 24 joints and three clips (Survey, Walk, Run) that the `glb` reader
+keeps and the `meshy` scene plays. The sha256 pins the bytes: any revision of the sample repository that carries this
+file carries these bytes, so no commit is named.
 
 Its licences, as the sample's LICENSE.md and the file's own `asset.copyright` give them:
 

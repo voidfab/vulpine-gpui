@@ -1,9 +1,9 @@
-//! What a live test reads when a window drew nothing: is anyone able to see the screen? A live test of a host app
-//! failed with "thinking drew no frames" on a MacBook Pro, launched over ssh while its screen was locked (the display
-//! on, never asleep): the orb's window opens and draws one or two frames, then the surface's producer never gets
+//! What a live test reads when a window drew nothing: is anyone able to see the screen? The case it guards: a live
+//! test of a host app, launched over ssh while the Mac's screen is locked (the display on, never asleep), reads "drew
+//! no frames": the window opens and draws one or two frames, then the surface's producer never gets
 //! another drawable (its thread sits in the surface-fault pause and its retry wait, `sample`), and GPUI's own renders
-//! stop at three; a cold first launch was still connecting to the window server after 8 s. That run could not observe:
-//! BLOCKED, not FAIL.
+//! stop at three; a cold first launch can still be connecting to the window server after 8 s. Such a run cannot
+//! observe: BLOCKED, not FAIL.
 //!
 //! One file for every live test that asks, kept in the kit's tests (a library reaches nothing outside its folder, apps
 //! reach into it): a host app's live tests, the kit's draw_occluded and occluded_verdict, and the windowed tests that

@@ -10,9 +10,8 @@ repository = "https://github.com/voidfab/vulpine-gpui"
 readme = "README.md"
 
 # A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
-# gpui-fast pin and the one [patch]. A renderers-layer crate (layer 2): the scenes (kept as the record) drew, lifted
-# here so the showcase depends on a crate and not on a spike. On the engine alone (libs/gpui/gpui-surface); no vulpine
-# type (three-rs: MIT, with three.js's MIT notice).
+# gpui-fast pin and the one [patch]. A renderers-layer crate (layer 2): three-rs scenes a showcase can depend on. On
+# the engine alone (libs/gpui/gpui-surface); no vulpine type (three-rs: MIT, with three.js's MIT notice).
 
 [lib]
 name = "vulpine_gpui_scene3d_three"

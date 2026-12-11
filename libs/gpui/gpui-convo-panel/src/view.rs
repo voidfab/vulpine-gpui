@@ -843,6 +843,18 @@ pub fn composer(
     field: Option<AnyElement>,
     send: Option<AnyElement>,
 ) -> AnyElement {
+    composer_with(input, look, field, send, None)
+}
+
+/// [`composer`] with `over` drawn over the input box, out of the flow (the panel's probe of where the field is,
+/// `crate::place`); with `None` it draws exactly as [`composer`].
+pub fn composer_with(
+    input: &Input,
+    look: &Tokens,
+    field: Option<AnyElement>,
+    send: Option<AnyElement>,
+    over: Option<AnyElement>,
+) -> AnyElement {
     let k = &look.colors;
     let f = &look.fonts;
     let boxed = |el: Stateful<Div>| {
@@ -861,6 +873,7 @@ pub fn composer(
         )
         .text_color(k.user_echo)
         .child(words.clone())
+        .when_some(over, |el, over| el.relative().child(over))
         .into_any_element(),
         InputMode::Open => {
             let typed = !input.draft.is_empty();
@@ -886,7 +899,8 @@ pub fn composer(
                     )
                     .flex_1()
                     .min_w(px(0.0))
-                    .child(field),
+                    .child(field)
+                    .when_some(over, |el, over| el.relative().child(over)),
                 )
                 .children(send)
                 .into_any_element()

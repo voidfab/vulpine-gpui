@@ -58,12 +58,11 @@ Every orb renders the same way, whatever its type: [`face::OrbFace`](src/face.rs
 - **In:** `FaceInputs`: the phase (`idle`, `listening`, `armed`, `thinking`, `speaking`), the mic switch, Reduce
   Motion, the two levels, the `[tint, deep]` pair, the look's pose scales, drawn small, and the style.
 - **Out:** one frame's `Uniforms` and whether the face is at rest (`FrameOut`). `StyleRenderer` draws them.
-- **The drive is the library's choice.** The classic disc runs its port of the Glyph's `Orb.tsx` drive
-  ([`src/face/classic.rs`](src/face/classic.rs), moved here from the orb window), every param pinned. The Iris runs its
-  port of the Glyph's `OrbIris.tsx` drive with the native face's micro-animations
-  ([`src/face/iris.rs`](src/face/iris.rs)), every param pinned. Every other style runs on the driver: armed reads as
-  listening, the mic level feeds the input signal while the user speaks, the voice level the output signal while the
-  agent speaks.
+- **The drive is the library's choice.** The classic disc runs a port of the drive of Vulpine's web orb (`Orb.tsx`)
+  ([`src/face/classic.rs`](src/face/classic.rs)), every param pinned. The Iris runs a port of its web Iris's drive
+  (`OrbIris.tsx`) with the native face's micro-animations ([`src/face/iris.rs`](src/face/iris.rs)), every param pinned.
+  Every other style runs on the driver: armed reads as listening, the mic level feeds the input signal while the user
+  speaks, the voice level the output signal while the agent speaks.
 - **What a face means is shared.** Idle rests (0 frames). The mic off reads as idle, and every style fades its own
   palette toward the classic disc's warm gray by the same mix (0.88, in linear light). The look's level gain scales the
   signals a style reads as it scales the disc's level gains.
@@ -73,31 +72,30 @@ Every orb renders the same way, whatever its type: [`face::OrbFace`](src/face.rs
 
 ## The Iris
 
-The Iris is the default orb, with GPUI-level polish and glimmer. `iris`
-([`src/styles/iris.wgsl`](src/styles/iris.wgsl)) is the Glyph's web face rebuilt as
-distance fields in one fragment: nine pinwheel blades over a glowing core with sixty fibres, the aperture's lit rim, a
-machined bezel, the glass. Its polish is selective, one effect on one element each: a specular sweep on the bezel ring,
-a fresnel rim on the limbus, a chromatic fringe at the outer rim, an inner shadow in the pupil, fibres that catch the
-key light (and carry the thinking shimmer), a catchlight that drifts with the glance. Its micro-animations
-(`face::iris::MOVES`) are bound to the voice state, 120 to 400 ms a segment on named easings; nothing loops without a
-signal, idle rests at 0 frames, and Reduce Motion lands each at once. The face's tests hold the timings.
+The Iris is the default orb, with GPUI-level polish and glimmer. `iris` ([`src/styles/iris.wgsl`](src/styles/iris.wgsl))
+is Vulpine's web Iris rebuilt as distance fields in one fragment: nine pinwheel blades over a glowing core with sixty
+fibres, the aperture's lit rim, a machined bezel, the glass. Its polish is selective, one effect on one element each: a
+specular sweep on the bezel ring, a fresnel rim on the limbus, a chromatic fringe at the outer rim, an inner shadow in
+the pupil, fibres that catch the key light (and carry the thinking shimmer), a catchlight that drifts with the glance.
+Its micro-animations (`face::iris::MOVES`) are bound to the voice state, 120 to 400 ms a segment on named easings;
+nothing loops without a signal, idle rests at 0 frames, and Reduce Motion lands each at once. The face's tests hold the
+timings.
 
-**The ember.** Each look gets its own character; the Iris was the stillest look in a quiet
-room (0.19 levels a second at blob scale). The Iris is now lit from within: while a session is live (any phase but idle,
-the mic on) its core is a banked fire ([`src/face/iris_ember.rs`](src/face/iris_ember.rs); the params `fire` and
-`fire_t`). The glow drifts outward through the core in slow patches, light runs out along single fibres, and each of the
-nine blades catches the patch of fire that faces it, so light walks round the aperture while the gaze, the blades and
-the opening hold still (an off-center eye reads as a mistake). A voice draws the fire: the clock runs quicker and
-nothing brightens. The clock wraps every 1280 units, where the fragment's looping noise has gone a whole number of
-loops, so the fire never coarsens in a long session. It is the one thing on the Iris that moves without a signal, so a
-listening face in a quiet room is no longer at rest. With nothing else moving the face asks for the ember's own step
-(`OrbFace::slow_step`, a twelfth of a second), and the Glyph's window draws it on a timer at that rate, not every
-display frame. Idle, the mic off and Reduce Motion bank the fire, and the Iris
-then draws the bytes it drew before (`src/fixtures/iris_before_motion/iris.wgsl` is that shader, and
-`iris_motion_tests.rs` holds the identity). The fire keeps its scale when the aperture opens (an opening shows more of
-it, it never zooms), which is what keeps a change of state from popping.
+**The ember.** Each look gets its own character. Unlit, the Iris would be the stillest look in a quiet room (0.19 levels
+a second at blob scale), so it is lit from within: while a session is live (any phase but idle, the mic on) its core is
+a banked fire ([`src/face/iris_ember.rs`](src/face/iris_ember.rs); the params `fire` and `fire_t`). The glow drifts
+outward through the core in slow patches, light runs out along single fibres, and each of the nine blades catches the
+patch of fire that faces it, so light walks round the aperture while the gaze, the blades and the opening hold still (an
+off-center eye reads as a mistake). A voice draws the fire: the clock runs quicker and nothing brightens. The clock
+wraps every 1280 units, where the fragment's looping noise has gone a whole number of loops, so the fire never coarsens
+in a long session. It is the one thing on the Iris that moves without a signal, so a listening face in a quiet room is
+not at rest. With nothing else moving the face asks for the ember's own step (`OrbFace::slow_step`, a twelfth of a
+second), and a host draws it on a timer at that rate, not every display frame. Idle, the mic off and Reduce Motion bank
+the fire, and the Iris then draws the bytes of the unlit Iris (`src/fixtures/iris_before_motion/iris.wgsl` is that
+shader, and `iris_motion_tests.rs` holds the identity). The fire keeps its scale when the aperture opens (an opening
+shows more of it, it never zooms), which is what keeps a change of state from popping.
 
-**Quiet steps.** The ember's slow step is now any look's: a look listed in [`src/quiet.rs`](src/quiet.rs) declares its
+**Quiet steps.** The ember's slow step is any look's: a look listed in [`src/quiet.rs`](src/quiet.rs) declares its
 quiet step, and while all that moved in the face's last step is that look's quiet drift, `OrbFace::slow_step` asks the
 host for one frame a step in place of every display frame. The classic disc declares one
 (`face::classic::QUIET_STEP_S`): listening with nobody talking, its flow and its turn run at their pose's rates and
@@ -117,13 +115,12 @@ the style's target (`render::picture_with` does both offscreen). A host draws th
 pupil holds wide and settles after the last ring. It sits in the renderer layer beside the styles; no style knows about
 it.
 
-The layer order is ring on top, the shutter under it, the eye under that. The Iris's layout ends the
-shutter at the ring's inner opening, so it never prints over the ring, and the ring casts a soft shadow onto the blades
-from the key light's side. Asleep means the mic is off: a style that sleeps behind the shutter
-(`sleeps_behind_shutter`) shuts it while the mic is off and wakes through it when the mic comes on. That is every
-style, not only the Iris: the shutter is the host's transition, not the style's. The Glyph's overlay orb and the face
-sheet ask that one rule; a host may also open and shut it by hand. The shut blades are plain lit metal, as in the demos
-(an earlier cut had them wear SHDR-14's gray dither).
+The layer order is ring on top, the shutter under it, the eye under that. The Iris's layout ends the shutter at the
+ring's inner opening, so it never prints over the ring, and the ring casts a soft shadow onto the blades from the key
+light's side. Asleep means the mic is off: a style that sleeps behind the shutter (`sleeps_behind_shutter`) shuts it
+while the mic is off and wakes through it when the mic comes on. That is every style, not only the Iris: the shutter is
+the host's transition, not the style's. A host's overlay orb and the face sheet ask that one rule; a host may also open
+and shut it by hand. The shut blades are plain lit metal, as in the demos.
 
 The Iris's fibres carry a reticle instead of a whole-surface pulse, a target being acquired: while the assistant
 thinks three lit arcs search round them (surging and easing with a trailing smear, never holding still, like the
@@ -156,9 +153,10 @@ scan-light across the blades) are choices. `examples/iris_lab.rs` draws them all
 
 `STYLES`, in order: `classic` (the Fold, this repository's), `iris` (the lens aperture, this repository's), then ten of
 orbkit's fourteen MIT originals: `orbital`, `plasma`, `dither`, `water`, `storm`, `cloud`, `phosphor`, `radar`,
-`galaxy`, `thermal`, each by its plain name (orbkit's ids, `shdr-11` to `shdr-33`, stay aliases: `ALIASES`). The other four, Bricks (`shdr-12`), Voxel (`shdr-24`), the LED wall (`shdr-29`) and Meadow
-(`shdr-30`), are retired for good: `RETIRED` names them, and `current` reads a stored one as the Iris. Each is ported
-from GLSL ES 1.0 to WGSL with the same maths. The changes are mechanical:
+`galaxy`, `thermal`, each by its plain name (orbkit's ids, `shdr-11` to `shdr-33`, stay aliases: `ALIASES`). The other
+four, Bricks (`shdr-12`), Voxel (`shdr-24`), the LED wall (`shdr-29`) and Meadow (`shdr-30`), are retired for good:
+`RETIRED` names them, and `current` reads a stored one as the Iris. Each is ported from GLSL ES 1.0 to WGSL with the
+same maths. The changes are mechanical:
 
 - file-scope globals become `var<private>`;
 - `out` parameters become returned structs;
@@ -167,10 +165,9 @@ from GLSL ES 1.0 to WGSL with the same maths. The changes are mechanical:
 
 A test runs every whole shader through naga's WGSL front end, its validator (all flags) and its Metal writer.
 
-**Variants** (this repository's). `inkblot` (once `shdr-29-ink`), kept when SHDR-29 itself was retired. It is SHDR-29's
-wall with the blob field read through a mirrored dome, so the whole wall is a symmetric inkblot, and a fox head drawn as
-a signed distance in the same mirrored space, its edge ragged by noise. It has a red fox's proportions face-on, not a
-coyote's (the first cut read as a cartoon coyote):
+**Variants** (this repository's). `inkblot` (its id was `shdr-29-ink`) is SHDR-29's LED wall with the blob field read
+through a mirrored dome, so the whole wall is a symmetric inkblot, and a fox head drawn as a signed distance in the same
+mirrored space, its edge ragged by noise. It has a red fox's proportions face-on, not a coyote's:
 - big broad triangle ears, set wide and high;
 - a compact head, narrow at the brow;
 - cheek ruffs flared out sideways below the eyes;
@@ -190,12 +187,12 @@ for every style, draws it faint and shut. Only the lit tiles at its edge (the ey
 bloom, each into its own tile's frame. `examples/style_clip.rs` films it and reads its cost.
 
 **Plain names**. Every style has a `name` a person picks it by and says, unique in any case: Classic, Iris, Signal,
-Orbital (orbkit's SHDR-11), Plasma (13), Dither (14), Water (16), Storm (17), Cloud (21), Phosphor (23), Radar (27), Inkblot
-(29-ink), Galaxy (32), Thermal (33) and Scope (a phosphor oscilloscope, the voice as a glowing trace on round glass, a
-playhead sweeping while it speaks and an X-Y figure while it thinks; this repository's, Labs), Sand (below), Ripple and
-Spectrogram (below), and the dotted looks Orbits, Ribbon, Web and Cube (below), Glass (below), Aura and Aura
-mono (below) and Mercury (below). `find_named` takes a name, an id or an old orbkit id in any case. Every style but the Glyph's everyday
-eight is `labs: true`: offered only with the host's Labs switch on.
+Orbital (orbkit's SHDR-11), Plasma (13), Dither (14), Water (16), Storm (17), Cloud (21), Phosphor (23), Radar (27),
+Inkblot (29-ink), Galaxy (32), Thermal (33) and Scope (a phosphor oscilloscope, the voice as a glowing trace on round
+glass, a playhead sweeping while it speaks and an X-Y figure while it thinks; this repository's, Labs), Sand (below),
+Ripple and Spectrogram (below), and the dotted looks Orbits, Ribbon, Web and Cube (below), Glass (below), Aura and Aura
+mono (below) and Mercury (below). `find_named` takes a name, an id or an old orbkit id in any case. Every style but the
+Glyph's everyday eight is `labs: true`: offered only with the host's Labs switch on.
 
 **Two faces**. A picker offers the styles under two faces, `OrbFamily`: Orb, the thinking orbs (`ORB_FACE`: Swell,
 Mosaic, Meridian, then Orbits, Ribbon, Web and Cube), and Shaders, every other style in the registry's order. A host
@@ -230,26 +227,25 @@ synthetic voice (no audio); `src/ripple_tests.rs` holds the promises on pictures
 **Spectrogram's band tap**. The look draws a real spectrum of the played reply. The host reads 16 log-spaced band
 energies (80 Hz to 5 kHz) from the audio as it plays and hands them to `OrbFace::set_bands(Some([f32; 16]))` each frame,
 the way it hands the pitch to `set_pitch`: [`src/bands.rs`](src/bands.rs) is the estimate (one Hann-windowed 2048-sample
-FFT, power summed per band, dBFS mapped over -60..-6 dB onto 0..1). The Glyph page reads it off the playback analyzer
-frame `getPitch` already reads, every 40 ms, and it rides the orb line as `bands` (16 numbers; anything else is no tap).
-The face keeps the loudest of each band across a column (an eighth of a second), quantizes it to 3 bits and pins a
-column as two whole-number params (the lower and the upper eight bands). A face told no bands (a host with no tap, a
-mic-side voice) paints the voice's level and pitch as a voiced spectrum instead (`bands::voiced`), so the look never
-goes blank. `examples/spectrogram_bands_strip.rs` draws a two-tone signal, a sweep and a voiced reply from synthetic
-audio (nothing played); `src/bands_tests.rs` and the `spectrogram_*` tests in `src/ripple_tests.rs` hold the promises on
-numbers and pictures.
+FFT, power summed per band, dBFS mapped over -60..-6 dB onto 0..1). A host reads it off its playback analyzer every 40
+ms and hands the face 16 numbers (anything else is no tap). The face keeps the loudest of each band across a column (an
+eighth of a second), quantizes it to 3 bits and pins a column as two whole-number params (the lower and the upper eight
+bands). A face told no bands (a host with no tap, a mic-side voice) paints the voice's level and pitch as a voiced
+spectrum instead (`bands::voiced`), so the look never goes blank. `examples/spectrogram_bands_strip.rs` draws a two-tone
+signal, a sweep and a voiced reply from synthetic audio (nothing played); `src/bands_tests.rs` and the `spectrogram_*`
+tests in `src/ripple_tests.rs` hold the promises on numbers and pictures.
 
-**Signal**. The web Glyph's Signal look, this repository's own style on the
+**Signal**. The Signal look of Vulpine's web orb, this repository's own style on the
 registry's face: a sphere of light cut into fine bands that slide with the voice, a cyan and magenta fringe on its rim,
 and each onset of the voice tears it (a few bands thrown, the channels split). The picture is drawn by a beam:
 each band is a scan line as wide and as hot as the sphere is bright there (a fat line with a white-hot heart in the
 light, a hairline in the shade, a phosphor glow about it), and a voice moves the lines and never the light: listening,
 in the web look's teal pair, the hum bar rolls down the bands and your level bends the raster (two waves running down
 it); thinking, violet, the beam's head runs down the bands and its wake cools behind it; speaking, amber, the lines are
-thrown by the voice and the three guns part with the phrase. The sphere no longer swells (`swell` rests at 0). With the
+thrown by the voice and the three guns part with the phrase. The sphere does not swell (`swell` rests at 0). With the
 mic off it is no signal: the still sphere through the web look's 4 x 4 ordered dither in its no-signal gray (#8a8a8a),
 on cells of whole pixels, instead of the shared gray fade, so it draws its own sleep and is the one style that does not
-sleep behind the hex shutter (`sleeps_behind_shutter`). The web Signal stays as it was, behind Labs in the Glyph.
+sleep behind the hex shutter (`sleeps_behind_shutter`).
 
 **The classic disc: the Fold**. Classic keeps its role (the plain, everyday disc a new user sees first), its id, its
 drive and its place in the registry; the picture is new and is this repository's own. It is a plate of blue-anodized
@@ -265,14 +261,14 @@ ridge ticks round the fan, crease to crease. None of it adds light: `src/classic
 default pair, the pleats and the tick, and `src/classic_signal_tests.rs` the quiet-room bars, the voice's light and
 thinking's breath. The fragment reads the two clocks, `calm`, `glow`, `voice`, `furl` and `say` (1 while it speaks, new
 in the drive); `dither` (0 a smooth ramp) and `pilot` are its two knobs. The pair a host that names no colors gets is
-Vulpi blue (`#5fd6ff` over `#1257c2`); a host's or a theme's pair inks it as before, and a pair whose deep is nearly its
-tint gets a deep of the tint's own. The looks it had (the web Glyph's disc, the vellum leaves) are kept in
+Vulpi blue (`#5fd6ff` over `#1257c2`); a host's or a theme's pair inks it, and a pair whose deep is nearly its
+tint gets a deep of the tint's own. Two other looks of the disc, the web orb's and the vellum leaves, are kept in
 `src/fixtures/classic_signal_before_quiet/` and `src/fixtures/classic_before_fold/`;
-`examples/look_film.rs --look classic` films the Fold beside the vellum disc. The Signal is as it was (`--look signal`).
+`examples/look_film.rs --look classic` films the Fold beside the vellum disc.
 
 **Stills** (feature `stills`). `still_png(id)` is each style's resting look as a 64 px PNG with straight alpha, drawn
-from its own shader by `examples/style_cost.rs` on a GPU host and packed into [`stills/`](stills); a picker shows them before a style is worn. They come from this crate's MIT
-shaders, so they are redistributable.
+from its own shader by `examples/style_cost.rs` on a GPU host and packed into [`stills/`](stills); a picker shows them
+before a style is worn. They come from this crate's MIT shaders, so they are redistributable.
 
 **License.** orbkit's runtime and these fourteen orbs are MIT (CREDITS.md, "Original orbs"). The notice and the
 attribution are in [`LICENSE-orbkit`](LICENSE-orbkit), and every ported file names its source. orbkit's other nineteen
@@ -312,13 +308,13 @@ stage's clip on the GPU, rest at idle, one picture under Reduce Motion); the sha
 ## Alive: a look per state and a motion of its own
 
 The orbs must feel alive, not like copied shaders. Every style on the driver (everything but the
-classic disc and the Iris, which run drives of their own) now carries:
+classic disc and the Iris, which run drives of their own) carries:
 
 - **A look per state.** A `Listening` preset and two state weights, `listen` and `talk`, that are 1 in their own
-  state and glide on the driver's spring. Listening before the user says a word no longer draws as idle. A style may
+  state and glide on the driver's spring. Listening before the user says a word does not draw as idle. A style may
   add a `think` weight (Radar's beam, Inkblot's loading wipe).
 - **The voice's onsets.** `vulpine_gpui_motion::onsets::level`
-  ([`../gpui-motion/src/onsets/level.rs`](../gpui-motion/src/onsets/level.rs), moved there): the face reads the voice it
+  ([`../gpui-motion/src/onsets/level.rs`](../gpui-motion/src/onsets/level.rs)): the face reads the voice it
   follows (the mic while the user speaks, the voice while the agent does) against a slow follower of itself, and pins
   the envelope into a style's `kick` param. The wake word heard is an onset too. It fires at most three times a second
   (WCAG 2.3.1), it is 0 under Reduce Motion, and the face is at rest only once it is.
@@ -341,12 +337,12 @@ times a second.
 
 ## Alive in a quiet room
 
-Mercury's first film read as not doing anything. A look whose motion waits for a voice is a still picture while
-the orb listens and nobody talks, the state the Glyph shows most. While the face listens it hands the driver no output
-level, so the flow clock runs at 0.559 of a style's rates (and at a tenth in a pause while the agent
-speaks; `driver::tests::quiet_listening_runs_the_flow_clock_at_0_56_and_a_speaking_pause_at_a_tenth` holds it for every
-driver style, no GPU). The still looks were still because their motion is drawn from the voice (Ripple's rings, Sand's
-dance, Spectrogram's columns) or their listening rates were small (Galaxy, Signal).
+A look whose motion waits for a voice is a still picture while the orb listens and nobody talks, the state an
+assistant's orb shows most. While the face listens it hands the driver no output level, so the flow clock runs at 0.559
+of a style's rates (and at a tenth in a pause while the agent speaks;
+`driver::tests::quiet_listening_runs_the_flow_clock_at_0_56_and_a_speaking_pause_at_a_tenth` holds it for every driver
+style, no GPU). A look is still there when its motion is drawn from the voice (Ripple's rings, Sand's dance,
+Spectrogram's columns) or its listening rates are small (Galaxy, Signal).
 
 - **The kit.** [`src/motion_kit.rs`](src/motion_kit.rs) (test-only, factored from the Mercury tests) reads pictures as
   drawn: a blob-scale lattice at any side, correlation, blob change, together-ness (1 a pulse, 0 light moving about),
@@ -377,11 +373,11 @@ dance, Spectrogram's columns) or their listening rates were small (Galaxy, Signa
 face, resting at idle with the mic on, wakes into its attentive pose (the classic disc's `Armed` pose; a registry style
 reads it as listening) and nods twice (two pulses of the input level, so a style that declares `kick` strikes on each),
 then settles on its own in under two seconds. Nothing flashes past three a second. Under Reduce Motion the pose is held
-still for 1.8 seconds with no pulse. The mic off (asleep) and every other phase drop the ask. The library knows nothing of
-why a host asks. The classic disc and the Iris answer it clearly; a registry style shows only its listening look, so on
-some of them (the dither, the voxel earth) the cue is faint, and under Reduce Motion fainter still.
-`cargo run --release --features wgpu --example beckon_strip -- --out DIR --style classic,dither` draws the sheet
-(rest, the cue at seven moments, settled; with motion, under Reduce Motion, and the listening face beside it).
+still for 1.8 seconds with no pulse. The mic off (asleep) and every other phase drop the ask. The library knows nothing
+of why a host asks. The classic disc and the Iris answer it clearly; a registry style shows only its listening look, so
+on some of them (the dither, the voxel earth) the cue is faint, and under Reduce Motion fainter still. `cargo run
+--release --features wgpu --example beckon_strip -- --out DIR --style classic,dither` draws the sheet (rest, the cue at
+seven moments, settled; with motion, under Reduce Motion, and the listening face beside it).
 
 ## The delight beat: the fox chuckles back
 
@@ -391,7 +387,7 @@ little "ha-ha-ha", 0.36 s apart, so nothing flashes past three a second) while i
 orange, then settles on its own in about 1.2 seconds. Under Reduce Motion the warm attentive pose is held still for 1.6
 seconds. The mic off, thinking and speaking drop the ask; a beckon asked at the same moment wins. The classic disc shows
 the warmth and the bounces; a registry style wears its own palette and shows the bounces as its speaking look. The
-library knows nothing of why a host asks (the Glyph asks when the gateway's `laughter` event arrives).
+library knows nothing of why a host asks (Vulpine asks when its gateway hears laughter).
 `cargo run --release --features wgpu --example delight_strip -- --out DIR --style classic,iris,dither` draws the sheet.
 
 ### Burst accents: rings and petals
@@ -409,16 +405,17 @@ graphs, so no source is carried).
 **The dotted looks** (Labs). Four of thinking-orbs' figures as registry looks, each over a disc of tinted glass:
 **Orbits** (working: particles on tilted dotted orbits), **Ribbon** (composing: an undulating sash of dotted strands on
 a faint sphere), **Web** (connecting: a constellation that wires itself, packets running its edges) and **Cube** (the
-megafork's building state from its Solid port: a dotted wireframe cube tumbling on two axes). The figures are the ones
-`thinking` draws on the CPU, at the 128 px tuning (Cube's 64 px), run per pixel by one shared painter
-(`src/styles/dotted.wgsl`: thinking's skip, radius floor and sub-pixel floor, the nearest four dots a pixel composited
-far to near, the ink mirrored on dark glass and riding the look's far and near colors). `src/dotted_tests.rs` holds them
-to the CPU: the shaders' numbers are the engine's tunings, Orbits' baked orbit table is upstream's sin hash on doubles,
-and the bare dots on the GPU are the CPU's frame (ink within 3 %, alpha and gray within 0.06 a marked pixel; a quarter
-second later reads far apart). Web seeds its drift and packets with the crate's integer hash (the GPU's sin differs
-between Macs), its CPU twin a seed of `thinking::web`, and fades each packet at the ends of its run. The voice swells
-each figure and lights its glass, each onset flares the dots, thinking runs the figure at its state's own speed, and the
-four states wear the family's colors (Signal's): gray at rest, teal, violet, amber.
+building state of the megafork, voidfab/orbs, a fork of thinking-orbs that gathers several orb projects; from its Solid
+port: a dotted wireframe cube tumbling on two axes). The figures are the ones `thinking` draws on the CPU, at the 128 px
+tuning (Cube's 64 px), run per pixel by one shared painter (`src/styles/dotted.wgsl`: thinking's skip, radius floor and
+sub-pixel floor, the nearest four dots a pixel composited far to near, the ink mirrored on dark glass and riding the
+look's far and near colors). `src/dotted_tests.rs` holds them to the CPU: the shaders' numbers are the engine's tunings,
+Orbits' baked orbit table is upstream's sin hash on doubles, and the bare dots on the GPU are the CPU's frame (ink
+within 3 %, alpha and gray within 0.06 a marked pixel; a quarter second later reads far apart). Web seeds its drift and
+packets with the crate's integer hash (the GPU's sin differs between Macs), its CPU twin a seed of `thinking::web`, and
+fades each packet at the ends of its run. The voice swells each figure and lights its glass, each onset flares the dots,
+thinking runs the figure at its state's own speed, and the four states wear the family's colors (Signal's): gray at
+rest, teal, violet, amber.
 
 ## Thinking orbs
 
@@ -455,8 +452,8 @@ frame). `ThinkingOrb::styled(size, look)` is the orb made ours:
   cells are a faint panel; the exposure follows the state and eases, so a sparse state is lit as well as a dense one
   (`the_exposure_lights_a_sparse_state_as_well_as_a_dense_one`). `Stipple::Loose` keeps the dots loose, with everything
   below; `lattice(size, scale)` lists the cells.
-- **A palette** (`DepthColors`: far, body, near and one hot accent, mixed in OkLab). Every painter marks its state's live
-  part with `Dot::heat` (the particles, the scan, the band in hand, a packet); only heat takes the accent. A color
+- **A palette** (`DepthColors`: far, body, near and one hot accent, mixed in OkLab). Every painter marks its state's
+  live part with `Dot::heat` (the particles, the scan, the band in hand, a packet); only heat takes the accent. A color
   may run past 0..1 (a Display P3 accent in extended sRGB) and is not clipped here. `paint_marks` draws
   `ThinkingOrb::marks()` through an `InkPainter` (a GPUI host's `paint_quad`, or `raster::Canvas`).
 - **The turn** (`Signals { level, tool }`). The voice swells the dots and runs a ripple out from the center, rising
@@ -496,19 +493,18 @@ glass is a port of the vGPU glass-sculpture example's `trace_glass` and its disp
 Copyright (c) 2025 Vercel, Inc.; concept and visual design by Kazuyuki Chinda; notices `LICENSE-glass`): up to three
 bounces inside split by Schlick's Fresnel, Beer-Lambert absorption tinted by the `glass` color, and dispersion (red,
 green and blue traced at three indices of refraction; at 0, one path). The sculpture is a rigid ball met by its own
-formula (no march), the floor is gone, and the studio it bends holds still (an earlier studio turned round the ball and
-lit with the voice, which read as a pinwheel and a pulse, and the ball swelled with the level).
+formula (no march), the floor is gone, and the studio it bends holds still.
 
-The light inside is this repository's own. Four unseen shells
-are always on their way between the wall and the center, each fading in as it leaves and out before it arrives; on each
-lies a caustic net, the brightness a folded sheet of light takes (`1 / |det(I - H)|` for the curvature `H` of five slow
-waves in the shell's own plane, `gl_fold`), and the bent view ray meets each shell's far side, so the nets are seen as
-the ball's lens shows them: magnified at the middle, split into color toward the rim. Listening, the shells fall inward
-(`fall`); thinking, the fall all but holds and alternate shells turn against each other (`twist`); speaking, they rise
-to the wall at the voice's pace (`rise`). A voice folds the light tighter (`fold`, `fine`) and never brighter; the ball
-never changes size. `src/glass_motion_tests.rs` holds that on the kit (no step, no pulse, no breath, no pinwheel,
-something to see in the first two seconds, a still at rest and under Reduce Motion);
-`examples/look_film.rs --look glass` films it beside its earlier look (`src/fixtures/glass_before_mercury/glass.wgsl`).
+The light inside is this repository's own. Four unseen shells are always on their way between the wall and the center,
+each fading in as it leaves and out before it arrives; on each lies a caustic net, the brightness a folded sheet of
+light takes (`1 / |det(I - H)|` for the curvature `H` of five slow waves in the shell's own plane, `gl_fold`), and the
+bent view ray meets each shell's far side, so the nets are seen as the ball's lens shows them: magnified at the middle,
+split into color toward the rim. Listening, the shells fall inward (`fall`); thinking, the fall all but holds and
+alternate shells turn against each other (`twist`); speaking, they rise to the wall at the voice's pace (`rise`). A
+voice folds the light tighter (`fold`, `fine`) and never brighter; the ball never changes size.
+`src/glass_motion_tests.rs` holds that on the kit (no step, no pulse, no breath, no pinwheel, something to see in the
+first two seconds, a still at rest and under Reduce Motion); `examples/look_film.rs --look glass` films it beside the
+plainer glass kept in `src/fixtures/glass_before_mercury/glass.wgsl`.
 
 ## Aura and Aura mono
 
@@ -548,33 +544,32 @@ Apple GPUs (the M3 and the M2 Max alike), and the composite's `min` and `clamp` 
 clamp of `opal_box` to +-30 is the fix, and `src/aura_gpu_tests.rs` holds every knob's ends to a center no brighter than
 the ring.
 
-The Mercury treatment made Aura a curtain of light bent into a hoop. The six rings are the
-folds of one pleated veil: ring k and ring k + 1 are sheet k's two edges, and a pixel between them sees the sheet as
-bright as the path through it (its own length along the ray over the length it shows), so it thins to a veil face on and
-piles into a line edge on. The veil is combed with slanted rays in three sizes (5, 31 and 89 cells round the hoop, on
-the prelude's integer hash) that stream along it, each sheet its own way and pace: on the ambient clock while it
-listens, faster on the voice's clock while it speaks, and all one way with the spectrum while it thinks. A sheet
-stretched wide thins, and the near half of each ring is lit a quarter more than the far (light, not hue: it is part of
-the veil and goes with it at Veil 0). The veil takes the spectrum's color at its pixel like every other band, so Opal is
-untouched. The voice bends the hoop, speeds its rays and sharpens them about their own mean (more contrast, the same
-light); it no longer swells it or brightens it. Three knobs hold the earlier look: `veil` (Veil, 0.15; 0 draws none of
-it), `zoom` (Swell, now 0; upstream's is 0.17) and `lift` (Voice glow, 0; upstream's 1). With all three at the earlier
-values Aura draws the shader byte for byte in every state, the hover bend and a changing phrase included
-(`src/aura_base_fixture.rs` is that text). `src/aura_veil_tests.rs` holds it on the GPU by the Mercury method, on the
-ribbon's own pixels (the annulus 0.40 to 0.94 of the half side; for shape, 36 sectors of 3 bands with each band's mean
-taken off), every bar taken from the shader's own two ends (a frozen picture, and pictures 20 s and more apart). Live
-and quiet for 40 s (128 px, an M2 Max): the ribbon's light changes 15.4 % between its first and third second where
-unrelated pictures differ by 11.7 %; three seconds apart what varies along the ribbon correlates -0.12 (ceiling 0.68)
-and 0.48 under the best turn (ceiling 0.82: no pinwheel); the light's mean radius holds within 0.96 %; after the first
-second the ribbon's light steps at most 1.47 % in a tenth of a second (the bar is what two unrelated pictures' lights
-differ by, 2.60 %), wanders 9.0 % over 20 s (bar 15 %), and its deepest periodic part between 0.1 and 1 Hz is 2.08 %
-(bar 5 %; a 10 % breath put on the series reads 8.96 %). With the bend held off, the loudest phrase leaves the hoop at
-87 px of 256 and changes its light by 0.5 % (on upstream's knobs: 87 to 102 px and +63 %). Over a spoken reply the part
-of the ribbon's light that follows the voice swings 2.3 % (bar 5 %; upstream's knobs 13.0 %); the whole swings 7.3 %
-(upstream's 16.5 %), the rest being the ribbon's own wander as its pleats slide, which does not follow the voice. Under
-Reduce Motion every state is one still frame. `examples/style_clip.rs` films a before and after from one build
-(`--set veil=0 --set lift=1 --set zoom=0.17` is the earlier Aura, `--then` starts the next reel). Not ported: nothing;
-the veil is this repository's own.
+The Mercury treatment made Aura a curtain of light bent into a hoop. The six rings are the folds of one pleated veil:
+ring k and ring k + 1 are sheet k's two edges, and a pixel between them sees the sheet as bright as the path through it
+(its own length along the ray over the length it shows), so it thins to a veil face on and piles into a line edge on.
+The veil is combed with slanted rays in three sizes (5, 31 and 89 cells round the hoop, on the prelude's integer hash)
+that stream along it, each sheet its own way and pace: on the ambient clock while it listens, faster on the voice's
+clock while it speaks, and all one way with the spectrum while it thinks. A sheet stretched wide thins, and the near
+half of each ring is lit a quarter more than the far (light, not hue: it is part of the veil and goes with it at Veil
+0). The veil takes the spectrum's color at its pixel like every other band, so Opal is untouched. The voice bends the
+hoop, speeds its rays and sharpens them about their own mean (more contrast, the same light); it does not swell it or
+brighten it. Three knobs give upstream's look back: `veil` (Veil, 0.15; 0 draws none of it), `zoom` (Swell, 0;
+upstream's is 0.17) and `lift` (Voice glow, 0; upstream's 1). With all three at upstream's values Aura draws upstream's
+shader byte for byte in every state, the hover bend and a changing phrase included (`src/aura_base_fixture.rs` is that
+text). `src/aura_veil_tests.rs` holds it on the GPU by the Mercury method, on the ribbon's own pixels (the annulus 0.40
+to 0.94 of the half side; for shape, 36 sectors of 3 bands with each band's mean taken off), every bar taken from the
+shader's own two ends (a frozen picture, and pictures 20 s and more apart). Live and quiet for 40 s (128 px, an M2 Max):
+the ribbon's light changes 15.4 % between its first and third second where unrelated pictures differ by 11.7 %; three
+seconds apart what varies along the ribbon correlates -0.12 (ceiling 0.68) and 0.48 under the best turn (ceiling 0.82:
+no pinwheel); the light's mean radius holds within 0.96 %; after the first second the ribbon's light steps at most 1.47
+% in a tenth of a second (the bar is what two unrelated pictures' lights differ by, 2.60 %), wanders 9.0 % over 20 s
+(bar 15 %), and its deepest periodic part between 0.1 and 1 Hz is 2.08 % (bar 5 %; a 10 % breath put on the series reads
+8.96 %). With the bend held off, the loudest phrase leaves the hoop at 87 px of 256 and changes its light by 0.5 % (on
+upstream's knobs: 87 to 102 px and +63 %). Over a spoken reply the part of the ribbon's light that follows the voice
+swings 2.3 % (bar 5 %; upstream's knobs 13.0 %); the whole swings 7.3 % (upstream's 16.5 %), the rest being the ribbon's
+own wander as its pleats slide, which does not follow the voice. Under Reduce Motion every state is one still frame.
+`examples/style_clip.rs` films a before and after from one build (`--set veil=0 --set lift=1 --set zoom=0.17` is
+upstream's Aura, `--then` starts the next reel). Not ported: nothing; the veil is this repository's own.
 
 ## Opal: the Aura's spectrum and light as a palette
 
@@ -614,28 +609,27 @@ and unrelated pictures; no turn of the old picture giving the new one; and the t
 
 ## The breathing four: Orbital, Plasma, Cloud, Inkblot
 
-The quiet-room audit read four looks breathing (their whole light swinging every few seconds while the orb listened and
-nobody talked): Orbital 21 %, Cloud 20 %, Plasma 11 %, Inkblot 9 %; each also got brighter or bigger with a voice. A
-first round redrew them as other things; the rule since is to deepen a look, never swap it. So each keeps its own idea,
-written down first as one line, and gets the Mercury method: one physical idea, a light of its own, the voice changing
-speed, shape and detail and never the light or the size, something to see in the first two seconds of quiet listening.
-The looks as they were are kept whole (shader, schema, presets) in `src/fixtures/breathing_four_before_quiet/`;
-`--example look_film -- --look orbital,plasma,cloud,inkblot` films each beside it (`--levels` replays a recorded
-reply's levels, `--cost` times each beside its base on one host in one run).
+As orbkit drew them, four looks breathe (their whole light swinging every few seconds while the orb listens and nobody
+talks): Orbital 21 %, Cloud 20 %, Plasma 11 %, Inkblot 9 %; each also grows brighter or bigger with a voice. Each keeps
+its own idea, written down first as one line, and gets the Mercury method: one physical idea, a light of its own, the
+voice changing speed, shape and detail and never the light or the size, something to see in the first two seconds of
+quiet listening. The breathing versions are kept whole (shader, schema, presets) in
+`src/fixtures/breathing_four_before_quiet/`; `--example look_film -- --look orbital,plasma,cloud,inkblot` films each
+beside it (`--levels` replays a recorded reply's levels, `--cost` times each beside its base on one host in one run).
 
 - **Orbital** (`orbital`; orbkit's, MIT): *a dark steel ball wearing an electron's orbital as a film of pearl.* orbkit's
-  single lobe turned out of sight and the ball went dark. The film is now a normalized superposition of even spherical
+  single lobe turned out of sight and the ball went dark. The film is a normalized superposition of even spherical
   harmonics (l = 2 at rest and listening, l = 4 thinking and speaking), so what turns out of sight turns into sight
   opposite, and a film seen at a slant is deeper along the line of sight, so the light on screen stays the film's own.
   The nodes show dark steel under one hard lamp, the film stands a little proud of it, the hue runs with the wave's
   phase at a level brightness and the full rainbow sits only at the film's edges. Your voice tips the orbital toward
   you, its own voice splits the lobes finer, a thinking orbital is a current of two crests running round the ball.
-  Rotation speed is now an integrated rate (a rate that glides between states must never multiply a clock). The Chrome
+  Rotation speed is an integrated rate (a rate that glides between states must never multiply a clock). The Chrome
   finish still sits over it at 0.
 - **Plasma** (`plasma`; orbkit's, MIT; Labs): *a globe packed with crawling lightning round a hot nucleus.*
   orbkit moved its two fields by adding to their phases, which slides each field's lattice through the shell of
   directions: the count of filaments, and the globe's light, rose and fell with every phase (its breath, and a quiver
-  of several per cent ten times a second). Each field is now turned about its own axis and the writhe is a twist of
+  of several per cent ten times a second). Here each field is turned about its own axis and the writhe is a twist of
   each shell, both of which keep the shell, so filaments drift, meet and part and their number holds. A slow field
   gathers the discharge into a few white-hot trunks among fine hairs; a filament has one thickness; a patch where
   two are born or join, or where a curve only grazes the shell, is faded instead of flashing; the ball has a glass
@@ -643,16 +637,16 @@ reply's levels, `--cost` times each beside its base on one host in one run).
   at rest, calm blue-white arcs leaning to a fingertip while it listens, violet spokes turning together while it
   thinks, rose arcs the voice whips while it speaks.
 - **Cloud** (`cloud`; orbkit's, MIT): *light diffusing through a soft cloud.* orbkit's light orbited the cloud (its
-  breath), its folds all swung on one phase, and three of its four states washed out to a flat ball. The light now
-  hangs still behind the cloud, a lamp burns a billow's depth inside its near face and the billows in front cut into
-  it, a cool fill shows the face that looks at you, and the whole field rolls about a leaning axis (a turn keeps the
-  ball, so the cloud's mass holds) with several billows across it. The voice folds a finer billow in and draws the
-  billows' edges crisp; each onset is a puff of the same.
-- **Inkblot** (`inkblot`; this repository's): *the LED wall folded into a Rorschach blot, a fox surfacing in it.*
-  The blot read as white noise. It is now a few broad masses (three octaves of the blob field) with an edge that
-  wicks tile by tile through three LED brightnesses, stirred by four area-keeping eddies (Mercury's twists, each
-  ending short of the fold and the rim) in place of rolling round the ball, so no ink is added or lost; the voice no
-  longer pumps coverage or gain (your level draws the edge crisp, its own opens the jaw and makes the edge run).
+  breath), its folds all swung on one phase, and three of its four states washed out to a flat ball. Here the light
+  hangs still behind the cloud, a lamp burns a billow's depth inside its near face and the billows in front cut into it,
+  a cool fill shows the face that looks at you, and the whole field rolls about a leaning axis (a turn keeps the ball,
+  so the cloud's mass holds) with several billows across it. The voice folds a finer billow in and draws the billows'
+  edges crisp; each onset is a puff of the same.
+- **Inkblot** (`inkblot`; this repository's): *the LED wall folded into a Rorschach blot, a fox surfacing in it.* The
+  blot is a few broad masses (three octaves of the blob field) with an edge that wicks tile by tile through three LED
+  brightnesses, stirred by four area-keeping eddies (Mercury's twists, each ending short of the fold and the rim) in
+  place of rolling round the ball, so no ink is added or lost; the voice does not pump coverage or gain (your level
+  draws the edge crisp, its own opens the jaw and makes the edge run).
 
 All four ride the ambient clock, so they move with nobody talking; a state's own rates add on the flow clock.
 `src/breathing_four_tests.rs` holds each on the GPU at 128 px with the kit: live and quiet for 40 s there is something
@@ -700,7 +694,7 @@ from design-language's ambient backdrops (Apache-2.0; the notice and the changes
 - **A scene is a style.** Each `Backdrop` holds an `OrbStyle` outside the orb registry (`backdrop/caustics`): the
   shared half (`common.wgsl`: the clock, the sway, the appearance, the palette, easing, noise and light) and the
   scene's `fn scene(p) -> vec3f`, ending in a generated entry point, `fs_backdrop`, that returns the whole frame
-  opaque. `crate::find` never meets one, so no orb picker or voice verb does.
+  opaque. `crate::find` never meets one, so no orb picker does.
 - **Drawn under the face.** `StyleRenderer::new_under` builds a renderer that loads the target and blends behind what
   is there ("destination over"); a host draws the face, then the backdrop, in the same encoder, and the scene fills
   only what the face leaves clear. `render::picture_layers` reads such a stack back.
@@ -715,8 +709,7 @@ from design-language's ambient backdrops (Apache-2.0; the notice and the changes
 
 `src/backdrop_tests.rs` holds the contract (valid WGSL with its entry point, the registry, at rest with the orb, the
 drift and its ease, the wrap, Reduce Motion, the sway); `src/backdrop_gpu_tests.rs` draws every scene in both
-appearances, moved by the clock and the sway, and under the classic disc. The orb window draws one with `--backdrop ID`
-or a line's `backdrop`.
+appearances, moved by the clock and the sway, and under the classic disc.
 
 ## The Scope's real voice
 
@@ -726,28 +719,27 @@ into one `Wave`: 512 samples that start 96 before an edge trigger (a rising zero
 in the newest pitch period, found to a fraction of a sample, after [scope-tui](https://github.com/alemidev/scope-tui)'s
 trigger, MIT), scaled to a peak under 1, and the delay in samples. A host hands it to `StyleRenderer::set_wave`, which
 writes the 1-row float texture (`orb_wave`, binding 3: the samples, the delay, a live flag) the Scope fragment loads
-from; `None` clears it and the look draws its synthesized trace as before. Every other look ignores the texture. The
-native meter captures it from the reply as it plays and the orb window's frame line carries it (`wave`); Reduce Motion
-and a face at rest never draw it. `examples/scope_voice_reel.rs` films the before and the after from a synthetic reply.
+from; `None` clears it and the look draws its synthesized trace. Every other look ignores the texture. A host captures
+it from the reply as it plays; Reduce Motion and a face at rest never draw it. `examples/scope_voice_reel.rs` films the
+before and the after from a synthetic reply.
 
 ## Who uses it
 
-- The Glyph's overlay orb (a host app): `--style ID`, or a stdin line's `"style"`, picks the style; its scene steps
-  `OrbFace` and draws with `StyleRenderer` (a test holds its pictures to the library's, byte for byte, for every style
-  in every face).
-- The Glyph: its shell keeps one preference, `orb_style` (`orb-style.txt`, classic by default), and puts it on every
-  line it sends the orb window. It is set by the Glyph's control tool, by the GPUI Admin's Glyph section (a picker with
-  this crate's stills) and by the gateway's `orb_style` verb ("change the orb to phosphor"). Those three hold their
-  copies of the ids and names to this crate's sources in tests; the GPUI Admin links the crate itself.
+In Vulpine, the voice assistant it was built for:
+
+- The Mac app's overlay orb: `--style ID`, or a stdin line's `"style"`, picks the style; its scene steps `OrbFace` and
+  draws with `StyleRenderer` (a test there holds its pictures to the library's, byte for byte, for every style in every
+  face).
+- The Mac app keeps one preference, the orb style (classic by default), set from its settings, from the gateway app's
+  picker (with this crate's stills) or by voice ("change the orb to phosphor"). Each holds its copy of the ids and
+  names to this crate's sources in tests.
 - A showcase app's orb tile plays each style through the four states on a scripted sentence's level (never a
   microphone), stepping `OrbFace` (a test holds its pictures to the library's).
 - The stills: `examples/style_cost.rs` steps `OrbFace`, so a picker's still is the face a window draws at rest.
-- The site's `/fun` page: the crate itself in a browser. The `web` feature (`src/web.rs`) is a C-ABI over the public API
-  (each style's id, name, note and whole WGSL, the noise field, and one frame's uniform block from `OrbFace`), with no
-  dependency and no binding generator. A build script builds the library with it as a wasm module
-  (`cargo rustc --lib --crate-type cdylib --features web --profile web --target wasm32-unknown-unknown`), the site
-  commits it with a stamp of its sources, and the page draws the same WGSL with the browser's WebGPU. A change to this
-  crate's sources needs the module built again.
+- A web page: the `web` feature (`src/web.rs`) is a C-ABI over the public API (each style's id, name, note and whole
+  WGSL, the noise field, and one frame's uniform block from `OrbFace`), with no dependency and no binding generator.
+  Built as a wasm module (`cargo rustc --lib --crate-type cdylib --features web --profile web --target
+  wasm32-unknown-unknown`), it lets a page draw the same WGSL with the browser's WebGPU; Vulpine's site does that.
 
 ## Build and test
 

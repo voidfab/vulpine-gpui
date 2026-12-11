@@ -4,8 +4,7 @@
 //! is adopted on a `surface3d` view's own device (`Renderer::with_device`), so everything it draws lives on the
 //! host's Metal device and presents into the host's frame:
 //!
-//! * the expression-stream scenes ([`Morph`], [`Robot`], [`Plain`]) and their counters, re-exported at the root as
-//!   the spike's `three_rs_scenes` library offered them;
+//! * the expression-stream scenes ([`Morph`], [`Robot`], [`Plain`]) and their counters, re-exported at the root;
 //! * [`animation`], the robot's bounded clip exercise;
 //! * [`demo`]: a beat clock and a transport for scripted scenes and, behind the `demo` feature (off by default),
 //!   FOXFIRE: a timeline of parts, an in-crate synth and the scene that plays them.

@@ -1,5 +1,5 @@
-//! Scope (this repository's): a phosphor oscilloscope. The CRT and display-emulation family's "phosphor scope in
-//! the orb's speaking state" spike made a style: the voice is the trace.
+//! Scope (this repository's): a phosphor oscilloscope, the CRT and display-emulation family's "phosphor scope in the
+//! orb's speaking state" as a style: the voice is the trace.
 //!
 //! Round dark glass with a faint graticule. At rest a low ripple; listening, the trace rises with the user's level;
 //! thinking, the scope turns to X-Y and draws a slow Lissajous figure; speaking, the agent's level drives the trace

@@ -5,12 +5,12 @@ port of three.js, MIT; pinned to the fork at `a6425ff3`) on the engine's `surfac
 `metal`). It holds no vulpine type and depends on the engine only, so a consumer above it (the looks, the
 components, a window) may link it. The whole crate is macOS-only today: on any other target it is an empty library.
 
-It was lifted from a spike, the first three-rs render; the showcase now depends on this crate.
+
 
 ## What is here
 
 - `Kind`, `Counters`, `Pick`, `three_scene` and the scenes behind them (`stream.rs`, feature `three`): the plain lit
-  mesh, the morph-target face and RobotExpressive with its expression stream, as the spike drew them.
+  mesh, the morph-target face and RobotExpressive with its expression stream.
 - `animation`: the bounded clip plan the robot's stream follows (no three-rs type; always built).
 - `demo::beat` and `demo::transport`: a beat clock (bars, beats, sixteenths at a tempo) and a transport (play, pause,
   restart over a length; 0 frames at rest) for any scripted scene. Always built, no GPU type, no piece in them.

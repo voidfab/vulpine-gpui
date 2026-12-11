@@ -3,7 +3,7 @@
 # camera's framing and the avatar and 2D-puppet traits; libs/gpui/gpui-scene3d-gltf-vrm, the glTF and VRM loader), the
 # looks (libs/gpui/gpui-looks: the post passes, the subtree effect and the style registry; libs/gpui/gpui-orb-styles,
 # the voice orbs' looks on vulpine-gpui-motion alone), the components (libs/gpui/gpui-components, and
-# libs/gpui/gpui-convo-panel, the conversation panel the macOS window and the phone share); vulpine-gpui-motion is the
+# libs/gpui/gpui-convo-panel, the conversation panel a macOS window and an iPhone app share); vulpine-gpui-motion is the
 # toolkit-free motion layer under both. No member names an application's types.
 #
 # A virtual root with no package: this folder is the workspace's root. An application outside it takes the members from
@@ -44,7 +44,7 @@ members = [
   # out of the kit's surface3d (on it).
   "../gpui-scene3d-scenes",
   "../gpui-convo-panel",
-  # The creator kit's panel contract, a components-layer crate on GPUI alone (no kit, no vulpine type).
+  # A panel contract (a panel as one folder), a components-layer crate on GPUI alone (no kit, no vulpine type).
   "../gpui-panel-kit",
   # Themed interface sounds as data, rendered offline to samples; pure DSP, no GPUI (motion's layer).
   "../gpui-cues",

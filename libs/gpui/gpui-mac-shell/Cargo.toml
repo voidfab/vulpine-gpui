@@ -59,7 +59,7 @@ harness = false
 # A web panel's page in the window's accessibility tree, live: a window with a panel on screen, read from outside by an
 # accessibility-tree reader (GLYPH_AX names its binary): the page's AXWebArea under the panel's node, the two frames
 # equal before and after a resize and a move, and the window's wakeups at rest. WEBPANEL_AX_JOIN=0 is the canary (the
-# spike's path, no join) that must fail. Its own main (AppKit wants the main thread). Needs a display: the native gate.
+# panel without the join) that must fail. Its own main (AppKit wants the main thread). Needs a display: the native gate.
 name = "webpanel_ax"
 path = "tests/webpanel_ax.rs"
 harness = false

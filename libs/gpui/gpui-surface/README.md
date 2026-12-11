@@ -92,6 +92,32 @@ clipped to the element's corners.
 - The live probe: `libs/gpui/gpui-components/examples/native_view_probe.rs` (a 3-page PDF under a pane's chrome with a
   deferred menu over it).
 
+## Touch input and the profile mode
+
+- **Touch and drag** (`surface3d::input`; [gpui_interop](https://github.com/bite-gpui/gpui_interop)'s input route).
+  After the view opens, `surface.route_input(window, &input)` registers it as a pointer consumer on gpui-fast's window
+  composition (`WindowComposition::on_input`): a press over the picture, a drag (captured until its release, on the
+  picture or off it), the release and the wheel go to the scene, not to the GPUI elements under it; a GPUI element drawn
+  above the picture keeps its clicks. The handler turns each event into a `Pointer` in the view's own pixels, queues it
+  on the `Input` and wakes the producer; it notifies no GPUI view, so GPUI draws nothing for a drag. Moves between two
+  frames coalesce to the latest, presses and releases are never dropped, a queue that fills from empty asks one frame,
+  and hover is opt-in (`Routing::hover`), so a pointer passing over a view at rest wakes nothing. The scene reads
+  `input.take()` at its frame's start; `Drag::fold` turns a frame's events into one step (began, moved, ended, a tap).
+  `surface.element_bounds()` is where the view was last placed, for a scripted drag.
+- **The profile mode** (feature `profile`, `surface3d::profile`). Every pass a view draws, timed on the GPU and named: a
+  scene opens its passes with `Profiled::profiled_render_pass` / `profiled_compute_pass` (the encoder's own calls in an
+  unprofiled build, inlined; the pass's label is its name), `profile::group` nests a scene drawn under another's pass,
+  and the producer nests each frame under the view's name. wgpu-profiler 0.28.0 (Wumpf, MIT OR Apache-2.0; ruffle's
+  version on this wgpu) does the timing; a profiled build asks every device for `TIMESTAMP_QUERY`, resolves a frame's
+  stamps in a submission of their own and reads them back a frame or two later: `View3d::pass_profile()` (`None` without
+  the feature), `Offscreen::draw_profiled` off screen. Apple's GPUs stamp only a pass's start and end, so a pass is the
+  finest unit and a group has no time of its own there. A pass's start stamp lands while the pass before it still
+  shades, so each row carries its span (`ms`) and its own time (`own_ms`: past the previous pass's end), and the frame's
+  total sums the own times. The stamps resolve only after the GPU has finished the frame (a resolve in the same submit
+  read end stamps not yet written: negative times), so a profiled view draws no frame ahead. While a frame is profiled
+  the kit's quality ladder's `GpuTimer` skips it (`profile::unless_profiled`) and the rung holds.
+  `vulpine_gpui_gate::profile_bench` holds the kit's scenes as profile cases.
+
 ## Validation
 
 It contains clear and triangle scenes and pure contract tests. Compiling it is not proof that a window rendered.

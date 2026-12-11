@@ -20,10 +20,13 @@ It mirrors a web voice UI's split of a view-model package and a view package:
   `ConvoPanel`, the whole panel as one view (a header with the listening light, the transcript that scrolls to its
   newest turn, the input row at the foot), whose Send is a callback and whose text field is the app's own view. A
   finished reply shows Play when the host lists its turn key in `set_replayable` and wired `on_replay` (the host keeps
-  the audio; the panel only asks for it again). A card's link row with an address is pressable only when the host wired
-  `on_open_link`: a press hands the host the address and the host decides whether to open it (the phone opens a
-  `page.v1` page's registry address in the system browser and nothing else); `view::card_opening` is `view::card` with
-  that opener.
+  the audio; the panel only asks for it again). A host that publishes to assistive technology itself (a window that
+  builds no accessibility tree of its own) wires `on_placed` (`libs/gpui/gpui-convo-panel/src/place.rs`): the panel
+  records each readable or pressable piece's id, role, name, words and frame while it draws, hands the list over when
+  it changed, and `reveal` scrolls a piece out of the transcript's sight into it. Without the hook nothing is recorded.
+  A card's link row with an address is pressable only when the host wired `on_open_link`: a press hands the host the
+  address and the host decides whether to open it (the phone opens a `page.v1` page's registry address in the system
+  browser and nothing else); `view::card_opening` is `view::card` with that opener.
 
 **Inline Markdown** (`libs/gpui/gpui-convo-panel/src/inline.rs`): a paragraph's, a heading's or a list item's **bold**,
 _italic_, ~~strike~~, inline code and links are read by `inline::parse` (our own reader, no dependency; an unclosed mark
@@ -80,7 +83,7 @@ conversation window shows the view under its header with Labs.
 - **The macOS window** draws its user lines, reply heads and blocks, tool chips, questions, dividers, notices and the
   read-only input row with these pieces, fed by its adapter. It keeps its own composition: the virtual list, the
   stick-to-bottom follow, the header's toggles, the jobs and the native cards. The window looks as it did.
-- **The phone app** (moved from the phone-stack spike) holds a `ConvoPanel` on its Talk screen, restyled live through
+- **The phone app** holds a `ConvoPanel` on its Talk screen, restyled live through
   `set_look` when the appearance or the Dynamic Type size changes; its adapter (over the shared edge below) replays the
   recorded rig fixtures with the launch argument `--demo`, and its own soft-keyboard field sits in the input row. A
   user's `Documents/theme.json` draws the phone's panel through the `serde` feature.

@@ -38,7 +38,7 @@ a plain-text name. Not vendored:
   and its numbers, which only its tests read);
 - `omuzaki-io-ops`'s `build.rs` and `data/`;
 - the other crates of the workspace, `omuzaki-stage` among them. The stage is the frame loop. It brings 39 crates, most
-  of the 36.8 MiB it adds, and the kit writes its own loop in its place
+  of the 36.8 MiB it adds, and vulpine-gpui-scene3d-gltf-vrm writes its own loop in its place
   (`libs/gpui/gpui-scene3d-gltf-vrm/src/vrm_scene/stage.rs`).
 
 ## What changed
@@ -47,13 +47,13 @@ a plain-text name. Not vendored:
   - the workspace's fields are written out, and the siblings are named by their vendored folders;
   - `rust-version` is 1.97, because the code builds unchanged on the library's 1.98.1 (upstream asks for 1.99);
   - dev-dependencies, build-dependencies, benches, lints and metadata are dropped;
-  - wgpu is pinned to the kit's `=30.0.1` with the kit's features (`std`, `metal`, `wgsl`), so there is one wgpu in
-    the graph and no other backend's packages.
+  - wgpu is pinned to the library's `=30.0.1` with the library's features (`std`, `metal`, `wgsl`), so there is one wgpu
+    in the graph and no other backend's packages.
 - **`omuzaki-io-ops`, trimmed.** It keeps only what `prepare::avatar::to_avatar` reaches: the `prepare` module and four
-  of the `convert` modules (`bones`, `colour`, `material`, `texture`). The ops, gather, fit, limits and messages are dropped,
-  and with them nine API crates and their packages (the l10n stack, the library's signatures, the tray's connector):
-  the untrimmed closure is 24 crates.
-  `omuzaki-vulpine.patch` is the whole source change against upstream, three files and 95 lines:
+  of the `convert` modules (`bones`, `colour`, `material`, `texture`). The ops, gather, fit, limits and messages are
+  dropped, and with them nine API crates and their packages (the l10n stack, the library's signatures, the tray's
+  connector): the untrimmed closure is 24 crates. `omuzaki-vulpine.patch` is the whole source change against upstream,
+  three files and 95 lines:
   - `src/lib.rs` declares the two kept modules by hand. Upstream generated them with `build.rs`.
   - `src/convert/mod.rs` lists the four kept conversions.
   - `src/prepare/avatar/mod.rs` drops one re-export that only the removed gather used.
@@ -62,7 +62,8 @@ a plain-text name. Not vendored:
 
 The upstream bytes are not judged by the repo's Rust checks:
 
-- the library's `[workspace]` (`libs/gpui/gpui-library/Cargo.toml`) excludes `libs/gpui/vendor`, so the kit's clippy and tests never take these crates as members;
+- the library's `[workspace]` (`libs/gpui/gpui-library/Cargo.toml`) excludes `libs/gpui/vendor`, so the kit's clippy and
+  tests never take these crates as members;
 - `cargo fmt` formats the library's workspace only.
 
 Upstream is not rustfmt-formatted, so an edit here goes into the patch, applied to the upstream copy, rather than

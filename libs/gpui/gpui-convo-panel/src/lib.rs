@@ -40,6 +40,9 @@ mod mark;
 mod panel;
 #[cfg(feature = "view")]
 pub mod pictures;
+// Where the pieces are drawn, for a host that publishes them to assistive technology itself.
+#[cfg(feature = "view")]
+mod place;
 // Older turns go in above without moving what the reader reads.
 #[cfg(feature = "view")]
 pub mod scroll_anchor;
@@ -58,3 +61,5 @@ pub use model::{
 };
 #[cfg(feature = "view")]
 pub use panel::ConvoPanel;
+#[cfg(feature = "view")]
+pub use place::{reveal_by, PanelPiece};

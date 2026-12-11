@@ -6,12 +6,11 @@ lives in it, the hold-to-talk key and the toggle chord, the WKWebView panel, the
 the save panel. It draws nothing of its own and links no vulpine crate. A member of the GPUI library workspace
 (libs/gpui/gpui-library) in the components layer, beside the kit.
 
-Each module keeps the gate it had in the kit: `webpanel` (the geometry, the allowlist, the termination policy) builds on
-every target and `save` everywhere but wasm; the rest, and every AppKit dependency, is macOS only, so the phone and a
+Where each module builds: `webpanel` (the geometry, the allowlist, the termination policy) builds on
+every target and `save` everywhere but wasm; the rest, and every AppKit dependency, is macOS only, so an iOS and a
 wasm build compile the pure half. The kit is a dependency only with the `webpanel` feature (the live panel's page joins
 the tree under the kit's labeled node, `vulpine_gpui_components::a11y`). A window app calls
-`vulpine_gpui_mac_shell::close::install(cx)` once, beside `vulpine_gpui_components::init(cx)` (the kit's `init` called
-it).
+`vulpine_gpui_mac_shell::close::install(cx)` once, beside `vulpine_gpui_components::init(cx)`.
 
 | module | what |
 |---|---|
@@ -94,8 +93,8 @@ div().w(px(480.)).h(px(300.)).child(webpanel::live::panel("forecast", "Forecast 
   move needs nothing, because the child moves with its window. A layout change inside the window comes with the notify
   that caused it. GPUI's content mask cannot clip a native view, but the composition surface's layer masks to its
   bounds: a page whose element shows only in part takes a surface the size of the part that shows, the page at its full
-  size inside it at its offset, so it is clipped where its element is (before the change it was hidden, which left a
-  hole in a card half scrolled into a list). A page with no composition (a direct child) that does not wholly show is
+  size inside it at its offset, so it is clipped where its element is (hiding it instead would leave a hole in a card
+  half scrolled into a list). A page with no composition (a direct child) that does not wholly show is
   hidden, and so is one whose element shows nothing.
 - **In a virtual list** (the conversation window's log). gpui-fast composites a scrolled list's layer without laying out
   the rows it holds, so a page in a row is not placed again by a scroll alone. The window that holds the list lays out
@@ -119,17 +118,18 @@ div().w(px(480.)).h(px(300.)).child(webpanel::live::panel("forecast", "Forecast 
   are kept and called first. Methods are replaced only on the exact class that defines them, and a node that is not
   a panel's is untouched (`src/webpanel/ax.rs`).
 - **When the page's process stops**. A WKWebView draws its page in a WebContent process. When that process ends (out of
-  memory, over its CPU limit, a crash), the page went blank and nothing said so. Now the panel hears it in two ways:
+  memory, over its CPU limit, a crash), the page goes blank, and WKWebView says so only to a delegate. The panel
+  hears it in two ways:
   - the public event, through wry's `with_on_web_content_process_terminate_handler`;
-  - the reason, through WebKit's private `_webView:webContentProcessDidTerminateWithReason:`, which the kit adds to
+  - the reason, through WebKit's private `_webView:webContentProcessDidTerminateWithReason:`, which this crate adds to
     wry's navigation delegate class. That method forwards to the public one, so wry's handler still runs.
 
   The panel then loads its page again, at most three times a minute, and never after the app's own ending. It logs
   one line, `webpanel <key>: <reason>; <recovery>` (`src/webpanel/termination.rs` has the words).
   - `WebPanel::termination` gives the last event, and `PanelCounts` counts terminations, reloads and page loads.
   - Recovery ships on. `PanelOptions::recover = false` is the labeled switch that turns it off.
-  - The live row is `libs/gpui/gpui-mac-shell/tests/webpanel_terminate.rs`. It ends the panel's own WebContent process with
-    SIGKILL and must read reason 3 (a crash), a reload and a new process. `WEBPANEL_TERMINATE_RECOVER=0` is its
+  - The live row is `libs/gpui/gpui-mac-shell/tests/webpanel_terminate.rs`. It ends the panel's own WebContent process
+    with SIGKILL and must read reason 3 (a crash), a reload and a new process. `WEBPANEL_TERMINATE_RECOVER=0` is its
     canary.
 
 `kit-gallery --web` (the kit's example, built with its `--features gallery-web`) adds a **Web panel** row under the

@@ -15,7 +15,8 @@
 //! - [`pips::Pips`]: a row of square pips lit to a share, a warning color past a share;
 //! - [`tally::Tally`]: columns of dots by kind, each dot about a nice unit, grown in and swollen under the pointer;
 //! - [`radar::Radar`]: N axes, polygon rings, the values against a dashed baseline;
-//! - [`inspo::InspoPanels`]: two design-reference panels drawn with them (`examples/chart-gallery.rs --panels`);
+//! - [`inspo::InspoPanels`]: two design-reference panels (inspo: inspiration) drawn with them
+//!   (`examples/chart-gallery.rs --panels`);
 //! - [`Plot`] too: `chart` over a plot paints it in the look, where `plot::plot` stays flat;
 //! - [`chart`]: any of them as an element, `Role::Image` named by the caller, painted in a look;
 //! - [`gallery::ChartGallery`]: every chart in every look, the gallery the native gate draws.

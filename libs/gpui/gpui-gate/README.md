@@ -10,9 +10,13 @@ or as an optional dependency behind its own test feature.
   rasterized into bitmap contexts and the frame into an offscreen Metal texture in Display P3. A check fails on a pixel
   difference past the tolerance (8 of 255 in a channel, one pixel in a thousand) and writes the draw and a diff beside
   the baseline.
-- **The renderer stamp** (`gate_host`): each set's `manifest.json` records the chip, the macOS version and a digest of
-  the fonts installed beside the OS. Two chips draw text edges differently, so a failed check on another chip says so,
-  and a bless refuses to overwrite a set another chip drew unless `VULPINE_NATIVE_GATE_REHOST=1` moves it on purpose.
+- **The renderer stamp** (`gate_host`): each blessed set records the machine and the OS it was drawn on. Its
+  `manifest.json` carries a `renderer` block with the chip (`machine`, for example `Apple M2 Max`), the macOS version
+  (`os`) and a digest of the fonts installed beside the OS, and nothing else about the machine. It is there because the
+  same view draws differently on another chip (text edges, particle paths) or with other fonts installed: a failed
+  check on another machine says that it is another machine, rather than reading as a regression, and a bless refuses
+  to overwrite a set another machine drew unless `VULPINE_NATIVE_GATE_REHOST=1` moves it on purpose. The committed sets
+  were drawn on one Apple M2 Max.
 - **The capture kit** (`capture`, feature `capture`): a scripted timeline filmed into numbered PNG frames, at 1x or 2x,
   for a GPUI view headless (with `gate`) or a surface3d scene off screen (with `scene`), and helpers for stills. An
   encoder such as ffmpeg turns a reel's folder into a film.

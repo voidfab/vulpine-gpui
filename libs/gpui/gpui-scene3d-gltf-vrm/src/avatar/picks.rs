@@ -10,7 +10,7 @@
 //! lip vowels. A rig maps it onto what it has (the VRM onto its preset or ARKit channels, `vrm/presets.rs`; a Live2D
 //! model and the puppet2d fox by a recipe over their parameters).
 //!
-//! [`stream_pick`] is the fake stream (the spike's `pick_at`): the test driver, and the showcase's stream button. A
+//! [`stream_pick`] is the fake stream: the test driver, and the showcase's stream button. A
 //! [`LipTrack`] (the mouth shapes as lip weights) plays through the same ease ([`Command::Speak`]).
 //!
 //! The [`Ease`] also runs the face director (`Command::Face`: dwell, apex cap, onset and release, the blink schedule)

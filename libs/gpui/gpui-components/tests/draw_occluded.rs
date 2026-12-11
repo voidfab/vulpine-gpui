@@ -22,8 +22,9 @@
 //! thread. Nothing audible, no capture, no other app's window touched. On a private virtual display (`VDISPLAY_*`) the
 //! window opens there. Run while the session is locked, the `front` row is occluded too: with the switch both rows
 //! draw. Without it the front window never reads the visible bit: it may draw through the show intent's grace, and once
-//! ordered out it must draw nothing (on one MacBook Pro it drew 128 frames a second in both rows, read BLOCKED and a
-//! FAIL again since). The verdict is tests/support/occluded.rs, judged without a window by tests/occluded_verdict.rs.
+//! ordered out it must draw nothing (a window opened under a lock screen can draw 128 frames a second in both rows:
+//! that is the FAIL this test exists for). The verdict is tests/support/occluded.rs, judged without a window by
+//! tests/occluded_verdict.rs.
 
 #[cfg(target_os = "macos")]
 #[path = "show/mod.rs"]

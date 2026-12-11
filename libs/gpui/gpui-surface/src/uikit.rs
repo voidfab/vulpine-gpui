@@ -1,5 +1,5 @@
-//! iOS (spike): a wgpu Metal surface on a UIView-owned CAMetalLayer placed over gpui-fast-ios's own Metal view. The
-//! macOS engine (`surface3d`) composes its layer between GPUI's base and overlay layers through the fork's window
+//! iOS (experimental): a wgpu Metal surface on a UIView-owned CAMetalLayer placed over gpui-fast-ios's own Metal view.
+//! The macOS engine (`surface3d`) composes its layer between GPUI's base and overlay layers through the fork's window
 //! composition; gpui-fast-ios has no such hook, so this host is a child UIView above GPUI's view: the surface draws
 //! over whatever GPUI drew in that rectangle, takes no touches, and follows a `canvas` element's bounds (position,
 //! size, scale, rotation: every GPUI relayout places it again).
