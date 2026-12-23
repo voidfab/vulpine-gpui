@@ -253,3 +253,29 @@ fn tables_upload_once_a_sheet_and_the_pass_answers_its_scenes_wake() {
         Some(MAX_PANELS)
     );
 }
+
+#[test]
+fn dark_metal_pixels_match_direct_colormaps_not_an_rgb_cube() {
+    let gpu = gpu();
+    let sheet = Sheet::new(
+        Colormap::ALL
+            .iter()
+            .map(|&map| Panel::of(&Grade::Colormap { map, steps: 0 }, 32))
+            .collect(),
+    );
+    let layout = sheet.layout(SIZE, 1.0);
+    for rgb in [[0, 0, 0], [1, 1, 1], [0, 1, 3], [8, 1, 0], [10, 11, 12]] {
+        let tone = rgb.map(|b| f64::from(b) / 255.0);
+        let pic = draw(&gpu, &sheet, tone);
+        for (map, r) in Colormap::ALL.into_iter().zip(&layout.rects) {
+            let want = Grade::Colormap { map, steps: 0 }
+                .apply(stored(tone))
+                .map(byte);
+            let got = pic.pixel(r[0], r[1]);
+            assert!(
+                (0..3).all(|c| got[c].abs_diff(want[c]) <= 1),
+                "{map:?} {rgb:?} got {got:?} want {want:?}"
+            );
+        }
+    }
+}

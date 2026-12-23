@@ -6,7 +6,7 @@
 //!
 //! - flat: filled hexagons, each glowing cell over a wider faint hexagon of its ink (the selective treatment: only the
 //!   cells the chart marks glow);
-//! - CRT: the flat cells with a halo under every lit one and the raster over the box;
+//! - CRT: the flat cells with a halo under every lit one and the faint phosphor raster beneath the data;
 //! - dot matrix: one round LED per cell, lit to its level, a bloom under the glowing ones;
 //! - dither: each hexagon's area on the dither look's grid, lit to its level against the look's threshold (so the
 //!   grain meets across cells), the track as a sparse grain when the chart asks for one;
@@ -23,7 +23,6 @@ use std::collections::BTreeMap;
 
 use gpui::{canvas, App, ContentMask, ElementId, ParentElement, Rgba, Role, Styled, Window};
 
-use super::fx;
 use vulpine_gpui_components::a11y::{labeled, Name, Node};
 use vulpine_gpui_components::hex::{self as cells, Cell};
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -136,8 +135,23 @@ impl Honeycomb {
                         ));
                     }
                 }
-                out.over
-                    .extend(fx::scanlines(0.0, 0.0, w, h, look::SCANLINE, 0.32));
+                // As in the kit CRT, a single device pixel of faint phosphor on the glass,
+                // below the opaque cells. Black stripes over the data drown light surfaces.
+                if let Some(cell) = out.cells.first() {
+                    let tune = look::CrtTune::DEFAULT;
+                    let mut y = tune.pitch / 2.0;
+                    while y < h {
+                        out.shapes.push(Figure::Rect {
+                            x: 0.0,
+                            y: y - 0.25,
+                            w,
+                            h: 0.5,
+                            radius: 0.0,
+                            color: with_alpha(cell.color, tune.raster),
+                        });
+                        y += tune.pitch;
+                    }
+                }
             }
             PaintMode::DotMatrix => self.leds(&mut out, w, h),
             PaintMode::Dither => self.dither(&mut out, w, h),
@@ -200,36 +214,32 @@ impl Honeycomb {
         }
     }
 
-    /// Every cell of `grid` px inside `m`'s hexagon (at its scale and the seam), by grid index; inside the box only.
-    fn raster(&self, m: &HexMark, grid: (f32, f32), w: f32, h: f32) -> Vec<(u32, u32)> {
+    /// Visit only the cells near this hex, but sample on the box's common centred lattice.
+    fn raster(&self, m: &HexMark, grid: look::Cells, mut visit: impl FnMut(usize, usize)) {
         let scale = m.scale * self.gap;
         if scale <= 0.0 {
-            return Vec::new();
+            return;
         }
         let (cx, cy) = self.layout.center(m.hex);
         let (rx, ry) = (self.layout.size.0 * scale, self.layout.size.1 * scale);
-        let (gw, gh) = grid;
-        let x0 = ((cx - rx).max(0.0) / gw).floor() as u32;
-        let x1 = ((cx + rx).min(w) / gw).ceil() as u32;
-        let y0 = ((cy - ry).max(0.0) / gh).floor() as u32;
-        let y1 = ((cy + ry).min(h) / gh).ceil() as u32;
-        let mut hits = Vec::new();
-        for gy in y0..y1 {
-            for gx in x0..x1 {
-                let (px, py) = ((gx as f32 + 0.5) * gw, (gy as f32 + 0.5) * gh);
-                if (gx as f32 + 1.0) * gw > w || (gy as f32 + 1.0) * gh > h {
-                    continue;
-                }
+        let range = |mid: f32, r: f32, start: f32, p: f32, n: usize| {
+            ((mid - r - start) / p).floor() as usize
+                ..(((mid + r - start) / p).ceil() as usize).min(n)
+        };
+        let cols = range(cx, rx, grid.x0, grid.cell.0, grid.cols);
+        for gy in range(cy, ry, grid.y0, grid.cell.1, grid.rows) {
+            for gx in cols.clone() {
+                let (px, py) = grid.centre(gx, gy);
                 if inside(&self.layout, m.hex, scale, px, py) {
-                    hits.push((gx, gy));
+                    visit(gx, gy);
                 }
             }
         }
-        hits
     }
 
     fn dither(&self, out: &mut HexPaint, w: f32, h: f32) {
         let tune = look::DitherTune::chosen();
+        let grid = look::Cells::square(tune.cell, w, h);
         for m in &self.marks {
             let (coverage, color) = if m.level > 0.0 {
                 (m.level, m.ink)
@@ -239,46 +249,63 @@ impl Honeycomb {
             if coverage < tune.floor {
                 continue;
             }
-            for (gx, gy) in self.raster(m, (tune.cell, tune.cell), w, h) {
-                let level = look::dither_level(&tune, coverage, gx, gy);
-                out.shapes
-                    .extend(look::dither_cell(&tune, gx, gy, level, color));
-            }
+            self.raster(m, grid, |gx, gy| {
+                let col = gx.min(grid.cols - 1 - gx) as u32;
+                let level = look::dither_level(&tune, coverage, col, gy as u32);
+                out.shapes.extend(look::dither_cell_at(
+                    &tune,
+                    (grid.x(gx), grid.y(gy)),
+                    level,
+                    color,
+                ));
+            });
         }
     }
 
     fn pixels(&self, out: &mut HexPaint, w: f32, h: f32) {
-        let q = look::PIXEL;
+        // A bin narrower than a pixel must not vanish between two rows. Subdivide the common
+        // grid (rather than shifting individual hexes) when the diagonal no longer fits.
+        let diameter = self.layout.size.0.min(self.layout.size.1) * self.gap;
+        let q = if diameter < look::PIXEL {
+            look::PIXEL / 2.0
+        } else {
+            look::PIXEL
+        };
+        let grid = look::Cells::square(q, w, h);
         for m in &self.marks {
             if m.level <= 0.0 && self.track.a <= 0.02 {
                 continue;
             }
-            for (gx, gy) in self.raster(m, (q, q), w, h) {
+            self.raster(m, grid, |gx, gy| {
                 out.shapes.push(Figure::Rect {
-                    x: gx as f32 * q,
-                    y: gy as f32 * q,
+                    x: grid.x(gx),
+                    y: grid.y(gy),
                     w: q - 1.0,
                     h: q - 1.0,
                     color: m.flat,
                     radius: 0.0,
                 });
-            }
+            });
         }
     }
 
     fn ascii(&self, out: &mut HexPaint, w: f32, h: f32) {
-        let tune = look::AsciiTune::DEFAULT;
-        let (cols, rows) = tune.grid(w, h);
+        let mut tune = look::AsciiTune::DEFAULT;
+        // A full glyph is twice as tall as it is wide. Fit that diagonal inside a hex to ensure
+        // a visible sample even when a small bin is centred between four glyphs.
+        let pitch = (self.layout.size.0.min(self.layout.size.1) * 0.75).clamp(3.0, tune.cell.0);
+        tune.cell = (pitch, 2.0 * pitch);
+        let cells = look::Cells::middle(tune.cell, w, h);
+        let (cols, rows) = (cells.cols, cells.rows);
         if cols == 0 || rows == 0 {
             return;
         }
         let by_hex: BTreeMap<Hex, &HexMark> = self.marks.iter().map(|m| (m.hex, m)).collect();
         // One text row per ink: each glyph goes in the row of its cell's ink (quantized, so a ramp is a few rows).
         let mut inks: BTreeMap<u32, (Rgba, Vec<Vec<char>>)> = BTreeMap::new();
-        let (cw, ch) = tune.cell;
         for row in 0..rows {
             for col in 0..cols {
-                let (px, py) = ((col as f32 + 0.5) * cw, (row as f32 + 0.5) * ch);
+                let (px, py) = cells.centre(col, row);
                 let hex = self.layout.cell_at(px, py);
                 let Some(m) = by_hex.get(&hex) else {
                     continue;
@@ -306,7 +333,8 @@ impl Honeycomb {
         }
         for (color, grid) in inks.into_values() {
             let lines = grid.into_iter().map(|r| r.into_iter().collect()).collect();
-            out.shapes.extend(look::ascii_rows(&tune, lines, color));
+            out.shapes
+                .extend(cells.place(look::ascii_rows(&tune, lines, color)));
         }
     }
 }
@@ -319,7 +347,9 @@ pub fn inside(layout: &Layout, hex: Hex, scale: f32, x: f32, y: f32) -> bool {
     let (dq, dr) = (f.q - f64::from(hex.q), f.r - f64::from(hex.r));
     let ds = -dq - dr;
     let reach = (dq - dr).abs().max((dr - ds).abs()).max((ds - dq).abs());
-    reach <= f64::from(scale)
+    // The lattice is f32 even though locate widens it to f64. Treat the last few ulps on a
+    // shared edge identically for mirrored bins.
+    reach <= f64::from(scale) + 1e-5
 }
 
 /// A color rounded to 16 steps a channel, and its key (the ASCII look's ink rows).
@@ -417,7 +447,7 @@ impl HexPaint {
             }
         };
         flat(&self.under, window);
-        look::paint(&self.shapes, origin, window, cx);
+        super::cell_paint::squares(&self.shapes, origin, window, cx);
         flat(&self.cells, window);
         look::paint(&self.over, origin, window, cx);
     }

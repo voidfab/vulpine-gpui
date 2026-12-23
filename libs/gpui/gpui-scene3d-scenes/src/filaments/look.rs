@@ -53,5 +53,6 @@ const SHADER: &str = include_str!("../filaments.wgsl");
 
 /// The scene's WGSL after vulpine-gpui-motion's integer hash, which it calls.
 pub(super) fn shader() -> String {
-    format!("{}\n{SHADER}", vulpine_gpui_motion::wgsl::NOISE)
+    use vulpine_gpui_motion::wgsl::{NOISE, SMIN};
+    format!("{NOISE}\n{SMIN}\n{SHADER}")
 }

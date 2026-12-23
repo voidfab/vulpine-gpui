@@ -14,8 +14,8 @@
 //! chosen by the library, never by a host.
 //!
 //! Library-shaped (the GPUI library's layering): no vulpine types, no GPU dependency unless the `wgpu`
-//! feature asks for [`render::StyleRenderer`]. The registry ([`STYLES`]) holds the classic disc and orbkit's fourteen
-//! MIT originals; orbkit's XorDev ports are under a non-commercial licence and are not here.
+//! feature asks for [`render::StyleRenderer`]. The registry ([`STYLES`]) holds the classic disc and ten of orbkit's
+//! fourteen MIT originals, among others; orbkit's XorDev ports are under a non-commercial licence and are not here.
 
 pub mod backdrop;
 pub mod bands;
@@ -53,10 +53,12 @@ mod styles;
 pub mod thinking;
 pub mod tint;
 pub mod trail;
+pub mod tune;
 pub mod voice_shape;
 pub mod wave;
 #[cfg(feature = "web")]
 pub mod web;
+pub mod wrap;
 
 pub use burst::BurstKind;
 pub use driver::{synth_levels, FrameOut, OrbDriver, Overrides, Signals, Step};
@@ -68,7 +70,8 @@ pub use registry::{
 };
 pub use shutter::{sleeps_behind_shutter, HexShutter, ShutterFrame, ShutterLayout};
 #[cfg(feature = "stills")]
-pub use stills::{still_png, STILL_SIDE};
+pub use stills::{still_png, strip_png, STILL_SIDE};
+pub use styles::liquid::{LiquidFinish, FINISHES as LIQUID_FINISHES, STYLE as LIQUID};
 pub use tint::Triad;
 
 /// The prelude every fragment is assembled after (the uniform block, the vertex stage, orbkit's helpers).
@@ -463,9 +466,15 @@ impl Uniforms {
 #[cfg(test)]
 mod lib_tests;
 
+#[cfg(test)]
+mod liquid_tests;
+
 // The orb's styles under two faces (Orb, Shaders), the retired four, Aura without its glass.
 #[cfg(test)]
 mod orb_family_tests;
+
+#[cfg(all(test, feature = "wgpu"))]
+mod petal_tests;
 
 #[cfg(test)]
 mod wiring_tests;
@@ -586,3 +595,8 @@ mod classic_signal_tests;
 // The classic disc as the Fold: flat inks, Vulpi blue, a voice that pleats and thinking that ticks.
 #[cfg(all(test, feature = "wgpu"))]
 mod classic_fold_tests;
+
+// Why the Fold holds the eye in a quiet room, cause by cause: light across every wing, edges that travel, no short
+// visible period, no dead stretch.
+#[cfg(all(test, feature = "wgpu"))]
+mod fold_polish_tests;

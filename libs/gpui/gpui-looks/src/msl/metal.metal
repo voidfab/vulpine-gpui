@@ -25,7 +25,7 @@ struct MetalParams {
     float opacity;
     uint clips;     // rounded clip groups
     float radius;
-    float4 ring;    // rim width (0: a fill), material time, 0, 0
+    float4 ring;    // rim width (0: a fill), material time, diffuse alloy share, 0
     float4 sheet;   // the sheet window's origin and scale
     float4 tint;    // colour-burn tint, its amount
     float4 back;
@@ -399,6 +399,7 @@ fragment float4 metal_fragment(MetalOut in [[stage_in]],
         if (cover > 0.0f) {
             float2 uv = p.sheet.xy + q * p.sheet.zw;
             out = metal_any(uv, p.ring.y, p) * (cover * p.opacity);
+            out.rgb = mix(out.rgb, 0.55f * p.tint.rgb * out.a, p.ring.z);
         }
         // metal-fx's inner shadow inside the rim
         if (width > 0.0f && p.mode.z > 0.0f) {

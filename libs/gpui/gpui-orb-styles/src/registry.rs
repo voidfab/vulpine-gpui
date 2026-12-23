@@ -18,8 +18,8 @@ pub static IRIS: &OrbStyle = &styles::iris::STYLE;
 /// the megafork, Labs), then Glass (a refractive ball after the vGPU glass sculpture, Labs), then Aura and Aura mono
 /// (voice-ring's six-ring glass ribbon of light and its two grey tube loops, Labs), then Mercury (the metal family's
 /// liquid-chrome orb, Glass's sibling, Labs), then Swell, Mosaic and Meridian (voice-ring's halftone cloud sphere, its
-/// ball of square pixels and its great-circle wireframe, Labs).
-pub static STYLES: [&OrbStyle; 30] = [
+/// ball of square pixels and its great-circle wireframe, Labs), Petal Halo, Liquid and Wave Silk (Labs).
+pub static STYLES: [&OrbStyle; 33] = [
     &styles::classic::STYLE,
     &styles::iris::STYLE,
     &styles::signal::STYLE,
@@ -50,6 +50,9 @@ pub static STYLES: [&OrbStyle; 30] = [
     &styles::swell::STYLE,
     &styles::mosaic::STYLE,
     &styles::meridian::STYLE,
+    &styles::petal_halo::STYLE,
+    &styles::liquid::STYLE,
+    &styles::wave_silk::STYLE,
 ];
 
 /// Orbkit's styles once went by their orbkit ids (`shdr-23`); each now goes by its plain name. Each old id stays an

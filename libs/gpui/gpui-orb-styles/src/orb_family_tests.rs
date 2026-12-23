@@ -26,7 +26,7 @@ fn the_four_retired_shaders_are_gone_from_the_registry() {
     }
     // Inkblot is its own style, not the LED wall it was drawn from: it stays.
     assert!(find("inkblot").is_some());
-    assert_eq!(STYLES.len(), 30);
+    assert_eq!(STYLES.len(), 33);
 }
 
 #[test]

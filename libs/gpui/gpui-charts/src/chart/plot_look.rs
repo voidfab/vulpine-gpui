@@ -14,6 +14,43 @@ use vulpine_gpui_looks::paint::PaintMode;
 use super::Chart;
 
 impl Plot {
+    /// Each interrupted stroke owns only its measured span. In particular the
+    /// gridded looks must not extend their end columns through a missing run.
+    pub(super) fn run_shapes(mut self, look: PaintMode, w: f32, h: f32) -> Vec<Figure> {
+        let mut out = self.guide_lines(w, h);
+        for series in std::mem::take(&mut self.series) {
+            let (Some(&a), Some(&b)) = (series.points.first(), series.points.last()) else {
+                continue;
+            };
+            let (x, y) = self.to_px(a, w, h);
+            let span = self.to_px(b, w, h).0 - x;
+            if series.points.len() == 1 {
+                out.push(Figure::Dot {
+                    x,
+                    y,
+                    r: series.width.max(1.),
+                    color: series.color,
+                });
+            } else if span < look::PIXEL || matches!(look, PaintMode::Flat | PaintMode::Crt) {
+                out.push(self.stroke(&series, w, h, 1.));
+            } else {
+                let segment = Plot {
+                    x: (a.0, b.0),
+                    y: self.y,
+                    series: vec![series],
+                    guides: Vec::new(),
+                    marks: Vec::new(),
+                };
+                out.extend(look::shift(segment.shapes(look, span, h), x, 0.));
+            }
+        }
+        if look == PaintMode::Crt {
+            look::crt(out, w, h)
+        } else {
+            out
+        }
+    }
+
     /// The first series' y share (0 bottom, 1 top) at fraction `t` across the x range, linear between its points
     /// (taken in x order); `None` with no first series.
     fn share_at(&self, t: f32) -> Option<f32> {
@@ -76,13 +113,17 @@ impl Plot {
             .iter()
             .skip(usize::from(skip_first))
             .filter(|s| !s.points.is_empty())
-            .map(|s| Figure::Line {
-                points: s.points.iter().map(|p| self.to_px(*p, w, h)).collect(),
-                width: s.width * width_scale,
-                color: s.color,
-                dashed: false,
-            })
+            .map(|s| self.stroke(s, w, h, width_scale))
             .collect()
+    }
+
+    fn stroke(&self, s: &crate::plot::Series, w: f32, h: f32, width_scale: f32) -> Figure {
+        Figure::Line {
+            points: s.points.iter().map(|p| self.to_px(*p, w, h)).collect(),
+            width: s.width * width_scale,
+            color: s.color,
+            dashed: false,
+        }
     }
 
     fn mark_dots(&self, w: f32, h: f32, square: bool) -> Vec<Figure> {
@@ -239,6 +280,33 @@ mod tests {
             Figure::Line { points, .. } | Figure::Area { points, .. } => points.clone(),
             Figure::Rect { x, y, w, h, .. } => vec![(*x, *y), (x + w, y + h)],
             Figure::Dot { x, y, .. } | Figure::Text { x, y, .. } => vec![(*x, *y)],
+        }
+    }
+
+    #[test]
+    fn no_look_extends_a_measured_run_across_a_gap() {
+        let mut p = curve();
+        p.guides.clear();
+        p.marks.clear();
+        p.series[0].points = vec![(0., 0.3), (0.25, 0.9)];
+        p.series[1].points = vec![(0.75, 0.7), (1., 0.6)];
+        for mode in PaintMode::ALL {
+            let shapes = p.clone().run_shapes(mode, 240., 96.);
+            let mut sides = [false; 2];
+            for shape in shapes {
+                // The monitor's scan lines span the glass; they are not readings.
+                if mode == PaintMode::Crt
+                    && matches!(&shape, Figure::Rect { w, h, .. } if *w == 240. && *h <= 1.)
+                {
+                    continue;
+                }
+                let positions = corners(&shape);
+                let left = positions.iter().all(|p| p.0 <= 61.);
+                let right = positions.iter().all(|p| p.0 >= 179.);
+                assert!(left || right, "{mode:?}: {shape:?}");
+                sides[usize::from(right)] = true;
+            }
+            assert_eq!(sides, [true, true], "{mode:?}");
         }
     }
 

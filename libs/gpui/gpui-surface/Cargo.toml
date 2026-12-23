@@ -16,6 +16,15 @@ readme = "README.md"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+# The video feed's file reader (src/video_feed/reader.rs, feature `video-feed`): AVAssetReader decodes a clip's video
+# track into NV12 CVPixelBuffers GPUI's `surface()` draws (its sound is never read), at the objc2 pins GPUI links.
+objc2-av-foundation = { version = "=0.3.2", default-features = false, features = [
+  "std", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack", "AVMediaFormat", "AVVideoComposition",
+  "objc2-core-foundation", "objc2-core-media",
+], optional = true }
+objc2-core-media = { version = "=0.3.2", default-features = false, features = [
+  "std", "CMBase", "CMSampleBuffer", "CMTime", "CMTimeRange", "objc2-core-video",
+], optional = true }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal", "wgsl"], optional = true }
 pollster = { version = "=0.4.0", optional = true }
 raw-window-handle = { version = "=0.6.2", optional = true }
@@ -60,6 +69,8 @@ lyon_tessellation = { version = "1.0.22", optional = true }
 # The glass stills (examples/glass_stills.rs) draw through gpui-fast's headless Metal renderer and the macOS text system
 # (test-support), as the native gate does; never in a consumer's build.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
+# tests/feed_overlay_tape.rs: the motion crate's feed overlay read at a playing Tape's shown frame.
+vulpine-gpui-motion = { path = "../gpui-motion" }
 gpui = { package = "gpui-fast", version = "=0.1.17", features = ["test-support"] }
 gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", features = ["font-kit", "test-support"] }
 gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", features = ["font-kit"] }
@@ -105,6 +116,20 @@ native-view = ["appkit"]
 # The NSWindow behind a GPUI window (src/appkit.rs's `ns_window`), for the kit's window moves and its EDR read now that
 # the kit's own AppKit helper is vulpine-gpui-mac-shell's; macOS only, no new package.
 appkit = ["dep:gpui", "dep:raw-window-handle", "dep:objc2", "dep:objc2-foundation", "dep:objc2-app-kit"]
+# The video feed's AVFoundation file reader (src/video_feed/reader.rs); the feed's core needs no feature. macOS only,
+# and no capture API: files and synthetic frames alone.
+video-feed = [
+  "dep:objc2", "dep:objc2-foundation", "objc2-foundation/NSArray", "objc2-foundation/NSDictionary",
+  "objc2-foundation/NSError", "objc2-foundation/NSURL", "objc2-foundation/NSValue",
+  "dep:objc2-core-foundation", "objc2-core-foundation/CFCGTypes", "objc2-core-foundation/CFDictionary",
+  "objc2-core-foundation/CFNumber", "objc2-core-foundation/CFString",
+  "dep:objc2-core-video", "objc2-core-video/CVPixelBuffer", "objc2-core-video/CVImageBuffer",
+  "objc2-core-video/CVBuffer", "objc2-core-video/CVReturn", "objc2-core-video/CVBase",
+  "objc2-core-video/CVPixelBufferPool",
+  "dep:objc2-av-foundation", "dep:objc2-core-media", "dep:objc2-io-surface",
+]
+# Explicit opt-in only; no wallpaper window, timer or power monitor by default.
+desktop = ["appkit", "objc2-app-kit/NSScreen"]
 # The Limits-bounded vector player (Lottie, dotLottie, animated SVG) and its GPUI view.
 vector = [
   "lottie", "dep:dxn_vector_animation", "dep:dxn_vector_animation_lottie", "dep:dxn_vector_animation_svg",
@@ -121,3 +146,9 @@ window-picture = []
 # GPUI's backdrop blur reads it. The app also turns on gpui-fast-apple's `upstream-surface-bgra` (the BGRA surface
 # path).
 inframe = ["metal", "dep:objc2-core-foundation", "dep:objc2-core-video", "dep:objc2-metal", "dep:objc2-io-surface"]
+
+# cargo-shear's triage: each entry below is intended, with its reason.
+[package.metadata.cargo-shear]
+# `inframe` and `video-feed` name objc2-io-surface for its IOSurfaceRef feature, which objc2-core-video's and
+# objc2-metal's `objc2-io-surface` features need: feature plumbing, no code path names the crate.
+ignored = ["objc2-io-surface"]

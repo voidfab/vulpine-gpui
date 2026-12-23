@@ -42,7 +42,11 @@ impl Folder {
 }
 
 /// Every panel folder under `root`, in name order, or every rule a folder breaks. A missing root holds no panel.
+/// The registry spells every path, so a root that is not UTF-8 is refused.
 pub fn discover(root: &Path) -> Result<Vec<Folder>, Vec<String>> {
+    if root.to_str().is_none() {
+        return Err(vec![format!("{}: the path is not UTF-8", root.display())]);
+    }
     let entries = match std::fs::read_dir(root) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -218,5 +222,15 @@ mod tests {
             file: PathBuf::from("x/panel.rs"),
         };
         assert_eq!(folder.module(), "panel_room_2_lights");
+    }
+
+    /// The registry is text: a root it cannot spell is refused here, not by rustc on a path that is not there.
+    #[cfg(unix)]
+    #[test]
+    fn a_root_that_is_not_text_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let root = Path::new(std::ffi::OsStr::from_bytes(b"panels-\xff"));
+        let problems = discover(root).expect_err("refused");
+        assert!(problems[0].contains("UTF-8"), "{problems:?}");
     }
 }

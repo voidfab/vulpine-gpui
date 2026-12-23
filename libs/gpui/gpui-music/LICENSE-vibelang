@@ -1,13 +1,13 @@
-vibelang (https://github.com/trusch/vibelang, read on 2026-12-05)
+vibelang (https://github.com/trusch/vibelang, at commit b55f791f8294874b0a6b85f53e61c362c0cc7c38)
 
 This notice covers the parts of vulpine-gpui-music ported from vibelang (the .vibe synth definitions; src/patch.rs).
 
-vibelang's crates declare `license = "MIT OR Apache-2.0"` in their Cargo.toml and the repository carries no licence
-file of its own. vulpine-gpui-music takes the stdlib under MIT, whose text follows, with the copyright of the vibelang authors.
+They come from its crate vibelang-std, whose Cargo.toml declares `license = "MIT OR Apache-2.0"`. vulpine-gpui-music takes
+them under MIT. The repository's LICENSE-MIT follows.
 
 MIT License
 
-Copyright (c) the vibelang authors
+Copyright (c) 2025-2026 Tino Rusch and the VibeLang contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

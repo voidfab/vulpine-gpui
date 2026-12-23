@@ -15,12 +15,20 @@
 //!   themselves); a canvas each frame is centred on; a label overlay (the segment's label in the 5 x 7 dot font).
 //! - Stills: [`stack`], [`side_by_side`] (a labeled "today | new" pair), [`stamp`], [`over_ground`] and
 //!   [`save_png`].
+//! - One capture at a time in a process ([`hold_captures`]): what a capture pins is process-wide (a kit's fades'
+//!   clock, a gate's "land every motion at once"), so a [`Reel`] holds the capture lock from [`Reel::create`] until it
+//!   is finished or dropped, and a test that pins that state outside a reel (stills, the set-up before a reel) holds
+//!   it itself; the kit's gate app (`gate::Headless::new`, which turns "land at once" on) waits for it too. Capture
+//!   tests then run side by side in one binary, beside other gate tests, without stepping each other's clock.
 //!
 //! A reel's folder of numbered PNGs is what an encoder (ffmpeg, say) turns into an H.264 MP4, a GIF or WebP preview
 //! or a contact sheet.
 //! Nothing here knows a vulpine type: a view, a scene and a level are all it is given.
 
+use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, PoisonError};
+use std::thread::ThreadId;
 use std::time::Instant;
 
 #[cfg(all(feature = "gate", target_os = "macos"))]
@@ -36,6 +44,54 @@ use crate::gate::Headless;
 
 /// What every capture call returns on failure: one line a test prints (the gate's shape).
 pub type GateResult<T> = Result<T, String>;
+
+// ------------------------------------------------------------------------------------------------ the capture lock
+
+/// Who holds the capture lock, and how many times (a thread holding it may take it again: a reel inside a held test).
+struct Holder {
+    thread: Option<ThreadId>,
+    depth: usize,
+}
+
+static HOLDER: Mutex<Holder> = Mutex::new(Holder {
+    thread: None,
+    depth: 0,
+});
+static FREED: Condvar = Condvar::new();
+
+/// The capture lock, held: dropped, it frees the lock for the next capture. Dropped on the thread that took it (it is
+/// not `Send`).
+#[must_use = "the capture lock is freed when this is dropped"]
+pub struct CaptureHold {
+    _thread_bound: PhantomData<*const ()>,
+}
+
+/// Takes the process's capture lock, waiting while another thread holds it; the thread that holds it may take it
+/// again. Hold it across everything a capture pins (a kit's fades' clock, a gate's "land at once") and films; a
+/// [`Reel`] takes it itself.
+pub fn hold_captures() -> CaptureHold {
+    let me = std::thread::current().id();
+    let mut holder = HOLDER.lock().unwrap_or_else(PoisonError::into_inner);
+    while holder.thread.is_some_and(|t| t != me) {
+        holder = FREED.wait(holder).unwrap_or_else(PoisonError::into_inner);
+    }
+    holder.thread = Some(me);
+    holder.depth += 1;
+    CaptureHold {
+        _thread_bound: PhantomData,
+    }
+}
+
+impl Drop for CaptureHold {
+    fn drop(&mut self) {
+        let mut holder = HOLDER.lock().unwrap_or_else(PoisonError::into_inner);
+        holder.depth = holder.depth.saturating_sub(1);
+        if holder.depth == 0 {
+            holder.thread = None;
+            FREED.notify_all();
+        }
+    }
+}
 
 #[cfg(all(feature = "scene", target_os = "macos"))]
 #[path = "capture_scene.rs"]
@@ -278,7 +334,8 @@ struct Manifest<'a> {
     frame_ms: [f64; 3],
 }
 
-/// A folder of numbered frames and its manifest.
+/// A folder of numbered frames and its manifest. It holds the capture lock ([`hold_captures`]) from its creation
+/// until it is finished or dropped.
 pub struct Reel {
     dir: PathBuf,
     options: Options,
@@ -287,11 +344,14 @@ pub struct Reel {
     size: Option<(u32, u32)>,
     written: Vec<Written>,
     frame_ms: Vec<f64>,
+    _hold: CaptureHold,
 }
 
 impl Reel {
-    /// A reel writing into `dir`, emptied first (a reel's folder holds one take).
+    /// A reel writing into `dir`, emptied first (a reel's folder holds one take), once it holds the capture lock
+    /// (waiting while another thread's capture runs).
     pub fn create(dir: impl Into<PathBuf>, options: Options) -> GateResult<Reel> {
+        let hold = hold_captures();
         let dir = dir.into();
         match std::fs::remove_dir_all(&dir) {
             Ok(()) => {}
@@ -307,6 +367,7 @@ impl Reel {
             size: None,
             written: Vec::new(),
             frame_ms: Vec::new(),
+            _hold: hold,
         })
     }
 

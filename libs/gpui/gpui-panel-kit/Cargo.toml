@@ -64,3 +64,8 @@ required-features = ["process"]
 # The fixture folder registered and its panel read through the contract (tests/fixtures/panels).
 name = "fixture_panel"
 required-features = ["view"]
+
+# cargo-shear's triage: each entry below is intended, with its reason.
+[package.metadata.cargo-shear]
+# Discovery's refusal fixtures: src/discover.rs reads them as text and never compiles them.
+ignored-paths = ["tests/fixtures/bad-panels/*/panel.rs"]

@@ -1,5 +1,5 @@
 //! Palette looks side by side inside a surface3d view: any [`Scene3d`] drawn once, then shown as a sheet of up to
-//! [`MAX_PANELS`] panels, each the same picture through its own 3D lookup table ([`crate::lut`]: a palette snap, a
+//! [`MAX_PANELS`] panels, each the same picture through its own lookup table ([`crate::lut`]: a palette snap, a
 //! posterize, a colormap, a duotone ink or a `.cube` grade, baked by [`crate::palette::Grade::bake`] or read from a
 //! file). The rules are [`crate::lut::Lut::sample`]'s, run in WGSL; the tests hold the GPU's pixels to
 //! [`Sheet::shade`], the CPU twin.
@@ -7,8 +7,8 @@
 //! - **How.** With a [`Sheet`] on, the scene draws into a texture of one panel's size on the view's own device; then
 //!   one full-screen pass finds the panel under each pixel, composites the scene's pixel over the sheet's ground,
 //!   moves it by the panel's ordered pre-dither (Bayer by the closed form or the blue-noise tile, [`crate::dither`]),
-//!   and reads the panel's table, nearest or trilinear, from one RGBA32F 3D texture that holds every panel's table
-//!   along its depth. Between and under the panels is the ground (room for a scene's own captions,
+//!   and samples a cube from a shared 3D texture or an OKLab lightness row from a 2D texture.
+//!   The latter costs 256 texels per map, independent of the export side. Between and under the panels is the ground (room for a scene's own captions,
 //!   [`Layout::rects`]). With the sheet off the scene draws straight to the drawable and the textures are let go.
 //! - **Wide color.** A table's colors may lie outside 0..1 (a P3 ink, [`crate::palette::p3_edge`]); an extended
 //!   surface shows them as they are, an 8-bit one clips them per channel.
@@ -247,6 +247,10 @@ fn uniforms(sheet: &Sheet, layout: &Layout, z0: &[u32]) -> [[f32; 4]; UNIFORM_VE
         } else {
             0.0
         };
+        if let Some(row) = panel.lut.lightness() {
+            u[2 + MAX_PANELS + i] = [0.0, i as f32, f32::from(row.steps()), step];
+            continue;
+        }
         let trilinear = match panel.sampling {
             Sampling::Nearest => 0.0,
             Sampling::Trilinear => 1.0,
@@ -308,21 +312,40 @@ fn resources(gpu: &Gpu, format: wgpu::TextureFormat) -> Gpus {
     }
 }
 
-/// Every panel's table in one RGBA32F 3D texture: `side_max` wide and high, the tables one after another along the
-/// depth; the second value is each table's depth offset.
-fn lut_texture(gpu: &Gpu, sheet: &Sheet) -> (wgpu::TextureView, Vec<u32>) {
+/// RGB cubes stacked in depth, lightness rows indexed by panel, and the cube depth offsets.
+/// Empty bindings get a minimal texture so all combinations use a single pipeline.
+fn lut_texture(gpu: &Gpu, sheet: &Sheet) -> (wgpu::TextureView, wgpu::TextureView, Vec<u32>) {
     let panels = &sheet.panels[..sheet.count()];
-    let side_max = panels.iter().map(|p| p.lut.side()).max().unwrap_or(2) as u32;
+    let side_max = panels
+        .iter()
+        .filter(|p| p.lut.lightness().is_none())
+        .map(|p| p.lut.side())
+        .max()
+        .unwrap_or(2) as u32;
     let mut z0 = Vec::with_capacity(panels.len());
     let mut depth = 0u32;
     for p in panels {
         z0.push(depth);
-        depth += p.lut.side() as u32;
+        if p.lut.lightness().is_none() {
+            depth += p.lut.side() as u32;
+        }
     }
     let depth = depth.max(1);
     let w = side_max as usize;
     let mut texels = vec![0f32; w * w * depth as usize * 4];
-    for (p, z) in panels.iter().zip(&z0) {
+    let height = panels
+        .iter()
+        .rposition(|p| p.lut.lightness().is_some())
+        .map_or(1, |i| i + 1);
+    let mut rows = vec![0.0_f32; height * 256 * 4];
+    for (index, (p, z)) in panels.iter().zip(&z0).enumerate() {
+        if let Some(row) = p.lut.lightness() {
+            for (i, rgb) in row.entries().iter().enumerate() {
+                let at = (index * 256 + i) * 4;
+                rows[at..at + 3].copy_from_slice(rgb);
+            }
+            continue;
+        }
         let n = p.lut.side();
         for (i, rgb) in p.lut.table().iter().enumerate() {
             let (r, g, b) = (i % n, (i / n) % n, i / (n * n));
@@ -336,12 +359,32 @@ fn lut_texture(gpu: &Gpu, sheet: &Sheet) -> (wgpu::TextureView, Vec<u32>) {
         height: side_max,
         depth_or_array_layers: depth,
     };
+    let cubes = upload(gpu, size, wgpu::TextureDimension::D3, &texels);
+    let rows = upload(
+        gpu,
+        wgpu::Extent3d {
+            width: 256,
+            height: height as u32,
+            depth_or_array_layers: 1,
+        },
+        wgpu::TextureDimension::D2,
+        &rows,
+    );
+    (cubes, rows, z0)
+}
+
+fn upload(
+    gpu: &Gpu,
+    size: wgpu::Extent3d,
+    dimension: wgpu::TextureDimension,
+    texels: &[f32],
+) -> wgpu::TextureView {
     let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("palette tables"),
         size,
         mip_level_count: 1,
         sample_count: 1,
-        dimension: wgpu::TextureDimension::D3,
+        dimension,
         format: wgpu::TextureFormat::Rgba32Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
@@ -357,15 +400,12 @@ fn lut_texture(gpu: &Gpu, sheet: &Sheet) -> (wgpu::TextureView, Vec<u32>) {
         &bytes,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(side_max * 16),
-            rows_per_image: Some(side_max),
+            bytes_per_row: Some(size.width * 16),
+            rows_per_image: Some(size.height),
         },
         size,
     );
-    (
-        texture.create_view(&wgpu::TextureViewDescriptor::default()),
-        z0,
-    )
+    texture.create_view(&wgpu::TextureViewDescriptor::default())
 }
 
 /// The texture the scene draws into (one panel's size) and the tables of the sheet it was made for.
@@ -374,6 +414,7 @@ struct Drawn {
     panel: (u32, u32),
     source: wgpu::TextureView,
     luts: wgpu::TextureView,
+    rows: wgpu::TextureView,
     z0: Vec<u32>,
     bind: wgpu::BindGroup,
 }
@@ -427,8 +468,8 @@ impl<S: Scene3d> PalettePass<S> {
         if !stale_tables && !stale_source {
             return;
         }
-        let (luts, z0) = match self.drawn.take() {
-            Some(d) if !stale_tables => (d.luts, d.z0),
+        let (luts, rows, z0) = match self.drawn.take() {
+            Some(d) if !stale_tables => (d.luts, d.rows, d.z0),
             _ => {
                 self.control.0.uploads.fetch_add(1, Relaxed);
                 lut_texture(gpu, sheet)
@@ -469,6 +510,10 @@ impl<S: Scene3d> PalettePass<S> {
                     binding: 3,
                     resource: wgpu::BindingResource::TextureView(&luts),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&rows),
+                },
             ],
         });
         self.drawn = Some(Drawn {
@@ -476,6 +521,7 @@ impl<S: Scene3d> PalettePass<S> {
             panel,
             source,
             luts,
+            rows,
             z0,
             bind,
         });

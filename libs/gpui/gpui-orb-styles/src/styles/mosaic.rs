@@ -19,7 +19,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "mosaic",
     label: "Mosaic",
     name: "Mosaic",
-    note: "a ball of square halftone pixels that the voice lights in rings from the centre out",
+    note: "a ball of square halftone pixels that the voice lights in rings from the center out",
     provenance: Provenance::Port("voice-ring"),
     labs: true,
     frag: concat!(

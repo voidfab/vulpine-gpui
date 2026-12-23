@@ -242,6 +242,20 @@ fn device_size(width: f32, height: f32) -> [u32; 2] {
     ]
 }
 
+pub(crate) fn render_texture(
+    device: &metal::DeviceRef,
+    size: [u32; 2],
+    format: metal::MTLPixelFormat,
+) -> metal::Texture {
+    let descriptor = metal::TextureDescriptor::new();
+    descriptor.set_pixel_format(format);
+    descriptor.set_width(u64::from(size[0]));
+    descriptor.set_height(u64::from(size[1]));
+    descriptor.set_storage_mode(metal::MTLStorageMode::Private);
+    descriptor.set_usage(metal::MTLTextureUsage::RenderTarget | metal::MTLTextureUsage::ShaderRead);
+    device.new_texture(&descriptor)
+}
+
 impl<C: Content> Cached<C> {
     fn note(&self, change: impl FnOnce(&mut Report)) {
         if let Ok(mut report) = self.report.lock() {
@@ -261,16 +275,7 @@ impl<C: Content> Cached<C> {
                 && t.pixel_format() == format
         });
         if !fits {
-            let descriptor = metal::TextureDescriptor::new();
-            descriptor.set_texture_type(metal::MTLTextureType::D2);
-            descriptor.set_pixel_format(format);
-            descriptor.set_width(u64::from(size[0]));
-            descriptor.set_height(u64::from(size[1]));
-            descriptor.set_storage_mode(metal::MTLStorageMode::Private);
-            descriptor.set_usage(
-                metal::MTLTextureUsage::RenderTarget | metal::MTLTextureUsage::ShaderRead,
-            );
-            let texture = device.new_texture(&descriptor);
+            let texture = render_texture(device, size, format);
             texture.set_label("native-kit gpu_view");
             self.texture = Some(texture);
         }

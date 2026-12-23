@@ -68,6 +68,29 @@ pub fn overrides(face_id: &str, palette: &Triad) -> Vec<(&'static str, [u8; 3])>
     }
 }
 
+/// Retain the palette's tonal order. A black field stays black, and
+/// highlights keep their white cores. The driver eases state changes.
+pub(crate) fn recolor(
+    style: &crate::OrbStyle,
+    state: crate::OrbState,
+    [ink, deep]: [[u8; 3]; 2],
+    out: &mut std::collections::BTreeMap<String, [f32; 3]>,
+) {
+    for c in style.colors {
+        let Some(rgb) = style.color_target(state, c.key).and_then(crate::hex_rgb) else {
+            continue;
+        };
+        let [r, g, b] = rgb;
+        let luma = 0.213 * r + 0.715 * g + 0.072 * b;
+        let dye = mix(deep, ink, f64::from(luma.sqrt()));
+        let gain = 0.38 * (4. * luma * (1. - luma)).max(0.).sqrt();
+        out.insert(
+            c.key.into(),
+            std::array::from_fn(|i| rgb[i] + gain * (f32::from(dye[i]) / 255. - rgb[i])),
+        );
+    }
+}
+
 #[cfg(test)]
 #[path = "tint_tests.rs"]
 mod tests;

@@ -143,7 +143,7 @@ fn a_cell_placed_on_its_own_takes_blue_noise_under_atkinson() {
 /// a wide Overview-sized area, median of 200 draws each, in ms. Ignored: a release run prints one JSON line per
 /// pattern (`cargo test --release --lib dither_pattern_costs -- --ignored --nocapture`).
 #[test]
-#[ignore]
+#[ignore = "prints costs; run in release"]
 fn dither_pattern_costs() {
     let v = values();
     let spark = Still(Sparkline::new(v.clone(), (0.0, 100.0), ink()));

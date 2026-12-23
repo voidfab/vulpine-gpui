@@ -16,6 +16,7 @@ mod common;
 
 use std::path::Path;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use vulpine_gpui_charts::chart::chart;
 use vulpine_gpui_charts::chart::tally::{progress, tally, Tally};
@@ -27,7 +28,8 @@ use vulpine_gpui_components::gpui_component::Root;
 use vulpine_gpui_components::look::with_alpha;
 use vulpine_gpui_components::presence::{hold_clock, hold_still, land_at_once};
 use vulpine_gpui_components::theme::{ink, Tone};
-use vulpine_gpui_gate::capture::{save_png, Flow, Options, Reel, Timeline, Track};
+use vulpine_gpui_gate::capture::{save_png, Flow, Options, Reel, RgbaImage, Timeline, Track};
+use vulpine_gpui_gate::gate::rates::{compare, differ, moment};
 use vulpine_gpui_gate::gate::{out_dir, Headless};
 use vulpine_gpui_looks::paint::PaintMode;
 
@@ -316,6 +318,55 @@ fn stills_dir(name: &str) -> std::path::PathBuf {
 
 fn look_name(look: PaintMode) -> String {
     format!("{look:?}").to_lowercase()
+}
+
+/// The grow-in played at `fps` from the moment `start` for 1.2 s, the frame kept at every 30 fps moment (the gate's
+/// `play_at`), the kit's motion clock held at each frame's moment.
+fn grow_in_at(gate: &mut Headless, fps: u64, start: f64) -> Vec<RgbaImage> {
+    hold_clock(Some(start));
+    let (window, stage) = open(gate, PaintMode::Flat);
+    let shots = gate
+        .play_at(
+            window,
+            fps,
+            30,
+            Duration::from_millis(1200),
+            |gate, _, k| {
+                hold_clock(Some(start + moment(k, fps) as f64 / 1e9));
+                gate.app()
+                    .update(|cx| stage.update(cx, |_, cx| cx.notify()));
+            },
+        )
+        .expect("the grow-in plays");
+    gate.app()
+        .update_window(window, |_, window, _| window.remove_window())
+        .expect("closes");
+    shots
+}
+
+#[test]
+fn the_grow_in_at_30_and_120_fps_draws_the_same_frames_at_equal_times() {
+    let _lock = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut gate = common::kit_headless();
+    land_at_once(false);
+    hold_still(false);
+    let slow = grow_in_at(&mut gate, 30, 10.0);
+    let fast = grow_in_at(&mut gate, 120, 10.0);
+    assert_eq!(slow.len(), 37);
+    // The grow-in moves: its first frame and the one half a second in differ (else equal frames would prove nothing).
+    let (moved, _) = differ(&slow[0], &slow[15]).expect("one size");
+    assert!(moved > 32, "the grow-in barely moves: {moved}");
+    let gap = compare(&slow, &fast).expect("the same moments");
+    println!("{}", gap.json("tally_grow_in_30_vs_120"));
+    assert!(
+        gap.none(),
+        "frame {}: a channel {} apart over {} pixels",
+        gap.worst_frame,
+        gap.max_channel,
+        gap.pixels
+    );
+    hold_clock(None);
+    land_at_once(true);
 }
 
 #[test]

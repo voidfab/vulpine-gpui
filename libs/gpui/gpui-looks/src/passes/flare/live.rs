@@ -29,7 +29,9 @@ pub struct Quality {
 
 impl Quality {
     /// While the light moves: a small grid into a small sprite with its edges left as the grid cuts them (a moving
-    /// ghost's rim is not looked at), a few milliseconds a bake.
+    /// ghost's rim is not looked at). A bake of the three lenses here took 7 to 26 ms on a MacBook Pro, the most for
+    /// the lens with the most surfaces, and several times that on a busy laptop: the picture then trails the hand by
+    /// about one bake, and no frame waits for it.
     pub const COARSE: Quality = Quality {
         px: 256,
         opts: MeshOptions {

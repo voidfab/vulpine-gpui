@@ -18,14 +18,14 @@
   },
   "files": {
     "colormap-steps@440": {
-      "sha256": "270f23fd7c55934e5f5ccb1b3728ef5b4ad6bd06c164f62253ca6c6792ce5aa3",
-      "bytes": 21879,
+      "sha256": "a1d9219c74e68b6ded5598c7762acf0a6e24cdd06b630df845d2b17433c12311",
+      "bytes": 19187,
       "width": 440,
       "height": 280
     },
     "colormap@440": {
-      "sha256": "655ef711da0010a9bb47f9d157a04948a33c3158bc5002ae7b1509e760fdc8e0",
-      "bytes": 52611,
+      "sha256": "1ea66ffe552e562d7be4df81a58701a87cb51656c9ecec70ad5ea67ec2c865af",
+      "bytes": 51653,
       "width": 440,
       "height": 280
     },

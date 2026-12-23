@@ -62,6 +62,9 @@ impl Default for MeshOptions {
 /// A corner of a ghost's grid on the sprite: pixels (a pixel's middle at whole numbers) and the ray's weight.
 type Corner = Option<([f32; 2], f32)>;
 
+/// The narrowest box (pixels) whose rows are worth solving for their ends: a smaller one is walked.
+const SPAN_FROM: i64 = 8;
+
 /// Adds `energy` over the triangle `p` (pixels) to `channel` of `acc` (`px` square), evenly: every pixel whose middle
 /// the triangle covers takes `energy / area`. A triangle under half a pixel, or thinner than a pixel, is one bilinear
 /// splat at its middle.
@@ -94,15 +97,41 @@ fn fill(acc: &mut [[f32; 3]], px: u32, p: [[f32; 2]; 3], channel: usize, energy:
     let last = px as i64 - 1;
     let (x0, x1) = ((x_lo.ceil() as i64).max(0), (x_hi.floor() as i64).min(last));
     let (y0, y1) = ((y_lo.ceil() as i64).max(0), (y_hi.floor() as i64).min(last));
+    let edges = [(p[1], p[2]), (p[2], p[0]), (p[0], p[1])];
+    let inside = |x: i64, y: f32| {
+        let at = [x as f32, y];
+        edges.iter().all(|&(a, b)| cross(a, b, at) * turn >= 0.0)
+    };
     for y in y0..=y1 {
         let row = y as usize * px as usize;
-        for x in x0..=x1 {
-            let at = [x as f32, y as f32];
-            if cross(p[1], p[2], at) * turn >= 0.0
-                && cross(p[2], p[0], at) * turn >= 0.0
-                && cross(p[0], p[1], at) * turn >= 0.0
-            {
-                acc[row + x as usize][channel] += level;
+        let line = y as f32;
+        let (mut from, mut to) = (x0, x1);
+        if x1 - x0 >= SPAN_FROM {
+            // where the three edges cross this row, a pixel wider each way for the division's rounding
+            let (mut lo, mut hi) = (x0 as f32, x1 as f32);
+            for &(a, b) in &edges {
+                let rise = (b[1] - a[1]) * turn;
+                if rise != 0.0 {
+                    let x = a[0] + (b[0] - a[0]) * turn * (line - a[1]) / rise;
+                    if rise > 0.0 {
+                        hi = hi.min(x + 1.0);
+                    } else {
+                        lo = lo.max(x - 1.0);
+                    }
+                }
+            }
+            (from, to) = (from.max(lo.floor() as i64), to.min(hi.ceil() as i64));
+        }
+        // a row of a triangle is one run of pixels: find its two ends with the exact test, fill between them
+        while from <= to && !inside(from, line) {
+            from += 1;
+        }
+        while to >= from && !inside(to, line) {
+            to -= 1;
+        }
+        if from <= to {
+            for pixel in &mut acc[row + from as usize..=row + to as usize] {
+                pixel[channel] += level;
             }
         }
     }

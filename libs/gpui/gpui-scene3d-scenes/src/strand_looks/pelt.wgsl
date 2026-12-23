@@ -54,6 +54,14 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     let still_air = vec2f(sin(ph * 3.0), cos(ph * 2.0));
     let first = lay + out_dir * up * 0.25;
     let bend = out_dir * (up * 0.45 + loud * rim * 0.9) + r.more.xy * 3.2 + still_air * 0.05 + air * up * 0.16;
+    // The quadratic stays inside the hull of root, control and tip. Ease only the
+    // long hairs into the space available; clipping individual vertices would
+    // flatten the tufts against the frame. Vary the clearance by lock.
+    let room = max(vec2f(0.01), vec2f(0.96 - 0.05 * r.look.z) - abs(to_clip(root)));
+    let extent = max(abs(first * 0.5), abs(first + bend)) * length_;
+    let fill = extent * fit() * vec2f(u.res.y / u.res.x, 1.0) / room;
+    let extra = max(max(fill.x, fill.y) - 0.75, 0.0);
+    length_ *= (0.75 + extra / (1.0 + 4.0 * extra)) / (0.75 + extra);
     let p = root + (first * s + bend * s * s) * length_;
     let tangent = normalize(first + bend * 2.0 * s);
 

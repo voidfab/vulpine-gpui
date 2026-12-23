@@ -15,9 +15,12 @@ pub const NOISE: &str = include_str!("wgsl/noise.wgsl");
 /// [`crate::easing::smoothstep`] is its CPU twin.
 pub const EASE: &str = include_str!("wgsl/ease.wgsl");
 
+/// Polynomial smooth union shared by the filaments and the pill / card.
+pub const SMIN: &str = include_str!("wgsl/smin.wgsl");
+
 #[cfg(test)]
 mod tests {
-    use super::{EASE, NOISE};
+    use super::{EASE, NOISE, SMIN};
 
     /// The names each text declares, in order.
     fn functions(text: &str) -> Vec<&str> {
@@ -43,7 +46,8 @@ mod tests {
             ]
         );
         assert_eq!(functions(EASE), ["sstep"]);
-        for text in [NOISE, EASE] {
+        assert_eq!(functions(SMIN), ["smin"]);
+        for text in [NOISE, EASE, SMIN] {
             for word in [
                 "@group",
                 "@binding",

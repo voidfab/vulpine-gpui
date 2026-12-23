@@ -84,6 +84,10 @@ pub struct Gpu {
 }
 
 pub fn gpu() -> Result<Gpu, String> {
+    gpu_with(wgpu::Features::empty())
+}
+
+pub fn gpu_with(required_features: wgpu::Features) -> Result<Gpu, String> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
         backends: wgpu::Backends::METAL,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
@@ -91,8 +95,11 @@ pub fn gpu() -> Result<Gpu, String> {
     let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
         .map_err(|e| format!("no adapter: {e}"))?;
     let name = adapter.get_info().name;
-    let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-        .map_err(|e| format!("no device: {e}"))?;
+    let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        required_features,
+        ..Default::default()
+    }))
+    .map_err(|e| format!("no device: {e}"))?;
     Ok(Gpu {
         device,
         queue,

@@ -26,8 +26,10 @@ use std::ops::Range;
 #[cfg(feature = "inline")]
 #[path = "inline_runs.rs"]
 mod runs;
+#[cfg(feature = "view")]
+pub(crate) use runs::styled_with_layout;
 #[cfg(feature = "inline")]
-pub use runs::{runs, source_offset, styled, InlineLook, Runs};
+pub use runs::{runs, source_offset, styled, styled_linked, InlineLook, LinkNodes, Runs};
 
 /// The marks on a stretch of text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

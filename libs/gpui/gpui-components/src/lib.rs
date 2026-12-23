@@ -74,11 +74,18 @@ pub mod clip;
 // A write's confirm step: the plan, Confirm / Keep, the receipt.
 pub mod confirm;
 pub mod dashed;
+#[cfg(feature = "diagram")]
+pub mod diagram;
+#[cfg(all(test, feature = "diagram"))]
+mod diagram_tests;
 // A one-line text field for a write's form (a close reason, a new label).
 pub mod field;
 // Brighter than UI white: the EDR headroom and BT.2390's roll-off into it.
 pub mod edr;
 pub mod elements;
+pub mod figure;
+#[cfg(test)]
+mod figure_tests;
 
 /// The keyboard focus ring a control wears while the keyboard holds the focus.
 pub mod focus_ring;
@@ -89,11 +96,20 @@ pub mod focus_trail;
 pub mod gesture;
 pub mod knob;
 // Three frames for a floating panel (the glass card, the open stage, the device), content-agnostic.
+pub mod dither_backdrop;
 pub mod frame;
+#[cfg(all(feature = "frost-lens", target_os = "macos"))]
+pub mod frost_lens;
 #[cfg(not(target_family = "wasm"))]
 pub mod gallery;
 #[cfg(target_os = "macos")]
 pub mod gpu_view;
+#[cfg(all(
+    any(feature = "view3d", feature = "program-frame"),
+    target_os = "macos"
+))]
+#[path = "view3d/program_frame.rs"]
+pub mod program_frame;
 // A status LED (the shadow Admin's phase LED), its mode under reduced motion as `phaseLed`. Honeycomb cells painted
 // flat, dithered or as LEDs, and the hex widgets' shared motion.
 pub mod hex;
@@ -109,8 +125,15 @@ pub mod led;
 // field) on the in-frame painter, after liquid-gooey (MIT). Behind `goo`.
 #[cfg(feature = "goo")]
 pub mod goo;
+// A slab of clear glass (vulpine_gpui_looks::glass_quad's painter): one draw a slab.
+#[cfg(target_os = "macos")]
+pub mod glass;
+// A picture tipped into perspective, sharp or soft (one quad, its soft levels made once on the GPU; strips where there is
+// no painter). Behind `perspective-image`.
 #[cfg(target_os = "macos")]
 pub mod light;
+#[cfg(feature = "perspective-image")]
+pub mod perspective_image;
 // The listening glow in GPUI's frame (vulpine_gpui_looks::aura's painter) and the view that drives it from a voice
 // (vulpine_gpui_motion::voice_env), on every target: the soft glow's Metal pass is macOS's alone, the dots draw
 // everywhere.
@@ -149,6 +172,13 @@ pub mod show_bar;
 pub mod view3d;
 // A labeled row table (the shadow Admin's catalog tables).
 pub mod table;
+// The frames a part asks for on a driven clock, and a pure call's time (the bundle's shared probe).
+pub mod frame_ask;
+// How loading content appears without a flash, and the skeleton's width-invariant shimmer.
+pub mod reveal;
+// A skeleton breathing on one shared clock, its swap to the content, and the cut path row.
+pub mod cut;
+pub mod skeleton;
 // A per-row cache for long lists (rows rebuilt only when their input changes) and a retained sub-tree.
 #[cfg(not(target_family = "wasm"))]
 pub mod cached_part;
@@ -170,6 +200,11 @@ pub mod wave_edge;
 // written on); 0 frames at rest. Behind `path-motion`.
 #[cfg(feature = "path-motion")]
 pub mod path_motion;
+/// Bounded, speech-timed vector illustrations over the path-motion primitives.
+#[cfg(feature = "path-motion")]
+pub mod pen;
+#[cfg(all(test, feature = "path-motion"))]
+mod pen_tests;
 // end: a layered activity wave along a bar's foot, waving on a stepped 30 Hz tick, sliding on a spring, mixed in OkLab;
 // 0 frames down. Behind `wave-band`.
 #[cfg(feature = "wave-band")]
@@ -178,6 +213,8 @@ pub mod wave_band;
 // rest. Behind `wave-band` (the same voice-status family, the same vulpine-gpui-motion edge).
 #[cfg(feature = "wave-band")]
 pub mod level_bars;
+#[cfg(feature = "spectrum")]
+pub mod spectrum;
 // Enter and exit for a dropdown's menu, a confirm card and a toast, and a 150 ms hover fade for list rows, on
 // vulpine-gpui-motion's `presence`; 0 frames at rest. Always built; animates behind `presence` (instant without).
 pub mod presence;
@@ -189,6 +226,21 @@ pub mod dust;
 // state's ink (vulpine-gpui-motion's `holo`); the first state is not a change; 0 frames at rest. Behind `holo`.
 #[cfg(feature = "holo")]
 pub mod holo;
+// A live plan card: a run's steps ticking done, the one under way sweeping its wedge, its sub-steps unfolding and
+// turning to their past tense, a step that asks first marked (vulpine-gpui-motion's `plan_run`); 0 frames at rest.
+// Behind `plan-run`.
+#[cfg(feature = "plan-run")]
+pub mod plan_run;
+// A switch whose knob wears its state as a glyph of square dots that scatters and gathers as the other state's glyph
+// while the knob slides and a rim light runs round it (vulpine-gpui-motion's `dot_flip`); 0 frames at rest. Behind
+// `dot-switch`.
+#[cfg(feature = "dot-switch")]
+pub mod dot_switch;
+// A state tile: a raised key whose face of dots says the state of something that works on its own (an agent, a job) in
+// that state's own ink, each state's move once on the way in (vulpine-gpui-motion's `state_face`); 0 frames at rest.
+// Behind `state-tile`.
+#[cfg(feature = "state-tile")]
+pub mod state_tile;
 // A line still on its way (a card's "Reading…"): text_fx's pending shimmer on the fades' clock, one timer a step while
 // the wait is young, the dim line and 0 frames once it stalls or under Reduce Motion.
 pub mod live_list;
@@ -216,6 +268,7 @@ pub mod disclosure;
 pub mod kv;
 // A list of hairline rows, lighter than a card or a table, and toned sentence lines.
 pub mod row_list;
+pub mod signal;
 // The host's Lottie mark beside a card's "Reading…", moving only while the wait is young, its colours bound to the
 // active palette (vulpine-gpui-surface's vector player and palette remap).
 #[cfg(feature = "vector-mark")]
@@ -248,7 +301,9 @@ pub mod drawable_pool;
 // The code viewers' syntax colors (a small tokenizer and the theme's inks), shared by a host's file panes on the Mac
 // and the phone.
 pub mod syntax;
+// A 2D pan and zoom that keeps the point under the cursor, and cards in rings round a hub.
 pub mod theme;
+pub mod viewport;
 // The unit tests' headless app on vulpine-gpui-gate's gate (a dev-dependency), this copy of the kit initialized.
 #[cfg(all(test, target_os = "macos"))]
 mod test_gate;

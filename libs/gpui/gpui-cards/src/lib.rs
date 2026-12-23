@@ -10,6 +10,8 @@
 //!   stage, the arrival, the program, the value tween); [`lit`] builds them from a look and a block's numbers;
 //!   [`staged`] is what they wear on a stage (the palette, the tiles' shape, the dress);
 //! - [`beam`]: the border beam, a light travelling a card's border;
+//! - [`aperture`], [`dot_field`]: a share drawn still, as an iris opened that far or as a field of dots;
+//! - [`radar`]: parts measured against a target drawn still, numbered spokes, the target a ring, the parts a shape;
 //! - [`motion`]: the card's entrance on libs/gpui/gpui-motion's stepper (frames only while a card moves);
 //! - [`fonts`]: the wasm font map, the panel faces that can ship (Inter, JetBrains Mono) bundled and resolved by name,
 //!   for a build where CoreText's SF is absent;
@@ -21,17 +23,26 @@
 
 pub use vulpine_gpui_components::gpui;
 
+// A share as an iris opened that far inside a stop ring.
+pub mod aperture;
 // The border beam, a light travelling a card's border, decoded from Libraries.dev border-beam's spec.
 pub mod beam;
+pub mod budget;
+// A share as a field of dots, the marked ones spread through the plain.
+pub mod dot_field;
 pub mod fonts;
 pub mod format;
 pub mod glamour;
+// A paint-only hover restyle patched in place; anything else restyles in full.
+pub mod hover;
 pub mod icons;
 pub mod lit;
 pub mod look;
 pub mod material;
 pub mod motion;
 pub mod paint;
+// Parts against a target as numbered spokes, a target ring and a filled shape.
+pub mod radar;
 // What a card's pictures wear on a glamour stage (the palette, the tiles' shape, the dress).
 #[cfg(all(feature = "glamour", target_os = "macos"))]
 pub mod staged;

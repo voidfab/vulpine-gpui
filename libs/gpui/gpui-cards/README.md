@@ -16,6 +16,7 @@ project's own crate, which draws its cards with these parts.
 | `paint` | the words, the chips, the state dots and the canvas shapes (circles, rings, lines, dashes, hatching), and an icon's document drawn as an image |
 | `glamour`, `lit`, `staged` | The lit pictures a block's bars become where a host has a stage, the stage and the parts they are made of, the builders and the dress (see "Glamour" below) |
 | `beam` | A light traveling a card's border, Libraries.dev border-beam's rotate family read from its own spec (see "The border beam" below) |
+| `aperture`, `dot_field` | A share drawn still, from plain numbers and the host's colors: an iris of eight blades opened that far inside a stop ring (`aperture`, `ApertureInk`), or a grid of dots with the marked ones spread through the plain and the flagged ones between (`dot_field`, `spread`, `FieldDot`, `FieldGrid`, `FieldInk`). Each paints once and asks for no frame. Lifted from two dashboard pages, which draw them through these modules |
 | `motion` | a card's entrance (`CardEntrance`, Vigil's `pnlIn`: 0.2 s, `cubic-bezier(0.2, 0.7, 0.3, 1)`) on vulpine-gpui-motion's stepper; none under reduce-motion |
 | `format`, `tone`, `icons` | numbers and units as Vigil writes them (`number_parts`, `text_parts`, `format_value`, `format_delta`), the tones a look colors (`DeltaTone`, `StateTone`), and a line icon's inert SVG document (`icon_svg`) |
 | `fonts` | The wasm font map (see "On wasm32" below) |
@@ -67,7 +68,7 @@ type.
 ## On wasm32: the font map
 
 The crate builds for `wasm32-unknown-unknown` on the kit's split (libs/gpui/gpui-components/README.md, "The two
-halves"); The cards' words on macOS are CoreText's SF (`.AppleSystemUIFont`), which cannot ship, and a browser's GPUI
+halves"). The cards' words on macOS are CoreText's SF (`.AppleSystemUIFont`), which cannot ship, and a browser's GPUI
 shapes only with loaded fonts. So on wasm32 `paint::SANS` and `paint::MONO` name the first faces of Vigil's own panel
 stacks that can ship, Inter and JetBrains Mono, and `fonts::load(cx)` gives GPUI the static files in
 `libs/gpui/gpui-cards/fonts` (SIL OFL 1.1, the licenses beside them): Inter 400, 500 and 600 and JetBrains Mono 400 and

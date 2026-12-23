@@ -8,9 +8,10 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx;
 use super::{share, Chart};
-use vulpine_gpui_components::look::{self, with_alpha, Figure};
+use vulpine_gpui_components::look::{with_alpha, Figure};
 use vulpine_gpui_looks::paint::PaintMode;
 
 /// One row: its samples and the colors of the dots inside and past the objective.
@@ -167,7 +168,12 @@ impl Chart for Swarm {
         }
         let band = h / self.rows.len() as f32;
         if look == PaintMode::Ascii {
-            let (cols, rows, advance, line) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let mut grid = cell_grid::text(w, h);
+            if grid.cols > 1 && grid.cols.is_multiple_of(2) {
+                grid.cols -= 1;
+                grid.x0 += grid.cell.0 / 2.0;
+            }
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols == 0 || rows == 0 {
                 return Vec::new();
             }
@@ -175,13 +181,13 @@ impl Chart for Swarm {
             for (i, row) in self.rows.iter().enumerate() {
                 let mut count = vec![0u32; cols];
                 for v in row.samples.iter().filter(|v| v.is_finite()) {
-                    let c = ((self.x(*v, w) / advance) as usize).min(cols - 1);
+                    let c = cell_grid::bin(grid, self.x(*v, w));
                     count[c] += 1;
                 }
-                let mid = ((self.x(median(&row.samples), w) / advance) as usize).min(cols - 1);
+                let mid = cell_grid::bin(grid, self.x(median(&row.samples), w));
                 let obj = self
                     .objective
-                    .map(|(o, _)| ((self.x(o, w) / advance) as usize).min(cols - 1));
+                    .map(|(o, _)| cell_grid::bin(grid, self.x(o, w)));
                 let text: String = (0..cols)
                     .map(|c| match (count[c], c == mid, Some(c) == obj) {
                         (_, true, _) => '|',
@@ -192,9 +198,10 @@ impl Chart for Swarm {
                         _ => '●',
                     })
                     .collect();
-                let y = ((band * (i as f32 + 0.5)) / line - 0.5).floor().max(0.0) * line;
+                let line = grid.cell.1;
+                let y = grid.y(((i as f32 + 0.5) * rows as f32 / self.rows.len() as f32) as usize);
                 if y + line <= h + 0.5 {
-                    out.extend(fx::ascii_at(vec![text], 0.0, y, row.within));
+                    out.extend(fx::ascii_at(vec![text], grid.x0, y, row.within));
                 }
             }
             return out;

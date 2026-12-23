@@ -14,6 +14,25 @@ fn ground(l: f32) -> Hsla {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn prism_chrome_is_the_only_material_that_can_catch_the_pills_metal() {
+    use vulpine_gpui_components::metal;
+    let surface = Surface::new(12., ground(0.1));
+    metal::set_pills(None);
+    assert!(Material::Chrome.liquid_edge(surface).is_none());
+    metal::set_pills(Some(Default::default()));
+    for m in Material::ALL {
+        assert_eq!(m.liquid_edge(surface).is_some(), m == Material::Chrome);
+    }
+    let matte = Surface {
+        specular: 0.,
+        ..surface
+    };
+    assert!(Material::Chrome.liquid_edge(matte).is_none());
+    metal::set_pills(None);
+}
+
 const RADII: std::ops::RangeInclusive<u32> = 4..=24;
 const WIDTHS: [f32; 10] = [
     34.0, 36.0, 40.0, 48.0, 60.0, 80.0, 120.0, 200.0, 360.0, 420.0,
@@ -354,6 +373,12 @@ fn satin_is_a_soft_sheen_with_no_hard_rim() {
             })
             .sum();
         assert!(lit > 0.0 && lit <= 0.3, "ground {l}: soft: {lit}");
+        if surface.light() {
+            assert!(
+                lit <= 0.10,
+                "the wash must not bleach dark header ink: {lit}"
+            );
+        }
         assert!(
             washes
                 .iter()

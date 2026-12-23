@@ -124,10 +124,6 @@ fn reel(args: &[String], gpu: &common::Gpu) -> Result<(), String> {
     let size: u32 = value("--size")
         .map_or(Ok(260), |v| v.parse())
         .map_err(|_| "--size N")?;
-    let quiet: Option<f64> = value("--quiet")
-        .map(|v| v.parse::<f64>())
-        .transpose()
-        .map_err(|_| "--quiet SECONDS")?;
     let hover = args.iter().any(|a| a == "--hover");
     let sets: Vec<(usize, f32)> = args
         .windows(2)

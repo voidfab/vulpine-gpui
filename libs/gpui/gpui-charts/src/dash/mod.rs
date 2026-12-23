@@ -168,6 +168,15 @@ impl CardColors {
         use vulpine_gpui_components::theme::hex as token;
         let (c, k) = (&theme.color, &theme.chart);
         let series = |i: usize, or: &str| token(k.series.get(i).map_or(or, String::as_str));
+        let warn = token(&k.warn);
+        // Slate's second series is amber, also the warning ink. Keep
+        // within-budget readings on the first (blue) series in that case.
+        let cool = series(1, &k.guide);
+        let cool = if cool == warn {
+            series(0, &k.line)
+        } else {
+            cool
+        };
         CardColors {
             ground: token(&c.page),
             card: token(&c.card),
@@ -177,8 +186,8 @@ impl CardColors {
             muted: token(&c.muted),
             dim: token(&k.track),
             lit: token(&k.line),
-            cool: series(1, &k.guide),
-            warn: token(&k.warn),
+            cool,
+            warn,
             alert: token(&c.error),
             amber: series(3, &k.warn),
             violet: series(2, &k.guide),
@@ -684,6 +693,10 @@ mod tests {
                 .collect();
                 tokens.extend(k.series.iter().map(|s| rgb(token(s))));
                 let ink = CardColors::of(&theme);
+                assert_ne!(
+                    ink.cool, ink.warn,
+                    "{set:?} dark={dark}: an on-time step must not look late"
+                );
                 for (i, color) in ink.colors().into_iter().enumerate() {
                     assert!(
                         tokens.contains(&rgb(color)),

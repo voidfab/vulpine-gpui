@@ -1,6 +1,6 @@
 //! What a card's pictures wear on a glamour stage: the chart program's palette and tile shape and the lit pictures'
 //! paint, from a look, and the place a picture holds while its view opens. The cards' blocks on a stage (card.v1's
-//! forecast, heatmap and lit blocks) are the card.v1 host's; these parts are a look's alone, so any window that holds a
+//! forecast, heatmap and lit blocks) are the host's; these parts are a look's alone, so any window that holds a
 //! stage dresses its pictures with them.
 
 use vulpine_gpui_components::a11y::{labeled, Node};
@@ -47,6 +47,21 @@ pub fn palette(look: PanelLook) -> PlotColors {
         empty: PlotColors::rgb(l.mark_soft),
         heat: PlotColors::rgb(l.accent & 0x00ff_ffff),
     }
+}
+
+/// Carry a card's four-step ink scale through the existing chart uniforms.
+/// A heat alpha of four selects the scale; the otherwise unused series alpha
+/// lanes hold exact 24-bit RGB integers (all exactly representable in f32).
+/// Never replace the series themselves: plots still need their original
+/// colors to determine LED brightness. The default is byte-for-byte unchanged.
+pub fn chart_palette(mut colors: PlotColors, look: &PanelTokens) -> PlotColors {
+    if let Some(scale) = look.colormap {
+        colors.heat[3] = scale.stops().len() as f32;
+        for (lane, rgb) in colors.series.iter_mut().zip(scale.stops()) {
+            lane[3] = rgb as f32;
+        }
+    }
+    colors
 }
 
 /// The tiles' shape from the look (field kit's are square); `dots`: drawn as a dot matrix.
@@ -99,5 +114,113 @@ mod tests {
             .dots
             .is_some());
         assert_eq!(heat_height(3), 3.0 * 16.0 - 3.0);
+    }
+}
+
+#[cfg(test)]
+mod palette_tests {
+    use super::*;
+    use crate::{dot_field::FieldInk, CardLook};
+    use vulpine_gpui_components::view3d::chart::{ChartBody, ChartScene, Unveil};
+    use vulpine_gpui_surface::{offscreen::render, Gpu, Wake, FORMAT};
+
+    #[test]
+    fn palette_ids_preserve_the_legend_peak_zero_and_led_colors_on_both_grounds() {
+        let gpu = Gpu::headless().unwrap();
+        for look in [PanelLook::Graphite, PanelLook::Porcelain] {
+            let plain = CardLook::from(look);
+            assert!(plain.with_colormap("missing").is_none());
+            assert_eq!(chart_palette(palette(look), &plain.tokens()), palette(look));
+            for id in ["viridis", "magma", "amber"] {
+                let tokens = plain.with_colormap(id).unwrap().at_scale(2.).tokens();
+                assert_eq!(tokens.heat(0, false), look.look().heat(0, false));
+                assert_eq!(tokens.heat(4, true), look.look().heat(4, true));
+                assert_eq!(
+                    tokens.heat(4, false),
+                    FieldInk::from_colormap(id).unwrap().flagged
+                );
+                let colors = chart_palette(palette(look), &tokens);
+                for dots in [None, Some(Dots { pitch: 4., dot: 3. })] {
+                    let body = ChartBody::Heatmap {
+                        rows: 1,
+                        cols: 6,
+                        values: vec![0., 0.25, 0.5, 0.75, 1., 1.],
+                        peak: Some(5),
+                    };
+                    let mut scene = ChartScene::new(
+                        &gpu,
+                        FORMAT,
+                        body,
+                        colors,
+                        Tiling {
+                            gap: 0.,
+                            radius: 0.,
+                            dots,
+                        },
+                        Unveil::Still,
+                    );
+                    let pic = render(&gpu, &mut scene, (144, 24), 2., 0.).unwrap();
+                    assert_eq!(pic.wake, Wake::Idle);
+                    for i in 0..6 {
+                        let c = tokens.heat(i.min(4) as u8, i == 5);
+                        let want = [c.r, c.g, c.b].map(|v| (v * 255.).round() as u8);
+                        let got = pic.pixel(i * 24 + 12, 12);
+                        assert!(
+                            (0..3).all(|c| got[c].abs_diff(want[c]) <= 1),
+                            "{look:?} {dots:?} {id} cell {i} {got:?} want {want:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_non_heatmap_dot_matrix_uses_only_the_chosen_palette_and_ground() {
+        use vulpine_gpui_components::view3d::chart::{Mark, UnitPlot};
+        let gpu = Gpu::headless().unwrap();
+        let body = ChartBody::Plot(UnitPlot {
+            mark: Mark::Bar,
+            count: 3,
+            tops: vec![0.2, 0.7, 1.],
+            floors: vec![0.; 3],
+            stacked: false,
+            highlight: Some(1),
+            forecast: None,
+            threshold: None,
+            band: None,
+            ticks: vec![],
+        });
+        for look in [PanelLook::Graphite, PanelLook::Porcelain] {
+            let tokens = CardLook::from(look)
+                .with_colormap("amber")
+                .unwrap()
+                .tokens();
+            let colors = chart_palette(palette(look), &tokens);
+            let mut scene = ChartScene::new(
+                &gpu,
+                FORMAT,
+                body.clone(),
+                colors,
+                shape(look, Some(Dots::default())),
+                Unveil::Still,
+            );
+            let pic = render(&gpu, &mut scene, (180, 120), 2., 0.).unwrap();
+            let mut inks = std::collections::BTreeSet::new();
+            for y in 0..120 {
+                for x in 0..180 {
+                    let [r, g, b, _] = pic.pixel(x, y);
+                    let rgb = u32::from_be_bytes([0, r, g, b]);
+                    if rgb != tokens.well {
+                        inks.insert(rgb);
+                    }
+                }
+            }
+            let scale = tokens.colormap.unwrap().stops();
+            assert!(
+                inks.len() >= 2 && inks.iter().all(|ink| scale.contains(ink)),
+                "{look:?}: {inks:x?}"
+            );
+        }
     }
 }

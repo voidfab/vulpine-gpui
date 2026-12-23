@@ -14,6 +14,8 @@
 //! [`risk`] is the same card at a risk the caller reads from its action descriptor (Return, Cmd+Return or neither, and
 //! a standing yes that folds to one revocable line).
 //!
+//! [`hold`] is High's held press: a ring that fills while the press is held and drains when it is let go.
+//!
 //! [`ActionRow`] is the row such a card belongs to: the buttons that start work, the line that says how it went
 //! ([`ActionLine`], [`ActionState`]) and the slot the card shows in.
 
@@ -24,7 +26,13 @@ use gpui::{
 
 use gpui_component::Disableable;
 
+pub mod hold;
 pub mod risk;
+
+#[cfg(feature = "presence")]
+mod seal;
+#[cfg(feature = "presence")]
+pub use seal::SealState;
 
 mod action_row;
 pub use action_row::{ActionLine, ActionRow, ActionState};

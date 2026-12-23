@@ -4,8 +4,7 @@
 //! into the thinking beam exactly as the glow does. A few sparks ride over a lit column's top when the host gives a
 //! seed (a moving glow), and none without one (a still glow, Reduce Motion).
 //!
-//! Re-derived from a private reference film of a voice composer whose listening state is a heap of coloured dots at its
-//! foot; no code, numbers or pictures from it. The sparks' hash, lowbias32, is public domain.
+//! The sparks' hash, lowbias32, is public domain.
 //!
 //! Plain numbers in, plain dots out: a host paints each [`Dot`] as a filled circle (`vulpine_gpui_components::aura` draws them
 //! as GPUI quads). No vulpine type.
@@ -59,9 +58,8 @@ impl Halftone {
         dither: 0.0,
     };
 
-    /// The reference film's look: a fine screen of small square cells lit like LEDs, kept off the box's side rims, the
-    /// heap's edge broken into a scatter by its light (picked from the tuning sheet, `aura_dots_gate`'s
-    /// `dots_tuning_sheet`).
+    /// The pixel look: a fine screen of small square cells lit like LEDs, kept off the box's side rims, the heap's edge
+    /// broken into a scatter by its light (picked from the tuning sheet, `aura_dots_gate`'s `dots_tuning_sheet`).
     pub const PIXELS: Halftone = Halftone {
         pitch: 3.0,
         fill: 0.84,

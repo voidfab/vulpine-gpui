@@ -34,6 +34,34 @@ pub fn seconds(ms: f32) -> String {
     }
 }
 
+/// The words the budget ring and the legs card say for their figures. The defaults are percentile shorthand ("p50",
+/// "p90", "p99"); a host whose readers say it in words passes its own ("usually", "when slow").
+#[derive(Clone, Debug, PartialEq)]
+pub struct FigureWords {
+    /// The middle reading: the legend row's label, the hero's unit and the read-aloud line ("p50").
+    pub usual: SharedString,
+    /// The slow reading: its legend row and the line beside the hero ("p90").
+    pub slow: SharedString,
+    /// The rarest reading's legend row ("p99").
+    pub rare: SharedString,
+    /// After the budget under the ring's middle share: "of 1.30 s at p50" ("at p50").
+    pub budget_at: SharedString,
+    /// The legs card's readings in its legend: "p50 readings within budget" ("p50 readings").
+    pub readings: SharedString,
+}
+
+impl Default for FigureWords {
+    fn default() -> Self {
+        FigureWords {
+            usual: "p50".into(),
+            slow: "p90".into(),
+            rare: "p99".into(),
+            budget_at: "at p50".into(),
+            readings: "p50 readings".into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Budget {
     pub title: SharedString,
@@ -43,6 +71,16 @@ pub struct Budget {
     pub p90_ms: f32,
     pub p99_ms: Option<f32>,
     pub budget_ms: f32,
+    /// What the card calls its figures ([`FigureWords::default`]: "p50", "p90", "p99").
+    pub words: FigureWords,
+}
+
+/// Which ink a legend row's swatch takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Figure {
+    Usual,
+    Slow,
+    Rare,
 }
 
 impl Budget {
@@ -52,6 +90,79 @@ impl Budget {
         } else {
             0.0
         }
+    }
+
+    /// The legend's rows: each figure's label, its reading (ms) and its ink.
+    fn figures(&self) -> Vec<(SharedString, f32, Figure)> {
+        let mut figures = vec![
+            (self.words.usual.clone(), self.p50_ms, Figure::Usual),
+            (self.words.slow.clone(), self.p90_ms, Figure::Slow),
+        ];
+        if let Some(p99) = self.p99_ms {
+            figures.push((self.words.rare.clone(), p99, Figure::Rare));
+        }
+        figures
+    }
+
+    /// The ring's read-aloud line: "commit to first text p50 1.12 s of a 1.30 s budget, 86%".
+    pub fn says(&self) -> String {
+        format!(
+            "{} {} {} of a {} budget, {:.0}%",
+            self.leg,
+            self.words.usual,
+            seconds(self.p50_ms),
+            seconds(self.budget_ms),
+            self.share(self.p50_ms) * 100.0
+        )
+    }
+
+    /// The compact body's read-aloud line (no share: the ring's middle says it).
+    pub fn compact_says(&self) -> String {
+        format!(
+            "{} {} {} of a {} budget",
+            self.leg,
+            self.words.usual,
+            seconds(self.p50_ms),
+            seconds(self.budget_ms)
+        )
+    }
+
+    /// The slow figure beside the hero: "p90 1.58 s".
+    pub fn slow_line(&self) -> String {
+        format!("{} {}", self.words.slow, seconds(self.p90_ms))
+    }
+
+    /// The compact body's line under its hero: "p90 1.58 s · budget 1.30 s".
+    pub fn compact_slow_line(&self) -> String {
+        format!(
+            "{} {} · budget {}",
+            self.words.slow,
+            seconds(self.p90_ms),
+            seconds(self.budget_ms)
+        )
+    }
+
+    /// Under the ring's middle share: "of 1.30 s at p50".
+    pub fn budget_line(&self) -> String {
+        format!("of {} {}", seconds(self.budget_ms), self.words.budget_at)
+    }
+
+    /// Every word either body draws for its figures and both read-aloud lines, so a host's copy lint can read them.
+    pub fn words(&self) -> Vec<String> {
+        let mut out: Vec<String> = self
+            .figures()
+            .iter()
+            .map(|(word, ms, _)| format!("{word} · {}", seconds(*ms)))
+            .collect();
+        out.extend([
+            self.words.usual.to_string(),
+            self.slow_line(),
+            self.budget_line(),
+            self.compact_slow_line(),
+            self.says(),
+            self.compact_says(),
+        ]);
+        out
     }
 }
 
@@ -96,15 +207,14 @@ impl DashBody for Budget {
         if let Some(p99) = self.p99_ms {
             ring = ring.mark(self.share(p99).min(1.0), with_alpha(ink.muted, 0.9));
         }
-        let mut figures = vec![
-            ("p50", self.p50_ms, ink.cool),
-            ("p90", self.p90_ms, ink.text),
-        ];
-        if let Some(p99) = self.p99_ms {
-            figures.push(("p99", p99, with_alpha(ink.muted, 0.9)));
-        }
+        let figures = self.figures();
         let mut legend = div().flex().flex_col().gap(px(8.0));
-        for (word, ms, color) in &figures {
+        for (word, ms, figure) in &figures {
+            let color = match figure {
+                Figure::Usual => ink.cool,
+                Figure::Slow => ink.text,
+                Figure::Rare => with_alpha(ink.muted, 0.9),
+            };
             let pct = self.share(*ms) * 100.0;
             let over = pct > 100.0;
             legend = legend.child(
@@ -112,7 +222,7 @@ impl DashBody for Budget {
                     .flex()
                     .items_center()
                     .gap(px(8.0))
-                    .child(div().size(px(8.0)).rounded(px(2.0)).bg(*color))
+                    .child(div().size(px(8.0)).rounded(px(2.0)).bg(color))
                     .child(
                         mono(format!("{word} · {}", seconds(*ms)), chrome::BODY, ink.text).flex_1(),
                     )
@@ -127,13 +237,7 @@ impl DashBody for Budget {
                     )),
             );
         }
-        let says = format!(
-            "{} p50 {} of a {} budget, {:.0}%",
-            self.leg,
-            seconds(self.p50_ms),
-            seconds(self.budget_ms),
-            self.share(self.p50_ms) * 100.0
-        );
+        let says = self.says();
         div()
             .flex()
             .flex_col()
@@ -150,18 +254,14 @@ impl DashBody for Budget {
                     .gap(px(10.0))
                     .child(hero(
                         seconds(self.p50_ms),
-                        "p50",
+                        self.words.usual.clone(),
                         26.0,
                         ink.white,
                         Light::NONE,
                         look,
                         ink,
                     ))
-                    .child(mono(
-                        format!("p90 {}", seconds(self.p90_ms)),
-                        chrome::BODY,
-                        ink.cool,
-                    )),
+                    .child(mono(self.slow_line(), chrome::BODY, ink.cool)),
             )
             .child(
                 div()
@@ -198,11 +298,7 @@ impl DashBody for Budget {
                                 look,
                                 ink,
                             ))
-                            .child(mono(
-                                format!("of {} at p50", seconds(self.budget_ms)),
-                                chrome::SMALL,
-                                ink.muted,
-                            )),
+                            .child(mono(self.budget_line(), chrome::SMALL, ink.muted)),
                     ),
             )
             .child(legend)
@@ -255,9 +351,19 @@ pub struct Legs {
     /// The legs over budget by the host's own rule, in words ("1 of 7 legs over budget · p50 or p90"); drawn in
     /// place of the samples' shares when given, so the card says what the page's other counts say.
     pub over_line: Option<SharedString>,
+    /// What the legend calls the readings ([`FigureWords::readings`]: "p50 readings").
+    pub words: FigureWords,
 }
 
 impl Legs {
+    /// The legend's two rows: "p50 readings within budget", "p50 readings over budget".
+    pub fn legend_words(&self) -> [String; 2] {
+        [
+            format!("{} within budget", self.words.readings),
+            format!("{} over budget", self.words.readings),
+        ]
+    }
+
     /// The share of every sample within its budget (0..1).
     pub fn within(&self) -> f32 {
         let all: Vec<f32> = self.legs.iter().flat_map(LegSamples::shares).collect();
@@ -339,6 +445,7 @@ impl DashBody for Legs {
             );
         }
         let within = self.within();
+        let [within_words, over_words] = self.legend_words();
         let mut axis = div().flex().justify_between().pl(px(NAMES));
         for word in ["0", "½", "budget", "1½", "2×"] {
             axis = axis.child(mono(word, chrome::SMALL, ink.muted));
@@ -399,16 +506,8 @@ impl DashBody for Legs {
                             .clone()
                             .map(|line| mono(line, chrome::BODY, ink.text)),
                     )
-                    .child(legend_row(
-                        ink.cool,
-                        "p50 readings within budget".into(),
-                        within,
-                    ))
-                    .child(legend_row(
-                        grey,
-                        "p50 readings over budget".into(),
-                        1.0 - within,
-                    )),
+                    .child(legend_row(ink.cool, within_words, within))
+                    .child(legend_row(grey, over_words, 1.0 - within)),
             )
             .into_any_element()
     }
@@ -434,5 +533,67 @@ mod tests {
         let legs = fixtures::legs(0);
         let w = legs.within();
         assert!(w > 0.5 && w < 1.0, "{w}");
+    }
+
+    /// The cards say their host's words for their figures. With "usually" and "when slow" passed, neither body's
+    /// figures nor the ring's read-aloud line say "p50" or "p90", and the legs' legend says the host's readings; with
+    /// nothing passed both say the percentile shorthand as before (the words used to be fixed in the drawing).
+    #[test]
+    fn the_cards_say_the_hosts_words_for_their_figures() {
+        let plain = fixtures::budget(0);
+        assert_eq!(
+            plain.says(),
+            "commit to first text p50 1.12 s of a 1.30 s budget, 86%"
+        );
+        assert!(plain.words().iter().any(|w| w == "p90 1.58 s"));
+        let host = FigureWords {
+            usual: "usually".into(),
+            slow: "when slow".into(),
+            budget_at: "usually".into(),
+            readings: "usual times".into(),
+            ..FigureWords::default()
+        };
+        let worded = Budget {
+            words: host.clone(),
+            p99_ms: None,
+            ..fixtures::budget(0)
+        };
+        let said = worded.words();
+        for word in &said {
+            assert!(
+                !word.contains("p50") && !word.contains("p90"),
+                "{word:?} in {said:#?}"
+            );
+        }
+        for want in [
+            "usually · 1.12 s",
+            "when slow · 1.58 s",
+            "usually",
+            "when slow 1.58 s",
+            "of 1.30 s usually",
+            "when slow 1.58 s · budget 1.30 s",
+        ] {
+            assert!(said.iter().any(|w| w == want), "{want:?} in {said:#?}");
+        }
+        assert_eq!(
+            worded.says(),
+            "commit to first text usually 1.12 s of a 1.30 s budget, 86%"
+        );
+        assert_eq!(
+            worded.compact_says(),
+            "commit to first text usually 1.12 s of a 1.30 s budget"
+        );
+        assert_eq!(
+            fixtures::legs(0).legend_words(),
+            ["p50 readings within budget", "p50 readings over budget"]
+        );
+        let legs = Legs {
+            words: host,
+            ..fixtures::legs(0)
+        };
+        assert_eq!(
+            legs.legend_words(),
+            ["usual times within budget", "usual times over budget"]
+        );
     }
 }

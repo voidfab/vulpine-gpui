@@ -7,7 +7,7 @@ publish = false
 # Apache-2.0 under their own notice (LICENSE-design-language), so the expression says AND Apache-2.0.
 license = "(MIT OR Apache-2.0) AND Apache-2.0"
 workspace = "../gpui-library"
-description = "Voice-orb styles as data: WGSL fragments with a param schema and per-state presets reading input and output energy, a driver with integrated rate clocks on spring motion, the classic disc, orbkit's fourteen MIT originals and dotted thinking orbs"
+description = "Voice-orb styles as data: WGSL fragments with a param schema and per-state presets reading input and output energy, a driver with integrated rate clocks on spring motion, the classic disc, ten of orbkit's MIT originals and dotted thinking orbs"
 repository = "https://github.com/voidfab/vulpine-gpui"
 readme = "README.md"
 
@@ -174,3 +174,12 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["std", "meta
 naga = { version = "=30.0.1", features = ["wgsl-in", "msl-out"] }
 # The property tests over any style x size x sequence of face events (src/props_tests.rs, src/props_gpu_tests.rs).
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+
+# cargo-shear's triage: each entry below is intended, with its reason.
+[package.metadata.cargo-shear]
+# Linked with `#[path]`: the backdrop and marks tests from their mod.rs, the shader fixtures from examples/look_film.rs.
+ignored-paths = [
+  "src/backdrop_tests.rs",
+  "src/marks_tests.rs",
+  "src/fixtures/breathing_four_before_quiet/*.rs",
+]

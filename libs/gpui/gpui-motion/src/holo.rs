@@ -9,10 +9,8 @@
 //!   ([`Holo::pitch_for`]); a large box spreads its cells so a frame is never more than [`MAX_DOTS`].
 //! - Progress 0 and 1, and anything outside them (or not a number), draw nothing: the identity frames.
 //!
-//! The reference was a short screen recording of two dark cards changing state (a private reference): a rainbow
-//! halftone bloom rose through each card, the new state showed through as it withdrew to a dotted rim, and the rim
-//! faded. Re-derived here from watching it; nothing of it is copied. Plain data, no toolkit and no colours of its own:
-//! the host draws the dots in its palette (vulpine-gpui-components' `holo`).
+//! Plain data, no toolkit and no colours of its own: the host draws the dots in its palette (vulpine-gpui-components'
+//! `holo`).
 
 use crate::cellfx::mix;
 use crate::easing::smoothstep;
@@ -69,7 +67,7 @@ pub struct Bead {
 }
 
 impl Holo {
-    /// The reference's wash: the bloom rises over 40 % of the run, withdraws to an 8 px rim between 34 % and 74 %, and
+    /// A card's wash: the bloom rises over 40 % of the run, withdraws to an 8 px rim between 34 % and 74 %, and
     /// the rim fades over the last fifth; dots every 5 px; the content veiled to 82 % at the peak.
     pub const CARD: Holo = Holo {
         rise: 0.4,

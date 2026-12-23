@@ -64,3 +64,8 @@ vulpine-gpui-looks = { path = "../gpui-looks", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 # The in-frame painter's Metal half, the copy the kit links (no new package).
 gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", optional = true }
+
+# cargo-shear's triage: each entry below is intended, with its reason.
+[package.metadata.cargo-shear]
+# vulpine-gpui-gate is optional under the `gate` / `reel` features, which only the tests and the reel build turn on.
+ignored = ["vulpine-gpui-gate"]

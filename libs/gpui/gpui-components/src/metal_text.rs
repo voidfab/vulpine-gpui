@@ -157,30 +157,23 @@ pub fn text(
             move |bounds, (), window, cx| {
                 let id = window.window_handle().window_id();
                 let reduced = super::reduced() || cx.reduce_motion();
-                let s = step(
+                let size = [f32::from(bounds.size.width), f32::from(bounds.size.height)];
+                let s = super::advance(
                     id,
                     bounds,
-                    0.0,
-                    0.0,
-                    look,
-                    content,
+                    Ring::new(size, 0., 0., look)
+                        .mode(Coverage::Text)
+                        .inner(inner),
+                    Some(content),
                     pointer(window),
                     reduced,
                 );
-                let size = [f32::from(bounds.size.width), f32::from(bounds.size.height)];
-                let mut ring = s
-                    .ring
-                    .mode(Coverage::Text)
-                    .inner(inner)
-                    .dented(None)
-                    .glowing(None);
-                ring.sheet = Sheet::new(size, 1.0);
                 let light = s.pointer.filter(|_| !reduced).map(|at| Light {
                     at,
                     sigma: size[1] * 0.7,
                     amount: 0.9,
                 });
-                paint_masked(window, bounds, ring.lit(light), Some(m.clone()));
+                paint_masked(window, bounds, s.ring.lit(light), Some(m.clone()));
                 if s.animating {
                     super::ask(window);
                 }

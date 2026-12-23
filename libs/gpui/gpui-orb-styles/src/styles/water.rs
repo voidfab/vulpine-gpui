@@ -9,7 +9,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "water",
     label: "Water",
     name: "Water",
-    note: "sunlight through water — a caustic net crawling over the ball, fringing into colour where it moves",
+    note: "sunlight through water — a caustic net crawling over the ball, fringing into color where it moves",
     provenance: Provenance::Orbkit("shdr-16"),
     labs: true,
     frag: include_str!("water.wgsl"),

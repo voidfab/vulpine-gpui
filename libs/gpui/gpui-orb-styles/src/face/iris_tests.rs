@@ -19,6 +19,101 @@ fn param(u: &Uniforms, key: &str) -> f32 {
     u.param(IRIS.param_index(key).expect(key))
 }
 
+#[test]
+fn reticle_lap_count_drives_the_flash_on_the_last_result_not_speech() {
+    let peak = |calls| {
+        let mut i = inputs(Phase::Thinking);
+        let mut face = OrbFace::new(&i, 0.);
+        run(&mut face, &i, 0, 29);
+        i.tools.started = calls;
+        i.tools.finished = calls - 1;
+        let waiting = run(&mut face, &i, 30, 269);
+        assert!(waiting.iter().all(|(u, _)| param(u, "ret_flash") == 0.));
+        i.tools.finished = calls;
+        let result = run(&mut face, &i, 270, 329);
+        let flash = |(u, _): &(Uniforms, bool)| param(u, "ret_flash");
+        let peak = result.iter().map(flash).fold(0.0, f32::max);
+        assert!(peak > 0.3, "no result lock for {calls} calls: {peak}");
+        i.phase = Phase::Speaking;
+        assert!(run(&mut face, &i, 330, 370).iter().all(|f| flash(f) == 0.));
+        peak
+    };
+    let (one, two, three) = (peak(1), peak(2), peak(3));
+    assert!(one < two && two < three && three <= 1.);
+}
+
+#[test]
+fn reticle_intermediate_result_moves_the_brackets_without_a_lock_flash() {
+    let mut i = inputs(Phase::Thinking);
+    i.tools.started = 3;
+    let mut face = OrbFace::new(&i, 0.);
+    run(&mut face, &i, 0, 59);
+    i.tools.finished = 1;
+    let result = run(&mut face, &i, 60, 90);
+    assert!(result.iter().all(|(u, _)| param(u, "ret_flash") == 0.));
+    let distance = |k: usize| param(&result[k].0, "ret_pull");
+    assert!(
+        distance(12) > distance(6) && distance(6) > 0.,
+        "the bracket did not move"
+    );
+    assert_eq!(distance(30), 0.);
+}
+
+#[test]
+fn reticle_one_bounded_lap_per_call_even_when_starts_coalesce() {
+    let mut i = inputs(Phase::Thinking);
+    i.tools.started = 2;
+    let mut face = OrbFace::new(&i, 0.);
+    let frames = run(&mut face, &i, 0, 300);
+    let distance: f32 = frames
+        .windows(2)
+        .map(|pair| {
+            let step =
+                (param(&pair[1].0, "ret_head") - param(&pair[0].0, "ret_head")).rem_euclid(60.);
+            assert!(step <= 1.001, "jumped {step}");
+            step
+        })
+        .sum();
+    assert!(
+        (distance - 120.).abs() < 0.02,
+        "two laps covered {distance} fibres"
+    );
+    i.reduced_motion = true;
+    i.tools.finished = 2;
+    for (u, still) in run(&mut face, &i, 301, 307) {
+        assert!(still && param(&u, "ret_flash") == 0. && param(&u, "ret_search") == 0.);
+    }
+}
+
+#[cfg(all(feature = "wgpu", feature = "stills"))]
+#[test]
+fn reticle_tools_reach_the_native_small_lens() {
+    use crate::render::{picture, StyleRenderer, PICTURE_FORMAT};
+    let gpu = crate::alive_tests::gpu();
+    let renderer = StyleRenderer::new(&gpu.device, &gpu.queue, PICTURE_FORMAT, IRIS);
+    for side in [64, 128, 520] {
+        let pixels = |calls| {
+            let mut i = inputs(Phase::Thinking);
+            i.tools.started = calls;
+            let mut face = OrbFace::new(&i, 0.);
+            let mut last = Uniforms::default();
+            for k in 0..=45 {
+                last = face.step(&i, f64::from(k) * DT, [side as f32; 2]).uniforms;
+            }
+            picture(&gpu.device, &gpu.queue, &renderer, &last, (side, side))
+        };
+        let changed = pixels(0)
+            .into_iter()
+            .zip(pixels(1))
+            .filter(|(a, b)| a.abs_diff(*b) > 24)
+            .count();
+        assert!(
+            changed > (side * side / 200) as usize,
+            "{side}px: {changed} changed channels"
+        );
+    }
+}
+
 /// Steps `face` at 60 Hz from frame `from` through frame `to` (inclusive) under `inputs`, returning every frame.
 fn run(face: &mut OrbFace, inputs: &FaceInputs, from: usize, to: usize) -> Vec<(Uniforms, bool)> {
     (from..=to)

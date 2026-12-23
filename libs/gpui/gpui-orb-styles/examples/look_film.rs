@@ -72,8 +72,8 @@ fn base_of(now: &'static OrbStyle) -> Result<&'static OrbStyle, String> {
         // Signal as it was (the base shader reads none of the params; its base presets are today's with the brightness
         // and the swell it had).
         "signal" => Ok(classic_signal_before_quiet(now)),
-        // The classic disc as it was before the Fold: the vellum leaves under today's schema (the base shader reads
-        // none of the params), filmed in the pale pair it wore (`base_colors`).
+        // The classic disc as it was before its light slid: the Fold with flat wings, even beats and fixed seams (the
+        // same schema, the same pair). The vellum leaves before it are kept in src/fixtures/classic_before_fold.
         "classic" => Ok(Box::leak(Box::new(OrbStyle {
             id: now.id,
             label: now.label,
@@ -81,7 +81,7 @@ fn base_of(now: &'static OrbStyle) -> Result<&'static OrbStyle, String> {
             note: now.note,
             provenance: now.provenance,
             labs: now.labs,
-            frag: include_str!("../src/fixtures/classic_before_fold/classic.wgsl"),
+            frag: include_str!("../src/fixtures/classic_before_polish/classic.wgsl"),
             params: now.params,
             colors: now.colors,
             presets: now.presets,
@@ -90,10 +90,10 @@ fn base_of(now: &'static OrbStyle) -> Result<&'static OrbStyle, String> {
     }
 }
 
-/// The tint pair a look's base is filmed in, when it wore another than today's: the classic disc's pale pair before the
-/// change (the web Glyph's fallback colours).
-fn base_colors(id: &str) -> Option<[[u8; 3]; 2]> {
-    (id == "classic").then_some([[0xca, 0xdc, 0xfc], [0xa0, 0xb9, 0xd1]])
+/// The tint pair a look's base is filmed in, when it wore another than today's (none does now: the classic disc's base
+/// is the Fold before its light slid, which wore today's pair).
+fn base_colors(_id: &str) -> Option<[[u8; 3]; 2]> {
+    None
 }
 
 /// Signal of before (and the classic disc of before the change), under today's schema.

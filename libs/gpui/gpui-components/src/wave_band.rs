@@ -222,6 +222,7 @@ pub struct WaveBand {
     meter: Ballistics,
     level: f32,
     palette: BandPalette,
+    crests: bool,
     space: GradientSpace,
     clock: Clock,
     reduced: bool,
@@ -249,6 +250,7 @@ impl WaveBand {
             meter: Ballistics::new(0.4, 0.0),
             level: 0.0,
             palette: BandPalette::default(),
+            crests: false,
             space: GradientSpace::default(),
             clock: Clock::Live(None),
             reduced: false,
@@ -262,6 +264,13 @@ impl WaveBand {
 
     pub fn with_palette(mut self, palette: BandPalette) -> Self {
         self.palette = palette;
+        self
+    }
+
+    /// Trace each wave with light proportional to the current voice level.
+    /// Uses the band's existing geometry and tick, not a second animation.
+    pub fn with_crests(mut self) -> Self {
+        self.crests = true;
         self
     }
 
@@ -406,11 +415,14 @@ impl Render for WaveBand {
         let palette = self.palette;
         let space = self.space;
         let scale = self.scale;
+        let crests = self.crests.then_some(if reduced { 0. } else { level });
         div().size_full().children(up.then(|| {
             canvas(
                 |_, _, _| (),
                 move |bounds, (), window, _| {
-                    paint_scaled(window, bounds, phase, level, slide, &palette, space, scale);
+                    paint_band(
+                        window, bounds, phase, level, slide, &palette, space, scale, crests,
+                    );
                 },
             )
             .size_full()
@@ -443,6 +455,21 @@ pub fn paint_scaled(
     space: GradientSpace,
     scale: f32,
 ) {
+    paint_band(window, bounds, t, level, slide, palette, space, scale, None);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_band(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    t: f32,
+    level: f32,
+    slide: f32,
+    palette: &BandPalette,
+    space: GradientSpace,
+    scale: f32,
+    crests: Option<f32>,
+) {
     let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
     if w <= 0.0 || h <= 0.0 {
         return;
@@ -450,7 +477,11 @@ pub fn paint_scaled(
     let left = f32::from(bounds.left());
     let foot = f32::from(bounds.bottom());
     let steps = (w / 8.0).ceil().clamp(24.0, 240.0) as usize;
+    let mut ridge = crests.map(|_| Vec::with_capacity(steps + 1));
     for (layer, (from, to)) in LAYERS.iter().zip(palette.layers) {
+        if let Some(ridge) = &mut ridge {
+            ridge.clear();
+        }
         let mut path = PathBuilder::fill();
         path.move_to(point(px(left), px(foot)));
         let mut any = false;
@@ -458,7 +489,11 @@ pub fn paint_scaled(
             let x = w * k as f32 / steps as f32;
             let y = height_scaled(layer, x, t, level, slide, scale).min(h);
             any |= y > 0.0;
-            path.line_to(point(px(left + x), px(foot - y)));
+            let p = point(px(left + x), px(foot - y));
+            path.line_to(p);
+            if let Some(ridge) = &mut ridge {
+                ridge.push(p);
+            }
         }
         if !any {
             continue;
@@ -466,7 +501,41 @@ pub fn paint_scaled(
         path.line_to(point(px(left + w), px(foot)));
         path.close();
         if let Ok(path) = path.build() {
-            window.paint_path(path, band_fill(from, to, 0.4 + 0.6 * slide, space));
+            let density = if crests.is_some() { 0.58 } else { 1. };
+            window.paint_path(
+                path,
+                band_fill(from, to, density * (0.4 + 0.6 * slide), space),
+            );
+        }
+        if let (Some(points), Some(energy)) = (&ridge, crests) {
+            // Inset ribbons share every vertex with the surface. Clamping to
+            // the foot prevents a bright seam when the layer sinks away.
+            let energy = energy.clamp(0., 1.);
+            for (width, white, opacity) in [
+                (4.6, 0., 0.12),
+                (2.0, 0.18, 0.28),
+                (0.46, 0.45 + 0.49 * energy, 0.94),
+            ] {
+                let mut edge = PathBuilder::fill();
+                edge.move_to(points[0]);
+                for &p in &points[1..] {
+                    edge.line_to(p);
+                }
+                let depth = px(width * scale * (0.85 + 0.55 * energy));
+                for &p in points.iter().rev() {
+                    edge.line_to(point(p.x, (p.y + depth).min(px(foot))));
+                }
+                edge.close();
+                let shine = |c: Rgba| Rgba {
+                    r: c.r + (1. - c.r) * white,
+                    g: c.g + (1. - c.g) * white,
+                    b: c.b + (1. - c.b) * white,
+                    a: opacity * slide.clamp(0., 1.),
+                };
+                if let Ok(edge) = edge.build() {
+                    window.paint_path(edge, band_fill(shine(from), shine(to), 1., space));
+                }
+            }
         }
     }
 }

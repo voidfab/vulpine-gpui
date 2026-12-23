@@ -19,8 +19,12 @@ use gpui::{
 use super::cells::Activity;
 use super::clock::{self, Beat, REPRESENTATIVE};
 use super::led::{LedLevels, LedPattern, CHECK_STEPS, SIDE};
-use super::paint::{color, oklch};
+use super::paint::{color, luma, oklch};
 use crate::a11y::{labeled, Name, Node};
+
+#[cfg(all(feature = "pill-card", target_os = "macos"))]
+#[path = "notice.rs"]
+pub mod notice;
 
 /// Steps a change of activity takes to crossfade (400 ms on the 80 ms clock).
 pub const SWITCH: u64 = 5;
@@ -69,11 +73,6 @@ const CAPSULE: Rgba = Rgba {
     b: 0.03,
     a: 1.0,
 };
-
-/// Relative luminance of an sRGB colour's coded values (Rec. 709 weights), enough to keep the grid dark.
-fn luma(c: Rgba) -> f32 {
-    0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
-}
 
 /// An LED's colour at brightness `v`: unlit, a dark tint of the colour (the panel's grid stays visible); lit, the tint,
 /// running to white in the brightest core.
@@ -201,7 +200,7 @@ fn hsla(c: Rgba) -> Hsla {
 }
 
 /// One line of a stop's words, each letter in its own ink (the highlight), `fade` its opacity and `lift` its offset.
-fn words(stop: &Stop, step: u64, fade: f32, lift: f32, shine: bool, reduced: bool, k: f32) -> Div {
+fn words(stop: &Stop, step: u64, fade: f32, lift: f32, floor: f32, reduced: bool, k: f32) -> Div {
     let len = stop.label.chars().count();
     let mut line = div()
         .relative()
@@ -211,8 +210,8 @@ fn words(stop: &Stop, step: u64, fade: f32, lift: f32, shine: bool, reduced: boo
         .text_size(px(21.0 * k))
         .font_weight(FontWeight::MEDIUM);
     for (i, ch) in stop.label.chars().enumerate() {
-        let v = if shine {
-            shimmer(i, len, step, reduced)
+        let v = if floor > 0. {
+            shimmer(i, len, step, reduced).max(floor)
         } else {
             0.7
         };
@@ -236,10 +235,22 @@ pub fn pill(
     scale: f32,
 ) -> Node {
     let k = super::rows::row_scale(scale);
+    let (tint, emblem, label) = face(shown, reduced, k, false);
+    capsule(id, name, shown.to.0, k, tint, emblem, label)
+}
+
+fn face(shown: Shown<'_>, reduced: bool, k: f32, expanded: bool) -> (Rgba, Div, Div) {
     let (to, to_step) = shown.to;
     let frame_of = |stop: &Stop, step: u64| {
         let step = if reduced { REPRESENTATIVE } else { step };
-        stop.pattern.frame(step)
+        let mut frame = stop.pattern.frame(step);
+        if expanded && stop.pattern == LedPattern::Scan {
+            // A faint loupe behind the moving search light on the larger surface.
+            for i in [1, 2, 3, 7, 11, 14, 18, 21, 25, 29, 30, 31, 32, 40, 48] {
+                frame[i] = frame[i].max(0.40);
+            }
+        }
+        frame
     };
     let mut frame = frame_of(to, to_step);
     let mut tint = to.tint;
@@ -259,13 +270,13 @@ pub fn pill(
     let mut label = div()
         .relative()
         .overflow_hidden()
-        .child(words(longer, 0, 0.0, 0.0, false, true, k))
+        .child(words(longer, 0, 0.0, 0.0, 0., true, k))
         .child(div().absolute().left_0().top_0().child(words(
             to,
             to_step,
             shown.mix,
             24.0 * k * (1.0 - shown.mix),
-            true,
+            if expanded { 0.76 } else { 0.58 },
             reduced,
             k,
         )));
@@ -275,11 +286,23 @@ pub fn pill(
             from_step,
             (1.0 - shown.mix).powi(3),
             -24.0 * k * shown.mix,
-            false,
+            0.,
             reduced,
             k,
         )));
     }
+    (tint, matrix(&frame, tint, MATRIX * k), label)
+}
+
+fn capsule(
+    id: impl Into<ElementId>,
+    name: impl Into<Name>,
+    to: &Stop,
+    k: f32,
+    tint: Rgba,
+    emblem: Div,
+    label: Div,
+) -> Node {
     let glow = BoxShadow {
         color: hsla(alpha(tint, 0.30)),
         offset: point(px(0.0), px(0.0)),
@@ -309,7 +332,7 @@ pub fn pill(
         .border_1()
         .border_color(alpha(WHITE, 0.07))
         .shadow(vec![glow, drop])
-        .child(matrix(&frame, tint, MATRIX * k))
+        .child(emblem)
         .child(label)
 }
 
@@ -427,6 +450,8 @@ pub struct TourView {
     reduced: bool,
     scale: f32,
     beat: Beat,
+    #[cfg(all(feature = "pill-card", target_os = "macos"))]
+    notice: Option<notice::Card>,
     /// A gate's or a film's own step of the play (the clock is not read then).
     pub fixed: Option<u64>,
 }
@@ -442,6 +467,8 @@ impl TourView {
             reduced: false,
             scale: 1.0,
             beat: Beat::default(),
+            #[cfg(all(feature = "pill-card", target_os = "macos"))]
+            notice: None,
             fixed: None,
         }
     }
@@ -460,11 +487,19 @@ impl TourView {
 
     /// The host's Reduce Motion (the app's own reading is honoured as well).
     pub fn set_reduced(&mut self, reduced: bool) {
+        #[cfg(all(feature = "pill-card", target_os = "macos"))]
+        if reduced && self.notice.is_some() {
+            self.started = Start::Never;
+        }
         self.reduced = reduced;
     }
 
     /// Plays the tour again from its first stop.
     pub fn replay(&mut self, cx: &mut Context<Self>) {
+        #[cfg(all(feature = "pill-card", target_os = "macos"))]
+        if let Some(card) = &mut self.notice {
+            card.interrupt();
+        }
         self.started = Start::At(clock::step(Instant::now()));
         cx.notify();
     }
@@ -513,6 +548,10 @@ impl Render for TourView {
         let Some(shown) = self.tour.shown(at) else {
             return div().into_any_element();
         };
+        #[cfg(all(feature = "pill-card", target_os = "macos"))]
+        if self.notice.is_some() {
+            return self.draw_notice(at, reduced, window);
+        }
         pill(self.id.clone(), self.name, shown, reduced, self.scale).into_any_element()
     }
 }

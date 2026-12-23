@@ -509,18 +509,8 @@ impl Aura {
         };
         let shadow = apply(&matrix, theme.inner_shadow.0);
 
-        let band = Self::band_points(
-            voice,
-            &g,
-            [cw, ch],
-            fw,
-            fh,
-            lift,
-            morph,
-            cx,
-            arc,
-            mask_width,
-        );
+        let ([x0, x1, band_fade], band) =
+            Self::band_points(&g, [cw, ch], fw, fh, lift, morph, cx, arc, mask_width);
         let bands = style
             .band_colors
             .unwrap_or_else(|| band_colors(style.dark))
@@ -535,7 +525,6 @@ impl Aura {
         } else {
             0.0
         };
-        let (x0, x1) = band.0;
         let params = Params {
             origin: [0.0; 2],
             size: [cw, ch],
@@ -568,12 +557,7 @@ impl Aura {
             highlight_color: [white[0], white[1], white[2], a0],
             highlight_stops: [p1, a1, p2, 0.0],
             band: [x0, x1, band_base, 3.5 * g.band_width / 2.0],
-            band_shape: [
-                14.0 * bw,
-                dx,
-                dy,
-                if g.band_tail > 0.0 { 0.015 } else { 0.18 },
-            ],
+            band_shape: [14.0 * bw, dx, dy, band_fade],
             band_colors: [
                 [bands[0][0], bands[0][1], bands[0][2], 0.9],
                 [bands[1][0], bands[1][1], bands[1][2], 1.0],
@@ -584,14 +568,13 @@ impl Aura {
         Aura {
             params,
             lobes,
-            band: band.1,
+            band,
         }
     }
 
-    /// The band's run (x0, x1) and its y at `BAND_SAMPLES + 1` even steps (voice-glow's `points`).
+    /// The band's run [x0, x1, end fade fraction] and its y at `BAND_SAMPLES + 1` even steps.
     #[allow(clippy::too_many_arguments)]
     fn band_points(
-        voice: &Voice,
         g: &Geometry,
         host: [f32; 2],
         fw: f32,
@@ -601,8 +584,7 @@ impl Aura {
         cx: f32,
         radius: f32,
         mask_width: f32,
-    ) -> ((f32, f32), Vec<f32>) {
-        let _ = voice;
+    ) -> ([f32; 3], Vec<f32>) {
         let [cw, ch] = host;
         let centre = cw / 2.0 + cx * fw;
         let half = CEILING_HALF_WIDTH * g.range_width * fw * mask_width;
@@ -613,11 +595,14 @@ impl Aura {
         let tail = g.band_tail * (1.0 - tail_t * tail_t * (3.0 - 2.0 * tail_t));
         let with_tail = tail > 0.001;
         let over = if with_tail { g.band_tail_overflow } else { 0.0 };
-        let (x0, x1) = if with_tail {
-            (-over, cw + over)
+        // Only the overflowing tails can hide a short fade outside the box. Once the
+        // beam gathers, both ends are visible and need the full compact-band taper.
+        let run = if with_tail {
+            [-over, cw + over, 0.015]
         } else {
-            (centre - half, centre + half)
+            [centre - half, centre + half, 0.18]
         };
+        let [x0, x1, _] = run;
         let ys = (0..=BAND_SAMPLES)
             .map(|i| {
                 let x = x0 + (x1 - x0) * i as f32 / BAND_SAMPLES as f32;
@@ -639,7 +624,7 @@ impl Aura {
                 base - apex * y - arc
             })
             .collect();
-        ((x0, x1), ys)
+        (run, ys)
     }
 
     /// Nothing to paint: every layer at 0.

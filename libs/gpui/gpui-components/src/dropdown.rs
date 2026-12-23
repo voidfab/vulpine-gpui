@@ -64,6 +64,16 @@ pub fn menu_look() -> vulpine_gpui_surface::system_look::SystemLook {
 pub const FROST_PLATE_ALPHA: f32 = 0.55;
 const _: () = assert!(FROST_PLATE_ALPHA > 0.0 && FROST_PLATE_ALPHA < 1.0);
 
+#[cfg(all(feature = "frost", any(target_os = "macos", target_os = "ios")))]
+fn plate_alpha(raised: gpui::Hsla) -> f32 {
+    // Table ink beneath a light menu otherwise turns the entire plate grey.
+    if raised.l > 0.5 {
+        0.84
+    } else {
+        FROST_PLATE_ALPHA
+    }
+}
+
 /// What a pick tells the caller: the option's key.
 pub type OnPick = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
@@ -129,7 +139,11 @@ fn option(id: &SharedString, i: usize, choice: &Choice, chosen: bool, live: bool
     .child(div().flex_1().child(choice.label.clone()))
     .child(
         div()
-            .text_color(rgb(theme::role::HINT))
+            .text_color(if chosen {
+                ink(Tone::Strong)
+            } else {
+                ink(Tone::Soft)
+            })
             .child(choice.count.map_or(String::new(), |n| n.to_string())),
     );
     if live {
@@ -138,9 +152,20 @@ fn option(id: &SharedString, i: usize, choice: &Choice, chosen: bool, live: bool
     if chosen {
         row = row
             .value("selected")
+            .relative()
             .bg(rgb(theme::role::QUIET))
             .text_color(ink(Tone::Strong))
-            .font_weight(FontWeight::SEMIBOLD);
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(
+                div()
+                    .absolute()
+                    .left(px(3.))
+                    .top(px(5.))
+                    .bottom(px(5.))
+                    .w(px(2.))
+                    .rounded(px(1.))
+                    .bg(ink(Tone::Accent)),
+            );
     } else {
         row = row.text_color(ink(Tone::Plain));
         if live {
@@ -279,13 +304,17 @@ pub fn dropdown_ringed(
                 pick(&key, window, cx);
             }));
         }
-        root = root.child(deferred(anchored().snap_to_window().child(menu)).with_priority(1));
+        // Anchoring fits the content box, not its rise margin or shadow.
+        // Keep the bottom corner visible even on the last row of a scroller.
+        root = root.child(
+            deferred(anchored().snap_to_window_with_margin(px(12.)).child(menu)).with_priority(1),
+        );
     }
     root.into_any_element()
 }
 
 /// The menu's plate: the raised color, or (with the `frost` feature and [`set_menu_frost`]) that color over the page's
-/// blur: `Frost::PANEL`'s radius, the plate at [`FROST_PLATE_ALPHA`] where the renderer blurs and the denser
+/// blur: `Frost::PANEL`'s radius, the plate at [`plate_alpha`] where the renderer blurs and the denser
 /// `Frost::FALLBACK_ALPHA` where it does not.
 #[cfg(all(feature = "frost", any(target_os = "macos", target_os = "ios")))]
 fn plate(menu: Node, window: &Window) -> Node {
@@ -295,7 +324,7 @@ fn plate(menu: Node, window: &Window) -> Node {
     }
     let raised: gpui::Hsla = rgb(theme::role::RAISED).into();
     let tint = gpui::Hsla {
-        a: FROST_PLATE_ALPHA,
+        a: plate_alpha(raised),
         ..raised
     };
     // The system's look tints the plate (the accent under the tinted style); the default look keeps it.
@@ -305,8 +334,13 @@ fn plate(menu: Node, window: &Window) -> Node {
         tint,
         ..Frost::PANEL
     };
-    menu.backdrop_blur(frost.radius)
-        .bg(frost.tint_for(backdrop_supported(window)))
+    menu.border_color(crate::presence::blend(
+        rgb(theme::role::EDGE),
+        ink(Tone::Plain),
+        0.12,
+    ))
+    .backdrop_blur(frost.radius)
+    .bg(frost.tint_for(backdrop_supported(window)))
 }
 
 #[cfg(not(all(feature = "frost", any(target_os = "macos", target_os = "ios"))))]
@@ -318,6 +352,28 @@ fn plate(menu: Node, _window: &Window) -> Node {
 mod tests {
     use super::*;
     use crate::a11y::read_back;
+
+    #[test]
+    #[cfg(all(feature = "frost", any(target_os = "macos", target_os = "ios")))]
+    fn menu_words_read_over_a_dark_row_under_light_frost() {
+        for set in theme::TokenSet::ALL {
+            for dark in [true, false] {
+                let _palette = theme::scoped_active(Some(&set.theme(dark)));
+                let raised = rgb(theme::role::RAISED);
+                let a = plate_alpha(raised.into());
+                if dark {
+                    assert_eq!(a, FROST_PLATE_ALPHA);
+                    continue;
+                }
+                let plate = crate::presence::blend(ink(Tone::Strong), raised, a);
+                assert!(
+                    theme::contrast(ink(Tone::Plain), plate) >= 4.5,
+                    "{set:?} {plate:?}"
+                );
+                assert!(a < 1.);
+            }
+        }
+    }
 
     #[test]
     fn menus_are_plain_until_an_app_asks_for_frost() {

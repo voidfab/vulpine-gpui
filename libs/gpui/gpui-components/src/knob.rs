@@ -33,15 +33,18 @@ use gpui::{
 };
 
 use crate::a11y::{labeled, Name};
+use crate::focus_ring::Ringed;
 use crate::gesture::{Edit, Gesture};
 use crate::theme::{self, ink, rgb, Tone};
+
+#[path = "knob_face.rs"]
+mod face;
 
 /// The knob's box: the label over the arc, the readout under it.
 pub const WIDTH: f32 = 72.0;
 const LABEL_HEIGHT: f32 = 16.0;
 const DIAMETER: f32 = 40.0;
 const LABEL_GAP: f32 = 2.0;
-const ARC_RADIUS: f32 = 17.5;
 const READOUT_HEIGHT: f32 = 20.0;
 const READOUT_OFFSET: f32 = LABEL_HEIGHT + LABEL_GAP + DIAMETER + LABEL_GAP;
 /// The knob's height.
@@ -52,13 +55,7 @@ pub const DRAG_PIXELS: f32 = 200.0;
 pub const SHIFT_SCALE: f32 = 0.1;
 /// The most often a drag tells the caller (about 30 a second); the release always tells the last value.
 pub const PUSH_INTERVAL: Duration = Duration::from_millis(33);
-const ARC_STROKE: f32 = 2.5;
-const TICK_STROKE: f32 = 2.0;
 const CAPTION_SIZE: f32 = 12.0;
-
-/// The arc runs from seven o'clock clockwise to five o'clock, zero at twelve.
-const ARC_START: f32 = -3.0 * std::f32::consts::FRAC_PI_4;
-const ARC_SWEEP: f32 = 3.0 * std::f32::consts::FRAC_PI_2;
 
 /// The caller's range: the value's ends and its step (0 for none).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -268,22 +265,38 @@ impl KnobState {
         range: &Range,
         now: Instant,
     ) -> Option<(f64, bool)> {
+        self.move_dial(y, fine, range, now, false)
+    }
+
+    fn move_dial(
+        &mut self,
+        y: f32,
+        fine: bool,
+        range: &Range,
+        now: Instant,
+        magnetic: bool,
+    ) -> Option<(f64, bool)> {
         let drag = self.drag?;
-        // Shift pressed or released mid-drag re-bases the drag, so the value stays put and the new scale applies
-        // to what follows.
-        let drag = if fine != drag.fine {
-            let here = drag_position(drag.start, drag.start_y, y, drag.fine);
-            let rebased = Drag {
+        let mut here = drag_position(drag.start, drag.start_y, y, drag.fine);
+        // Capture within five points of centre, but never pull a nearby fine setting
+        // backwards when the user starts dragging away from the stop.
+        if magnetic && !drag.fine && (here - 0.5).abs() * DRAG_PIXELS <= 5.0 {
+            let approaching = (here - 0.5).abs() < (drag.start - 0.5).abs();
+            let crossed = (here - 0.5) * (drag.start - 0.5) <= 0.0;
+            if approaching || crossed || self.preview == Some(range.value(0.5)) {
+                here = 0.5;
+            }
+        }
+        // Rebase at the displayed stop, not the pointer beyond it. Changing Shift alone
+        // must not move the readout or generate another preview.
+        if fine != drag.fine {
+            self.drag = Some(Drag {
                 start_y: y,
                 start: here,
                 fine,
-            };
-            self.drag = Some(rebased);
-            rebased
-        } else {
-            drag
-        };
-        let value = range.value(drag_position(drag.start, drag.start_y, y, drag.fine));
+            });
+        }
+        let value = range.value(here);
         if self.preview == Some(value) {
             return None;
         }
@@ -396,6 +409,7 @@ pub struct Knob {
     range: Range,
     label: Option<SharedString>,
     bipolar: bool,
+    magnetic: bool,
     default: Option<f64>,
     disabled: bool,
     width: f32,
@@ -423,6 +437,7 @@ pub fn knob(
         range,
         label: None,
         bipolar: false,
+        magnetic: false,
         default: None,
         disabled: false,
         width: WIDTH,
@@ -444,6 +459,13 @@ impl Knob {
     /// Fill from the middle (a pan, a trim): the arc's zero is at twelve o'clock.
     pub fn bipolar(mut self) -> Self {
         self.bipolar = true;
+        self
+    }
+
+    /// Catch a coarse drag within five pointer points of the midpoint, on the range's
+    /// normal step grid. Shift, keyboard and typed values bypass the stop.
+    pub fn center_detent(mut self) -> Self {
+        self.magnetic = true;
         self
     }
 
@@ -518,6 +540,7 @@ impl IntoElement for Knob {
             range,
             label,
             bipolar,
+            magnetic,
             default,
             disabled,
             width,
@@ -556,6 +579,7 @@ impl IntoElement for Knob {
                 }
             }
         };
+        let committed = format(value);
         let dial = Dial {
             id: ElementId::Name(format!("{id}-arc").into()),
             state,
@@ -563,6 +587,7 @@ impl IntoElement for Knob {
             range,
             label,
             bipolar,
+            magnetic,
             default,
             disabled,
             width,
@@ -572,10 +597,12 @@ impl IntoElement for Knob {
             on_commit,
         };
         labeled(ElementId::Name(id), Role::Slider, name)
+            .value(committed)
             .flex_none()
             .w(px(width * scale))
             .h(px(HEIGHT * scale))
             .rounded(px(theme::RADIUS - 2.0))
+            .ringed(Some(ink(Tone::Plain)))
             .on_key_down(keys)
             .child(dial)
             .into_element()
@@ -590,6 +617,7 @@ struct Dial {
     range: Range,
     label: Option<SharedString>,
     bipolar: bool,
+    magnetic: bool,
     default: Option<f64>,
     disabled: bool,
     width: f32,
@@ -603,43 +631,6 @@ pub struct DialPrepaint {
     hitbox: Hitbox,
     label: Option<ShapedLine>,
     readout: ShapedLine,
-}
-
-fn arc_point(center: Point<Pixels>, radius: f32, angle: f32) -> Point<Pixels> {
-    point(
-        center.x + px(radius * angle.sin()),
-        center.y - px(radius * angle.cos()),
-    )
-}
-
-/// An arc as cubic segments of at most 90 degrees, angles in radians clockwise from twelve o'clock.
-fn arc_path(builder: &mut PathBuilder, center: Point<Pixels>, radius: f32, from: f32, to: f32) {
-    let sweep = to - from;
-    if sweep.abs() < f32::EPSILON {
-        return;
-    }
-    builder.move_to(arc_point(center, radius, from));
-    let segments = (sweep.abs() / std::f32::consts::FRAC_PI_2).ceil() as u32;
-    for i in 1..=segments {
-        let a = from + sweep * (i - 1) as f32 / segments as f32;
-        let b = from + sweep * i as f32 / segments as f32;
-        let k = 4.0 / 3.0 * ((b - a) / 4.0).tan() * radius;
-        let start = arc_point(center, radius, a);
-        let end = arc_point(center, radius, b);
-        builder.cubic_bezier_to(
-            end,
-            point(start.x + px(a.cos() * k), start.y + px(a.sin() * k)),
-            point(end.x - px(b.cos() * k), end.y - px(b.sin() * k)),
-        );
-    }
-}
-
-fn stroke(window: &mut Window, color: Rgba, width: f32, build: impl FnOnce(&mut PathBuilder)) {
-    let mut builder = PathBuilder::stroke(px(width));
-    build(&mut builder);
-    if let Ok(path) = builder.build() {
-        window.paint_path(path, color);
-    }
 }
 
 fn shape(
@@ -822,29 +813,7 @@ impl Element for Dial {
         );
         // every fixed length of the dial, at the knob's scale (1: the lengths as they are named)
         let k = self.scale;
-        let angle = |p: f32| ARC_START + ARC_SWEEP * p;
-        let shown = self.state.read(cx).shown(self.value);
-        let position = self.range.position(shown);
-        let from = if self.bipolar { 0.5 } else { 0.0 };
-        let (track, fill, tick) = if self.disabled {
-            (
-                rgb(theme::SLATE_800),
-                rgb(theme::SLATE_500),
-                rgb(theme::SLATE_500),
-            )
-        } else {
-            (rgb(theme::SLATE_700), ink(Tone::Accent), ink(Tone::Strong))
-        };
-        stroke(window, track, ARC_STROKE * k, |b| {
-            arc_path(b, center, ARC_RADIUS * k, ARC_START, ARC_START + ARC_SWEEP)
-        });
-        stroke(window, fill, ARC_STROKE * k, |b| {
-            arc_path(b, center, ARC_RADIUS * k, angle(from), angle(position))
-        });
-        stroke(window, tick, TICK_STROKE * k, |b| {
-            b.move_to(arc_point(center, (ARC_RADIUS - 4.0) * k, angle(position)));
-            b.line_to(arc_point(center, (ARC_RADIUS + 3.0) * k, angle(position)));
-        });
+        self.paint_face(center, window, cx);
         if let Some(label) = prepaint.label.take() {
             let top = bounds.origin.y + px(k);
             centered(&label, bounds, top, 14.0 * k, window, cx);
@@ -859,6 +828,7 @@ impl Element for Dial {
         let hitbox = prepaint.hitbox.clone();
         let state = self.state.clone();
         let (value, range, default) = (self.value, self.range, self.default);
+        let magnetic = self.magnetic;
         let on_change = self.on_change.clone();
         let on_commit = self.on_commit.clone();
         let tell: Tell = Rc::new(RefCell::new((on_change, on_commit)));
@@ -942,14 +912,18 @@ impl Element for Dial {
                     return;
                 }
                 let y: f32 = ev.position.y.into();
+                let fine = ev.modifiers.shift;
+                let scale_changed = state.read(cx).drag.is_some_and(|drag| drag.fine != fine);
                 let moved = state.update(cx, |s, _| {
-                    s.moved(y, ev.modifiers.shift, &range, Instant::now())
+                    s.move_dial(y, fine, &range, Instant::now(), magnetic)
                 });
-                if let Some((v, due)) = moved {
+                if moved.is_some() || scale_changed {
                     window.refresh();
-                    if due && let Some(f) = tell.borrow().0.clone() {
-                        f(v, window, cx);
-                    }
+                }
+                if let Some((v, true)) = moved
+                    && let Some(f) = tell.borrow().0.clone()
+                {
+                    f(v, window, cx);
                 }
             });
         }

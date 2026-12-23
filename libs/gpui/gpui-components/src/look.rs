@@ -15,7 +15,9 @@
 //! - [`Cells`] and [`ring_band`]: where a cell look's grid sits in its chart's box: centred, never from the box's
 //!   corner, and through a ring's centre;
 //! - [`ascii_grid`], [`block`], [`shade`], [`ascii_columns`]: the block glyphs of the first ASCII look, kept for
-//!   callers that paint them as text.
+//!   callers that paint them as text;
+//! - [`box_lines`]: light, heavy and double box-drawing glyphs as rectangles on device pixels, so a frame drawn cell
+//!   by cell meets with no seam.
 //!
 //! Every look rests at 0 frames: nothing here animates.
 
@@ -26,10 +28,51 @@ use gpui::{
 
 use crate::theme;
 
+#[cfg(target_os = "macos")]
+#[path = "panel_grade.rs"]
+mod panel_grade;
+#[cfg(target_os = "macos")]
+pub use panel_grade::PanelGradeLayer;
+
+mod box_lines;
 mod grid;
 mod sharp;
+pub use box_lines::*;
 pub use grid::*;
 pub use sharp::*;
+
+/// Four positive intensity steps, sampled once from the same colormap as
+/// the surface and panel passes. Zero and the peak are semantic inks, not
+/// extra stops. Starting at 1/4 keeps an unlit LED distinct from a low value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct InkScale {
+    map: vulpine_gpui_looks::palette::Colormap,
+    stops: [u32; 4],
+}
+
+impl InkScale {
+    /// Resolve a case-sensitive palette id; unknown names are not aliases.
+    pub fn parse(id: &str) -> Option<Self> {
+        let map = vulpine_gpui_looks::palette::Colormap::parse(id)?;
+        let stops = std::array::from_fn(|i| {
+            let [r, g, b] = map
+                .at((i + 1) as f32 / 4.0)
+                .map(|v| (v * 255.0).round() as u32);
+            (r << 16) | (g << 8) | b
+        });
+        Some(Self { map, stops })
+    }
+
+    /// The source colormap's stable id.
+    pub fn id(self) -> &'static str {
+        self.map.id()
+    }
+
+    /// The four sRGB inks as 0xRRGGBB, low to high.
+    pub fn stops(self) -> [u32; 4] {
+        self.stops
+    }
+}
 
 /// One thing to paint, in px from the chart box's top-left corner.
 #[derive(Clone, Debug, PartialEq)]

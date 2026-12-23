@@ -200,9 +200,8 @@ fn the_livened_looks_draw_their_base_bytes_outside_listening_and_under_reduce_mo
     );
 }
 
-/// Swell's and Mosaic's quiet-room life gives way to a voice. Their listening uniforms at a full voice (the mic's level
-/// 1) draw the frame through the shader; the control, the same uniforms in a quiet room, differs (the quiet room's life
-/// shows).
+/// At full mic level Swell and Mosaic draw their original frames. The quiet
+/// room control must differ, or the test could miss the added motion.
 #[test]
 fn a_full_voice_draws_vrg2s_frame_for_swell_and_mosaic() {
     let gpu = crate::alive_tests::gpu();

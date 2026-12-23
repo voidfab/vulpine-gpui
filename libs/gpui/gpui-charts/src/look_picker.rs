@@ -27,6 +27,9 @@ use vulpine_gpui_looks::paint::PaintMode;
 /// What a press on a tile does: the look it names.
 pub type OnMode = Rc<dyn Fn(PaintMode, &mut Window, &mut App)>;
 
+/// Like [`OnMode`], with the tile center in window points, including keyboard picks.
+pub type OnModeAt = Rc<dyn Fn(PaintMode, (f32, f32), &mut Window, &mut App)>;
+
 /// The picker's colors.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PickerInk {
@@ -94,6 +97,34 @@ pub fn look_picker<C: Chart + Clone + 'static>(
     chart_height: f32,
     on_pick: OnMode,
 ) -> Node {
+    look_picker_at(
+        id,
+        name,
+        looks,
+        chosen,
+        sample,
+        says,
+        ink,
+        tile_width,
+        chart_height,
+        Rc::new(move |look, _, window, cx| on_pick(look, window, cx)),
+    )
+}
+
+/// [`look_picker`] with the actual location of the selected tile after wrapping and scrolling.
+#[allow(clippy::too_many_arguments)]
+pub fn look_picker_at<C: Chart + Clone + 'static>(
+    id: impl Into<ElementId>,
+    name: impl Into<Name>,
+    looks: &[PaintMode],
+    chosen: PaintMode,
+    sample: C,
+    says: &str,
+    ink: PickerInk,
+    tile_width: f32,
+    chart_height: f32,
+    on_pick: OnModeAt,
+) -> Node {
     let mut group = labeled(id, Role::RadioGroup, name)
         .flex()
         .flex_row()
@@ -154,10 +185,24 @@ pub fn look_picker<C: Chart + Clone + 'static>(
         } else {
             let on_pick = on_pick.clone();
             let look = tile.look;
+            let center = Rc::new(std::cell::Cell::new((0., 0.)));
+            let measured = center.clone();
             node = node
+                .relative()
+                .child(
+                    gpui::canvas(
+                        move |bounds, _, _| {
+                            let p = bounds.center();
+                            measured.set((f32::from(p.x), f32::from(p.y)));
+                        },
+                        |_, (), _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
                 .cursor_pointer()
                 .hover(move |s| s.border_color(ink.muted))
-                .on_click(move |_, window, cx| on_pick(look, window, cx));
+                .on_click(move |_, window, cx| on_pick(look, center.get(), window, cx));
         }
         // The tile wears the window's ring and reports to its focus trail (none attached: as it was).
         group = group.child(vulpine_gpui_components::focus_trail::spot(

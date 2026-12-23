@@ -7,7 +7,10 @@
 //! the four states at 60 Hz (the two signals from a speech-shaped level, never audio), that frame is drawn at `size` x
 //! `size` and written as `DIR/<style>-<state>.png`; then the speaking frame is drawn `frames` times in one submission
 //! and timed to the device's idle, at `size` and at twice it. The GPU time per frame is that wall time over `frames`
-//! (submission overhead amortized; no timestamp queries, so it includes the pass setup). One JSON line per style goes
+//! (submission overhead amortized, including pass setup). With `--timestamp`, require TIMESTAMP_QUERY
+//! and measure isolated passes instead (`--frames 1 --batches 61`). A sequence of passes
+//! can overlap on Metal and its mean interval is not the cost of an isolated draw.
+//! One JSON line per style goes
 //! to stdout and to `DIR/style-cost.jsonl`, and a contact sheet (rows: styles, columns: states) to
 //! `DIR/contact-sheet.png`. `--batches N` times N batches (`gpu_ms` is their median, `p95` the batch at that rank, each
 //! per frame, so `--frames 10 --batches 40` is 400 frames), and `--only` draws just the styles named. `--per-state`
@@ -25,6 +28,9 @@ use vulpine_gpui_orb_styles::{FaceInputs, OrbFace, OrbState, Phase, Uniforms, ST
 #[path = "common/mod.rs"]
 mod common;
 use common::{gpu, png, Gpu};
+#[path = "common/style_stamps.rs"]
+mod style_stamps;
+use style_stamps::Stamps;
 
 const FORMAT: wgpu::TextureFormat = PICTURE_FORMAT;
 const HZ: f64 = 60.0;
@@ -56,7 +62,7 @@ fn target(gpu: &Gpu, size: u32) -> (wgpu::Texture, wgpu::TextureView) {
 }
 
 /// Milliseconds per frame at the 50th and 95th percentile of `batches` batches: `frames` draws of `u` in one
-/// submission, wall time to the device's idle, over `frames`.
+/// submission, wall time to device idle or the sum of GPU pass times, over `frames`.
 fn cost(
     gpu: &Gpu,
     r: &StyleRenderer,
@@ -64,7 +70,12 @@ fn cost(
     size: u32,
     frames: u32,
     batches: usize,
-) -> (f64, f64) {
+) -> Result<(f64, f64), String> {
+    let stamps = gpu
+        .device
+        .features()
+        .contains(wgpu::Features::TIMESTAMP_QUERY)
+        .then(|| Stamps::new(gpu));
     let (_texture, view) = target(gpu, size);
     let mut u = *u;
     u.set_resolution([size as f32, size as f32]);
@@ -73,21 +84,64 @@ fn cost(
     let batch = || {
         let started = Instant::now();
         let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        if let Some(s) = &stamps {
+            r.draw_timed(&mut encoder, &gpu.queue, &view, &u, Some(s.pass()));
+            return s.measure(gpu, encoder);
+        }
         for _ in 0..frames {
             r.draw(&mut encoder, &gpu.queue, &view, &u);
         }
         gpu.queue.submit([encoder.finish()]);
-        let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
-        started.elapsed().as_secs_f64() * 1e3 / f64::from(frames)
+        gpu.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|e| e.to_string())?;
+        Ok(started.elapsed().as_secs_f64() * 1e3 / f64::from(frames))
     };
     let warm = Instant::now();
     while warm.elapsed().as_secs_f64() < 0.5 {
-        batch();
+        batch()?;
     }
-    let mut runs: Vec<f64> = (0..batches.max(1)).map(|_| batch()).collect();
+    let mut runs: Vec<f64> = (0..batches).map(|_| batch()).collect::<Result<_, _>>()?;
     runs.sort_by(f64::total_cmp);
     let rank = |q: f64| runs[((runs.len() - 1) as f64 * q).round() as usize];
-    (rank(0.5), rank(0.95))
+    Ok((rank(0.5), rank(0.95)))
+}
+
+/// The Liquid finishes, two rows of six per state, on identical clocks.
+fn liquid_sheet(gpu: &Gpu, out: &std::path::Path) -> Result<(), String> {
+    use vulpine_gpui_orb_styles::{OrbDriver, Signals, Step, LIQUID, LIQUID_FINISHES};
+    let renderer = StyleRenderer::new(&gpu.device, &gpu.queue, FORMAT, &LIQUID);
+    let mut pixels = vec![0; 384 * 256 * 4];
+    for (index, finish) in LIQUID_FINISHES.iter().enumerate() {
+        for (band, state) in [OrbState::Idle, OrbState::Thinking].into_iter().enumerate() {
+            let mut driver = OrbDriver::new(&LIQUID, state, 0.);
+            finish.apply(driver.overrides_mut());
+            let mut request = Step {
+                state,
+                resolution: [64.; 2],
+                reduced_motion: true,
+                signals: Signals::default(),
+            };
+            let mut frame = driver.step(&request, 0.);
+            request.reduced_motion = false;
+            for i in 1..=120 {
+                frame = driver.step(&request, f64::from(i) / HZ);
+            }
+            let shot = picture(
+                &gpu.device,
+                &gpu.queue,
+                &renderer,
+                &frame.uniforms,
+                (64, 64),
+            );
+            for (y, line) in shot.as_chunks::<{ 64 * 4 }>().0.iter().enumerate() {
+                let row = 128 * band + 64 * (index / 6) + y;
+                let start = (row * 384 + (index % 6) * 64) * 4;
+                pixels[start..start + line.len()].copy_from_slice(line);
+            }
+        }
+    }
+    png(&out.join("liquid-finishes.png"), 384, 256, &pixels).map_err(|e| e.to_string())
 }
 
 fn main() -> Result<(), String> {
@@ -98,8 +152,9 @@ fn main() -> Result<(), String> {
             .and_then(|i| args.get(i + 1).cloned())
     };
     let out = PathBuf::from(value("--out").ok_or("--out DIR")?);
+    let timestamp = args.iter().any(|a| a == "--timestamp");
     let frames: u32 = value("--frames")
-        .map_or(Ok(120), |v| v.parse())
+        .map_or(Ok(if timestamp { 1 } else { 120 }), |v| v.parse())
         .map_err(|_| "--frames N")?;
     let size: u32 = value("--size")
         .map_or(Ok(256), |v| v.parse())
@@ -138,11 +193,31 @@ fn main() -> Result<(), String> {
     if styles.is_empty() {
         return Err("--only names no registry style (a face needs --faces)".into());
     }
-    if !size.is_multiple_of(64) {
-        return Err("--size must be a multiple of 64".into());
+    if frames == 0 || batches == 0 || size == 0 || !size.is_multiple_of(64) {
+        return Err(
+            "positive --frames and --batches required; --size must be a positive multiple of 64"
+                .into(),
+        );
     }
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let gpu = gpu()?;
+    if timestamp && frames != 1 {
+        return Err(
+            "use --frames 1 with --timestamp; increase --batches for independent samples".into(),
+        );
+    }
+    let gpu = if timestamp {
+        common::gpu_with(wgpu::Features::TIMESTAMP_QUERY)?
+    } else {
+        gpu()?
+    };
+    let clock = if timestamp {
+        "timestamp_query"
+    } else {
+        "submit_to_idle"
+    };
+    if args.iter().any(|a| a == "--liquid-sheet") {
+        liquid_sheet(&gpu, &out)?;
+    }
     let mut jsonl = fs::File::create(out.join("style-cost.jsonl")).map_err(|e| e.to_string())?;
     let (cols, rows) = (OrbState::ALL.len() as u32, styles.len() as u32);
     let mut sheet = vec![0u8; (cols * size * rows * size * 4) as usize];
@@ -180,7 +255,7 @@ fn main() -> Result<(), String> {
                 speaking = u;
             }
             if per_state {
-                let (p50, p95) = cost(&gpu, &renderer, &u, size, frames, batches);
+                let (p50, p95) = cost(&gpu, &renderer, &u, size, frames, batches)?;
                 states.push(format!("\"{}\":[{p50:.4},{p95:.4}]", state.word()));
             }
             let rgba = picture(&gpu.device, &gpu.queue, &renderer, &u, (size, size));
@@ -203,10 +278,10 @@ fn main() -> Result<(), String> {
                     .copy_from_slice(&rgba[src..src + (size * 4) as usize]);
             }
         }
-        let (ms, p95) = cost(&gpu, &renderer, &speaking, size, frames, batches);
-        let (ms2, p95_2) = cost(&gpu, &renderer, &speaking, size * 2, frames, batches);
+        let (ms, p95) = cost(&gpu, &renderer, &speaking, size, frames, batches)?;
+        let (ms2, p95_2) = cost(&gpu, &renderer, &speaking, size * 2, frames, batches)?;
         let line = format!(
-            "{{\"style\":\"{}\",\"adapter\":\"{}\",\"frames\":{frames},\"batches\":{batches},\"size\":{size},\"gpu_ms\":{ms:.4},\"p95\":{p95:.4},\"size2\":{},\"gpu_ms2\":{ms2:.4},\"p95_2\":{p95_2:.4},\"states\":{{{}}}}}",
+            "{{\"style\":\"{}\",\"adapter\":\"{}\",\"clock\":\"{clock}\",\"frames\":{frames},\"batches\":{batches},\"size\":{size},\"gpu_ms\":{ms:.4},\"p95\":{p95:.4},\"size2\":{},\"gpu_ms2\":{ms2:.4},\"p95_2\":{p95_2:.4},\"states\":{{{}}}}}",
             style.id,
             gpu.adapter,
             size * 2,

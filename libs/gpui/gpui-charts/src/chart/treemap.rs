@@ -25,6 +25,10 @@ use super::Chart;
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
 use vulpine_gpui_looks::paint::PaintMode;
 
+#[path = "treemap_tide.rs"]
+mod tide;
+pub use tide::{Tide, TideFrame};
+
 /// How long a reflow runs, in seconds (a card's cue; a chart takes the eased progress).
 pub const REFLOW_S: f64 = 0.5;
 /// The space between two tiles, in px.

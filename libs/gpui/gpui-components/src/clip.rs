@@ -184,22 +184,48 @@ mod player {
     #[link(name = "AVFoundation", kind = "framework")]
     unsafe extern "C" {}
 
+    /// A main-thread voice independent of the shared preview slot. Dropping
+    /// its owner (for instance, closing a movie) silences just this voice.
+    pub struct ClipVoice(Retained<AnyObject>);
+
+    impl ClipVoice {
+        /// The playhead in seconds, including the offset passed to [`start`].
+        /// A stopped player can report zero again; never rewind to that value.
+        pub fn position(&self) -> Option<f64> {
+            // SAFETY: the retained AVAudioPlayer exposes isPlaying (BOOL) and
+            // currentTime (NSTimeInterval, a double); neither has arguments.
+            let t: f64 = unsafe { msg_send![&*self.0, currentTime] };
+            let running: Bool = unsafe { msg_send![&*self.0, isPlaying] };
+            (running.as_bool() && t.is_finite() && t >= 0.).then_some(t)
+        }
+    }
+
+    impl Drop for ClipVoice {
+        fn drop(&mut self) {
+            // SAFETY: this is the AVAudioPlayer retained in start. No argument or return value.
+            let () = unsafe { msg_send![&*self.0, stop] };
+        }
+    }
+
     thread_local! {
         /// The player playing now (AVAudioPlayer stops when released).
-        static CURRENT: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
+        static CURRENT: RefCell<Option<ClipVoice>> = const { RefCell::new(None) };
     }
 
     pub fn stop() {
-        CURRENT.with(|slot| {
-            if let Some(player) = slot.borrow_mut().take() {
-                // SAFETY: `player` is an AVAudioPlayer this module made; `stop` takes no argument.
-                let () = unsafe { msg_send![&*player, stop] };
-            }
-        });
+        CURRENT.with(|slot| drop(slot.take()));
     }
 
     pub fn play(clip: &Clip) -> Result<(), ClipError> {
         stop();
+        let voice = start(clip, std::time::Duration::ZERO)?;
+        CURRENT.with(|slot| *slot.borrow_mut() = Some(voice));
+        Ok(())
+    }
+
+    /// Play from the indicated time, returning ownership of this voice to
+    /// the caller. Call on the main thread. Does not replace a preview.
+    pub fn start(clip: &Clip, at: std::time::Duration) -> Result<ClipVoice, ClipError> {
         let class = AnyClass::get(c"AVAudioPlayer")
             .ok_or_else(|| ClipError::Player("AVAudioPlayer is missing".into()))?;
         let data = NSData::with_bytes(clip.bytes());
@@ -222,15 +248,21 @@ mod player {
             );
             return Err(ClipError::Player(why));
         };
+        if !at.is_zero() {
+            // SAFETY: AVAudioPlayer.currentTime is a read-write NSTimeInterval (double, in seconds).
+            let () = unsafe { msg_send![&*player, setCurrentTime: at.as_secs_f64()] };
+        }
         // SAFETY: `player` is a live AVAudioPlayer; `play` takes no argument and returns a BOOL.
         let started: Bool = unsafe { msg_send![&*player, play] };
         if !started.as_bool() {
             return Err(ClipError::Player("it would not start".into()));
         }
-        CURRENT.with(|slot| *slot.borrow_mut() = Some(player));
-        Ok(())
+        Ok(ClipVoice(player))
     }
 }
+
+#[cfg(target_os = "macos")]
+pub use player::{start, ClipVoice};
 
 /// Plays `clip` from memory, stopping the one before. Call it on the main thread. Nothing is written to disk.
 pub fn play(clip: &Clip) -> Result<(), ClipError> {

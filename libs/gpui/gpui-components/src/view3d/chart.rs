@@ -517,6 +517,14 @@ pub fn set_focus_opacity(uniforms: &mut [f32; UNIFORM_FLOATS], opacity: f32) {
     uniforms[67] = opacity;
 }
 
+/// Opt a Cartesian plot into spectral ink. The row count is unused for plots;
+/// heatmaps keep their actual row count and forecasts retain their own ramp.
+pub fn enable_spectrum(uniforms: &mut [f32; UNIFORM_FLOATS]) {
+    if uniforms[8] == 2.0 {
+        uniforms[4] = 1.0;
+    }
+}
+
 fn bytes(floats: &[f32]) -> Vec<u8> {
     floats.iter().flat_map(|f| f.to_ne_bytes()).collect()
 }
@@ -577,7 +585,13 @@ impl Drop for OpenGuard {
     }
 }
 
-pub(crate) const SHADER: &str = include_str!("chart.wgsl");
+/// Shared material for custom point and radial passes alongside the native plot.
+pub const SPECTRUM: &str = include_str!("chart_spectrum.wgsl");
+pub(crate) const SHADER: &str = concat!(
+    include_str!("chart_spectrum.wgsl"),
+    "\n",
+    include_str!("chart.wgsl")
+);
 
 /// A chart's scene: the device's one chart pipeline, its own uniform block and data buffer, drawn on the view's
 /// producer thread (or once by [`vulpine_gpui_surface::offscreen::render`], for a gate).

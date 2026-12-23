@@ -9,7 +9,7 @@ pub(super) const DOT_PITCH: f32 = 2.0;
 
 /// A dot-matrix line of `cols` characters: the lit dots spell `words` (each word its own color), the rest unlit
 /// (`off`). Decoration: what it says is the caller's to name elsewhere.
-pub(super) fn dot_line(words: &[(String, u32)], cols: usize, off: u32) -> Div {
+pub(super) fn dot_line(words: &[(String, u32)], cols: usize, off: u32, reduce: bool) -> Div {
     let dot = DOT_PITCH * 0.72;
     let mut chars: Vec<(char, u32)> = Vec::new();
     for (i, (word, color)) in words.iter().enumerate() {
@@ -41,5 +41,13 @@ pub(super) fn dot_line(words: &[(String, u32)], cols: usize, off: u32) -> Div {
             }
         }
     }
-    el
+    if !reduce {
+        #[cfg(target_os = "macos")]
+        {
+            use vulpine_gpui_looks::metal::{Alloy, Ground, MetalLook};
+            let look = MetalLook::preset(Alloy::Chromatic, Ground::Dark);
+            el = el.child(crate::metal::inlay(look, 4.).absolute().inset(px(-3.)));
+        }
+    }
+    div().absolute().left(px(10.)).top(px(7.)).child(el)
 }

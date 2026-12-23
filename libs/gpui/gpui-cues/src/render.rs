@@ -40,6 +40,8 @@ pub const MODE_JITTER: f64 = 0.005;
 const REVERSIBLE: [Cue; 3] = [Cue::Navigate, Cue::Toggle, Cue::Count];
 /// Noise filters glide in steps of this many samples.
 const FILTER_STEP: usize = 32;
+/// Mixed into a layer's noise position to seed its grain's dither.
+const GRAIN_SEED: u32 = 0x9e37_79b9;
 
 /// Which part of a gesture a play sounds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -194,16 +196,26 @@ fn shaped(
     } else {
         1.0
     };
-    // going back, a glide starts where it would have ended
+    // going back, a glide starts where it would have ended, and a contour moves the other way
     let (from, to) = match layer.glide_to {
         Some(to) if reverse => (to, Some(frequency)),
         glide => (frequency, glide),
+    };
+    let contour = if reverse {
+        layer
+            .contour
+            .iter()
+            .map(|&(t, ratio)| (t, 1.0 / ratio))
+            .collect()
+    } else {
+        layer.contour.clone()
     };
     Layer {
         source: layer.with_frequency(from * pitch),
         glide_to: to.map(|to| to * pitch),
         peak: layer.peak * gain * strike.force,
         decay: layer.decay * length * jitter,
+        contour,
         ..layer.clone()
     }
 }
@@ -268,8 +280,11 @@ fn envelope(layer: &Layer, fall: f64, t: f64) -> f64 {
     }
 }
 
-/// The pitch at `t`: held, or gliding exponentially to `glide_to` over the glide time.
+/// The pitch at `t`: along its contour, held, or gliding exponentially to `glide_to` over the glide time.
 fn pitch_at(layer: &Layer, from: f64, t: f64) -> f64 {
+    if !layer.contour.is_empty() {
+        return from * contour_ratio(&layer.contour, t);
+    }
     let Some(to) = layer.glide_to else {
         return from;
     };
@@ -281,6 +296,24 @@ fn pitch_at(layer: &Layer, from: f64, t: f64) -> f64 {
     } else {
         from * (to / from).powf(t / time)
     }
+}
+
+/// A contour's ratio at `t`: the first point's before it, moving exponentially between points, the last point's after.
+fn contour_ratio(points: &[(f64, f64)], t: f64) -> f64 {
+    let (first_time, first_ratio) = points[0];
+    if t <= first_time {
+        return first_ratio;
+    }
+    for pair in points.windows(2) {
+        let ((t0, r0), (t1, r1)) = (pair[0], pair[1]);
+        if t <= t1 {
+            if t1 <= t0 {
+                return r1;
+            }
+            return r0 * (r1 / r0).powf((t - t0) / (t1 - t0));
+        }
+    }
+    points[points.len() - 1].1
 }
 
 /// Renders cues of any theme at one sample rate. It holds what every render at that rate shares (the noise, the
@@ -323,14 +356,17 @@ impl Renderer {
     /// One play, one channel (the room's first): what an app plays mono.
     pub fn render(&self, theme: &SoundTheme, cue: Cue, play: &Play) -> Vec<f32> {
         let dry = self.dry(theme, cue, play);
-        self.finish(&dry, theme.recipe(cue), 0)
+        self.finish(&dry, theme.recipe(cue), play, 0)
     }
 
     /// One play in stereo: the same sound through the room's two channels.
     pub fn render_stereo(&self, theme: &SoundTheme, cue: Cue, play: &Play) -> [Vec<f32>; 2] {
         let dry = self.dry(theme, cue, play);
         let recipe = theme.recipe(cue);
-        [self.finish(&dry, recipe, 0), self.finish(&dry, recipe, 1)]
+        [
+            self.finish(&dry, recipe, play, 0),
+            self.finish(&dry, recipe, play, 1),
+        ]
     }
 
     /// A cue's level: its K-weighted loudness over its loudest [`LEVEL_WINDOW_SECONDS`] (vulpine-gpui-audio-io's
@@ -379,6 +415,9 @@ impl Renderer {
         let count = ((layer.attack + layer.decay + SOURCE_STOP_PADDING) * rate).round() as usize;
         let from = layer.frequency();
         let noise_from = (random.next_f64() * self.noise.len() as f64).floor() as usize;
+        // grain's dither draws from its own stream, so a theme without grain renders as it always has
+        let mut dither = Rng::new((noise_from as u32) ^ GRAIN_SEED);
+        let pulse = |t: f64| layer.pulse.map_or(1.0, |pulse| pulse.gain(t));
         let fall = fall_time(layer.decay);
         let start = start.min(out.len());
         let span = count.min(out.len() - start);
@@ -395,7 +434,13 @@ impl Renderer {
                     let t = i as f64 / rate;
                     phase +=
                         (2.0 * std::f64::consts::PI * pitch_at(layer, from, t) * detune) / rate;
-                    *sample += envelope(layer, fall, t) * phase.sin();
+                    let wave = match layer.grain {
+                        Some(grain) => {
+                            grain.hold(phase.sin(), (dither.next_f64(), dither.next_f64()))
+                        }
+                        None => phase.sin(),
+                    };
+                    *sample += envelope(layer, fall, t) * pulse(t) * wave;
                 }
             }
             Source::Noise { filter, q, .. } => {
@@ -409,17 +454,18 @@ impl Renderer {
                     let x = f64::from(self.noise[(noise_from + i) % self.noise.len()]);
                     let y = k[0] * x + k[1] * x1 + k[2] * x2 - k[3] * y1 - k[4] * y2;
                     (x2, x1, y2, y1) = (x1, x, y1, y);
-                    *sample += envelope(layer, fall, t) * y;
+                    *sample += envelope(layer, fall, t) * pulse(t) * y;
                 }
             }
         }
     }
 
-    fn finish(&self, dry: &[f64], recipe: &Recipe, channel: usize) -> Vec<f32> {
+    fn finish(&self, dry: &[f64], recipe: &Recipe, play: &Play, channel: usize) -> Vec<f32> {
         if dry.is_empty() {
             return Vec::new();
         }
-        let gain = recipe.master_gain * OUTPUT_GAIN;
+        // the trim bakes a designed level in (`Recipe::trim_db`); none in a built-in theme
+        let gain = recipe.master_gain * recipe.trim_gain(play.emphasis, play.back) * OUTPUT_GAIN;
         let send = ROOM_SEND * recipe.room;
         let wet = dsp::convolve(dry, &self.rooms[channel]);
         let mixed: Vec<f64> = dry

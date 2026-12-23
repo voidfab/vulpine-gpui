@@ -1,0 +1,44 @@
+# A voice assistant's usage map as a score (mute moves to -26, the top of the occasional band, so it is
+# told apart in the dark over a voice). The same moments at the same levels for every direction; only the theme
+# changes. Levels are K-weighted, the loudest 100 ms, in LUFS. The voice stand-in plays at -16 (about where a reply's
+# loudest syllables sit at the desk); nothing here is louder than it except the alarm.
+title The moments of the usage map, one at a time, then on the loud syllables of a voice stand-in
+
+section 1. the moments, one at a time (0.9 s of silence after each)
+@0.5   open      normal -30        | wake heard
++0.9   tap       normal -38        | turn committed (reply more than 350 ms away)
++0.9   loading   normal -40        | thinking long (once, at 3 s)
++0.9   close     normal -34        | barge-in
++0.9   success   normal -28        | house action done (instead of words)
++0.9   count     normal -34        | confirm window opens
+^1.2   count     strong -30        | confirm: last warning, 1 s before it closes
++0.9   toggle    normal -26        | mute on
++0.9   toggle    normal -26 back   | mute off
++0.9   ready     normal -26        | fleet agent done
++0.9   navigate  normal -26        | before an announcement
++0.9   attention normal -24        | needs you
++0.9   warning   normal -28        | link lost
++0.9   success   subtle -38        | link back (only after an audible link lost)
++0.9   error     normal -24        | error
++0.9   attention strong -18        | alarm or timer due (one round)
+
+section silent by design: listening, wake rejected, tool running, reply starting, keystrokes and clicks in the Admin, Admin changes applied, a turn whose reply starts within 350 ms, link back after an outage nobody heard, confirm ticks once the person answers
+
+section 2. on the voice stand-in: each cue lands on a loud syllable, or on a hiss (an s or sh) for the hardest case
++1.2   bed 1.8 -16 3                   | person talking (stand-in)
+^0.6   open      normal -30 on         | wake heard as the person keeps talking
++0.7   bed 1.8 -16 4                   | person talking (stand-in)
+^0.6   toggle    normal -26 on         | mute on while they talk
++0.7   bed 1.8 -16 5                   | person adding a word (stand-in)
+^0.6   tap       normal -38 on-hiss    | turn committed as they add a word (on a hiss)
++0.7   bed 1.8 -16 6                   | person talking over the reply (stand-in)
+^0.4   close     normal -34 on         | barge-in as the reply is cut
++0.7   bed 1.8 -16 7                   | person talking (stand-in)
+^0.6   toggle    normal -26 back on-hiss | mute off on a hiss
++0.9   count     normal -34            | confirm window opens (silence)
++0.6   bed 1.8 -16 8                   | person answering the confirm (stand-in)
+^0.1   count     strong -30 on         | last warning as they start answering (the race; nothing after it)
++0.7   bed 1.8 -16 9                   | someone else talking in the room (stand-in)
+^0.6   success   normal -28 on-hiss    | house action done while the room talks (on a hiss)
++0.7   bed 1.8 -16 10                  | someone else talking in the room (stand-in)
+^0.6   loading   normal -40 on         | thinking long while the room talks

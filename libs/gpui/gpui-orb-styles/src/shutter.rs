@@ -297,11 +297,39 @@ fn mirrored(opening: bool, rings: f32, bezel: f32) -> f64 {
     }
 }
 
+/// The covering on a sleeping face. This is paint, never microphone state.
+/// The numeric values occupy the previously constant plate alpha in the GPU block.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum MicOffFinish {
+    #[default]
+    Hex = 1,
+    Hush = 2,
+    Eclipse = 3,
+}
+
+impl MicOffFinish {
+    pub const ALL: [Self; 3] = [Self::Hex, Self::Hush, Self::Eclipse];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Hex => "hex",
+            Self::Hush => "hush",
+            Self::Eclipse => "eclipse",
+        }
+    }
+
+    pub fn named(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|f| f.id() == id)
+    }
+}
+
 /// The shutter's timeline: awake (open) or asleep (shut), and the play between them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HexShutter {
     layout: ShutterLayout,
     colors: ShutterColors,
+    finish: MicOffFinish,
     awake: bool,
     play: Option<Play>,
 }
@@ -312,6 +340,7 @@ impl HexShutter {
         HexShutter {
             layout,
             colors,
+            finish: MicOffFinish::default(),
             awake,
             play: None,
         }
@@ -328,6 +357,11 @@ impl HexShutter {
 
     pub fn awake(&self) -> bool {
         self.awake
+    }
+
+    /// Change only the material, without restarting an interrupted close.
+    pub fn set_finish(&mut self, finish: MicOffFinish) {
+        self.finish = finish;
     }
 
     pub fn layout(&self) -> ShutterLayout {
@@ -351,6 +385,11 @@ impl HexShutter {
     /// from shut or open. True when a wake started a play (the host then calls
     /// `OrbFace::wake(now, shutter.reflex_delay())`).
     pub fn set_awake(&mut self, awake: bool, now: f64, reduced_motion: bool) -> bool {
+        if reduced_motion {
+            self.play = None;
+            self.awake = awake;
+            return false;
+        }
         if awake == self.awake {
             return false;
         }
@@ -366,13 +405,13 @@ impl HexShutter {
         let (skip, light) = turned.unwrap_or((0.0, if self.awake { 1.0 } else { 0.15 }));
         let end = if awake { OPEN_S } else { CLOSE_S };
         self.awake = awake;
-        self.play = (!reduced_motion).then_some(Play {
+        self.play = Some(Play {
             start: now,
             opening: awake,
             skip,
             light_from: Some((light, LIGHT_BLEND_S.min(end - skip).max(1e-3))),
         });
-        awake && !reduced_motion
+        awake
     }
 
     /// How long after a wake the last ring opens: the pupil holds wide until then (less when the wake turned back a
@@ -400,14 +439,22 @@ impl HexShutter {
         };
         let l = self.layout;
         let c = self.colors;
+        // The stage's antialias inset is at most one *device* pixel. A
+        // proportional inset alone uncovers the LED corners at Retina sizes.
+        // Keep the blade lattice fixed; extend only the final clipping mask.
+        let extension = if l.radius == ShutterLayout::CLIP.radius && l.outer == l.radius {
+            (1.0 - 2.0 / res[0].min(res[1]).max(1.0) - l.radius).max(0.0)
+        } else {
+            0.0
+        };
         let mut u = [0.0; SHUTTER_FLOATS];
         u[..16].copy_from_slice(&[
             res[0],
             res[1],
             0.0,
             0.0,
-            l.radius,
-            l.outer,
+            l.radius + extension,
+            l.outer + extension,
             l.cell(),
             l.rings_max() as f32,
             l.rings as f32,
@@ -419,10 +466,10 @@ impl HexShutter {
             bezel_light,
             // The clip's squareness, its half side less its corner radius (0 for the round stage). The slot
             // is not a pad; the shut blades stay plain metal.
-            (l.radius - l.corner).max(0.0),
+            (l.radius - l.corner).max(0.0) * (1.0 + extension / ShutterLayout::CLIP.radius),
         ]);
         u[16..19].copy_from_slice(&c.plate);
-        u[19] = 1.0;
+        u[19] = self.finish as u8 as f32;
         u[20..23].copy_from_slice(&c.light);
         u[23] = 1.0;
         ShutterFrame {

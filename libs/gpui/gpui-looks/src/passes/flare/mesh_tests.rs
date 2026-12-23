@@ -305,3 +305,49 @@ fn the_widest_ghosts_can_be_left_out_and_the_ghosts_with_a_shape_stay() {
     // a compact ghost with a few strays is still compact
     assert_eq!(keep(&spread(10.0, 4), 100, 0.5), 1.0);
 }
+
+#[test]
+fn a_wide_triangle_fills_the_pixels_a_walk_over_its_box_finds() {
+    let px = 48_u32;
+    // a fixed run of corners from well outside the sprite to well inside it
+    let mut state = 0x2545_f491_u32;
+    let mut next = |lo: f32, hi: f32| {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        lo + (hi - lo) * (state as f32 / u32::MAX as f32)
+    };
+    let cross = |a: [f32; 2], b: [f32; 2], c: [f32; 2]| {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    let mut wide = 0;
+    for round in 0..2000 {
+        // whole numbers every third time, so edges run through pixels' middles
+        let mut corner = || {
+            let p = [next(-40.0, 90.0), next(-40.0, 90.0)];
+            if round % 3 == 0 {
+                p.map(f32::round)
+            } else {
+                p
+            }
+        };
+        let p = [corner(), corner(), corner()];
+        let doubled = cross(p[0], p[1], p[2]);
+        if doubled.abs() < 40.0 {
+            continue;
+        }
+        let mut acc = vec![[0.0_f32; 3]; (px * px) as usize];
+        fill(&mut acc, px, p, 1, doubled.abs() * 0.5);
+        for (i, pixel) in acc.iter().enumerate() {
+            let at = [(i as u32 % px) as f32, (i as u32 / px) as f32];
+            let turn = doubled.signum();
+            let covered = cross(p[1], p[2], at) * turn >= 0.0
+                && cross(p[2], p[0], at) * turn >= 0.0
+                && cross(p[0], p[1], at) * turn >= 0.0;
+            let expected = if covered { 1.0 } else { 0.0 };
+            assert_eq!(pixel[1], expected, "{p:?} at {at:?}");
+            wide += u32::from(covered);
+        }
+    }
+    assert!(wide > 10_000, "the triangles covered {wide} pixels");
+}

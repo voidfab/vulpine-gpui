@@ -38,6 +38,8 @@ fn write_wave(queue: &wgpu::Queue, texture: &wgpu::Texture, row: &[f32; wave::TE
     );
 }
 
+mod petals;
+
 /// One style's pipeline and the resources every style shares (the uniform buffer, the field and its sampler).
 #[derive(Debug)]
 pub struct StyleRenderer {
@@ -53,6 +55,7 @@ pub struct StyleRenderer {
     wave: wgpu::Texture,
     /// The wave the texture holds now (`None`: the row of zeros), so an unchanged frame writes nothing.
     wave_held: std::cell::Cell<Option<Wave>>,
+    petals: Option<Box<petals::Petals>>,
 }
 
 fn bind_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
@@ -112,6 +115,7 @@ fn pipeline(
     format: wgpu::TextureFormat,
     style: &OrbStyle,
     under: bool,
+    feedback: bool,
 ) -> wgpu::RenderPipeline {
     let blend = under.then_some(wgpu::BlendState {
         color: UNDER,
@@ -126,6 +130,14 @@ fn pipeline(
         bind_group_layouts: &[Some(layout)],
         immediate_size: 0,
     });
+    let targets = [
+        Some(wgpu::ColorTargetState {
+            format,
+            blend,
+            write_mask: wgpu::ColorWrites::ALL,
+        }),
+        Some(FLOAT_FORMAT.into()),
+    ];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(style.id),
         layout: Some(&pipeline_layout),
@@ -137,12 +149,12 @@ fn pipeline(
         },
         fragment: Some(wgpu::FragmentState {
             module: &module,
-            entry_point: Some(style.fragment_entry()),
-            targets: &[Some(wgpu::ColorTargetState {
-                format,
-                blend,
-                write_mask: wgpu::ColorWrites::ALL,
-            })],
+            entry_point: Some(if feedback {
+                "petal_live"
+            } else {
+                style.fragment_entry()
+            }),
+            targets: &targets[..if feedback { 2 } else { 1 }],
             compilation_options: Default::default(),
         }),
         primitive: wgpu::PrimitiveState::default(),
@@ -150,6 +162,38 @@ fn pipeline(
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,
         cache: None,
+    })
+}
+
+fn bind_field(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    uniforms: &wgpu::Buffer,
+    field: &wgpu::TextureView,
+    sampler: &wgpu::Sampler,
+    wave: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("orb-styles"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniforms.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::TextureView(field),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(wave),
+            },
+        ],
     })
 }
 
@@ -250,30 +294,17 @@ impl StyleRenderer {
             contents: &Uniforms::default().to_bytes(),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("orb-styles"),
-            layout: &layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniforms.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&field_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&wave_view),
-                },
-            ],
-        });
-        let pipeline = pipeline(device, &layout, format, style, under);
+        let bind = bind_field(
+            device,
+            &layout,
+            &uniforms,
+            &field_view,
+            &sampler,
+            &wave_view,
+        );
+        let pipeline = pipeline(device, &layout, format, style, under, false);
         StyleRenderer {
+            petals: petals::Petals::for_style(device, &layout, format, style, under),
             style,
             format,
             under,
@@ -307,7 +338,9 @@ impl StyleRenderer {
     /// Swaps the style's pipeline; the uniform buffer and the field stay.
     pub fn set_style(&mut self, device: &wgpu::Device, style: &'static OrbStyle) {
         if !std::ptr::eq(self.style, style) {
-            self.pipeline = pipeline(device, &self.layout, self.format, style, self.under);
+            self.pipeline = pipeline(device, &self.layout, self.format, style, self.under, false);
+            self.petals =
+                petals::Petals::for_style(device, &self.layout, self.format, style, self.under);
             self.style = style;
         }
     }
@@ -341,9 +374,9 @@ impl StyleRenderer {
     ) {
         const _: () = assert!(UNIFORM_FLOATS * 4 == 320, "OrbUniforms is 320 bytes");
         queue.write_buffer(&self.uniforms, 0, &uniforms.to_bytes());
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some(self.style.id),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+        let wake = self.petals.as_ref().and_then(|p| p.frame(self, uniforms));
+        let colors = [
+            Some(wgpu::RenderPassColorAttachment {
                 view: target,
                 depth_slice: None,
                 resolve_target: None,
@@ -355,14 +388,22 @@ impl StyleRenderer {
                     },
                     store: wgpu::StoreOp::Store,
                 },
-            })],
+            }),
+            wake.as_ref().map(|w| w.attachment()),
+        ];
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some(self.style.id),
+            color_attachments: &colors[..if wake.is_some() { 2 } else { 1 }],
             depth_stencil_attachment: None,
             timestamp_writes,
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &self.bind, &[]);
+        let (pipeline, bind) = wake
+            .as_ref()
+            .map_or((&self.pipeline, &self.bind), |w| w.resources());
+        pass.set_pipeline(pipeline);
+        pass.set_bind_group(0, bind, &[]);
         pass.draw(0..3, 0..1);
     }
 }

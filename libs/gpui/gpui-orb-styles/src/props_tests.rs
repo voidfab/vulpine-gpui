@@ -754,17 +754,22 @@ proptest! {
         let mut prev = shutter_values(&shutter.frame(now, res));
         let mut last_turn = 0.0;
         for step in &history {
-            let mut landed = false;
             if let Some(awake) = step.awake {
                 let turns = awake != shutter.awake();
                 let before = shutter_values(&shutter.frame(now, res));
                 shutter.set_awake(awake, now, step.reduced);
+                if step.reduced {
+                    // Reduce Motion may change during a play without another
+                    // mic toggle. Require the exact cold-start frame now.
+                    let rest = HexShutter::for_style(STYLES[style], awake).frame(now, res);
+                    prop_assert_eq!(shutter.frame(now, res), rest);
+                    prev = shutter_values(&rest);
+                }
                 if turns {
                     last_turn = now;
-                    landed = step.reduced;
                     // A wake or a sleep, from rest or turned back mid-move, starts where the shutter is: the same
                     // instant drawn before and after the turn is the same picture (a Reduce Motion landing excepted).
-                    if !landed {
+                    if !step.reduced {
                         let after = shutter_values(&shutter.frame(now, res));
                         for (i, (a, b)) in before.iter().zip(&after).enumerate() {
                             prop_assert!(
@@ -776,12 +781,12 @@ proptest! {
                     }
                 }
             }
-            for k in 0..step.frames {
+            for _ in 0..step.frames {
                 now += step.dt;
                 let f = shutter.frame(now, res);
                 let values = shutter_values(&f);
                 prop_assert!(values.iter().all(|v| v.is_finite()), "a shutter value is not finite at {now:.3} s");
-                if !(k == 0 && landed) {
+                {
                     // The designed speeds: a ring's blade (easeInOutCubic, slope 3, over 45 % of a 0.48 to 0.61 s
                     // move) peaks near 14 of its travel a second; the bezel's fade (0.12 to 0.15 s) near 25.
                     let n = values.len();

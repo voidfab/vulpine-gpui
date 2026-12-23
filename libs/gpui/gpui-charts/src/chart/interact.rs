@@ -12,8 +12,13 @@
 //! - [`InteractiveSpark`]: a [`Sparkline`] wrapped in the pure half, its state kept in the window under its id.
 //!
 //! The wheel zooms only with Command or Control held (or a trackpad pinch); a plain wheel scrolls the page the chart
-//! sits on. A brush released outside the chart ends where the pointer last was inside it. No animation: a zoom or a
-//! brush jumps, so Reduce Motion has nothing to stop.
+//! sits on. A brush released outside the chart ends where the pointer last was inside it.
+//! [`InteractiveSpark::instrument`] opts into a finite lens glide in the flat look.
+
+#[path = "instrument.rs"]
+mod instrument;
+use instrument::{Glide, Instrument, Lens};
+use vulpine_gpui_components::presence;
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -44,15 +49,23 @@ pub const EDGE_INSET: f32 = 2.0;
 /// The sample nearest `x` among `xs` (px, ascending): the crosshair's snap. None for no samples or a pointer that is
 /// not a number.
 pub fn nearest(xs: &[f32], x: f32) -> Option<usize> {
+    nearest_by(xs, x, |v| *v)
+}
+
+pub(super) fn nearest_by<T>(xs: &[T], x: f32, at: impl Fn(&T) -> f32) -> Option<usize> {
     if xs.is_empty() || !x.is_finite() {
         return None;
     }
-    let i = xs.partition_point(|&v| v < x);
+    let i = xs.partition_point(|v| at(v) < x);
     match i {
         0 => Some(0),
         i if i == xs.len() => Some(xs.len() - 1),
         // A tie snaps left.
-        i => Some(if x - xs[i - 1] <= xs[i] - x { i - 1 } else { i }),
+        i => Some(if x - at(&xs[i - 1]) <= at(&xs[i]) - x {
+            i - 1
+        } else {
+            i
+        }),
     }
 }
 
@@ -212,11 +225,10 @@ impl Interact {
         changed
     }
 
-    /// Back to everything; whether anything changed.
+    /// Back to everything, cancelling any unfinished drag.
     pub fn reset(&mut self) -> bool {
-        let changed = self.view.is_some();
-        self.view = None;
-        changed
+        let brushed = self.brush.take().is_some();
+        self.view.take().is_some() || brushed
     }
 
     /// The brush drawn (px, left to right), while one is being dragged.
@@ -287,6 +299,7 @@ pub struct InteractiveSpark {
 struct Held {
     interact: Interact,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
+    glide: Cell<Option<Glide>>,
 }
 
 impl Held {
@@ -331,7 +344,10 @@ fn sample_x(i: usize, (lo, hi): (usize, usize), w: f32) -> f32 {
 }
 
 /// The pointer's x across the chart's laid-out box, when it is inside it.
-fn local_x(bounds: &Cell<Option<Bounds<Pixels>>>, at: gpui::Point<Pixels>) -> Option<(f32, f32)> {
+pub(super) fn local_x(
+    bounds: &Cell<Option<Bounds<Pixels>>>,
+    at: gpui::Point<Pixels>,
+) -> Option<(f32, f32)> {
     let b = bounds.get()?;
     if !b.contains(&at) {
         return None;
@@ -341,12 +357,40 @@ fn local_x(bounds: &Cell<Option<Bounds<Pixels>>>, at: gpui::Point<Pixels>) -> Op
 
 impl gpui::RenderOnce for InteractiveSpark {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.draw(false, true, window, cx)
+    }
+}
+
+#[derive(IntoElement)]
+struct Reader(InteractiveSpark, bool);
+
+impl gpui::RenderOnce for Reader {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.0.draw(true, self.1, window, cx)
+    }
+}
+
+impl InteractiveSpark {
+    /// An illuminated cursor and pointer-anchored zoom. Only paint is animated:
+    /// the named reading and the brush always use real sample indices.
+    pub fn instrument(self, reduced: bool) -> impl IntoElement {
+        Reader(self, reduced)
+    }
+
+    fn draw(
+        self,
+        enhanced: bool,
+        reduced: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> impl IntoElement {
         let held = window.use_keyed_state(
             ElementId::Name(format!("{}-interact", self.id).into()),
             cx,
             |_, _| Held {
                 interact: Interact::default(),
                 bounds: Rc::default(),
+                glide: Cell::new(None),
             },
         );
         let (interact, bounds) = {
@@ -372,7 +416,31 @@ impl gpui::RenderOnce for InteractiveSpark {
         if let Some(r) = &reading {
             says.push_str(&format!("; at the pointer {r}"));
         }
-        // One copy of the shown readings at most: none when everything is shown.
+        let lens = if enhanced && self.look == PaintMode::Flat && n > 1 {
+            let target = Lens {
+                span: (lo as f32, hi as f32),
+                cursor: hover.map(|(i, _)| i as f32),
+            };
+            let cell = &held.read(cx).glide;
+            let mut glide = cell
+                .get()
+                .filter(|g| g.fits(n))
+                .unwrap_or_else(|| Glide::landed(target));
+            let (pose, moving) = glide.update(
+                target,
+                presence::clock_secs(),
+                reduced || presence::lands_at_once(cx),
+            );
+            cell.set(Some(glide));
+            if moving {
+                window.request_animation_frame();
+            }
+            Some(pose)
+        } else {
+            held.read(cx).glide.set(None);
+            None
+        };
+        // Keep all samples for the fractional edges of a moving lens.
         let Sparkline {
             values,
             range,
@@ -380,7 +448,7 @@ impl gpui::RenderOnce for InteractiveSpark {
             area,
             guide,
         } = self.spark;
-        let values = if lo == 0 && hi + 1 >= values.len() {
+        let values = if lens.is_some() || (lo == 0 && hi + 1 >= values.len()) {
             values
         } else {
             values.get(lo..=hi).map_or_else(Vec::new, <[f32]>::to_vec)
@@ -394,26 +462,37 @@ impl gpui::RenderOnce for InteractiveSpark {
                 area,
                 guide,
             },
-            hover: hover.map(|(i, v)| (i - lo, v)),
+            hover: hover.map(|(i, v)| (if lens.is_some() { i } else { i - lo }, v)),
             brush,
             ink,
         };
         let size = bounds
             .get()
             .map(|b| (f32::from(b.size.width), f32::from(b.size.height)));
-        let tip = reading
+        // Never label an in-flight cursor with a sample it hasn't reached.
+        let tip_reading = lens
+            .and_then(|l| l.cursor)
+            .and_then(|at| painted.spark.values.get(at.round() as usize))
+            .map(|v| (self.word)(*v))
+            .or(reading);
+        let tip = tip_reading
             .zip(hover)
             .zip(size)
             .map(|((text, (i, _)), (w, h))| {
-                let x = sample_x(i, (lo, hi), w);
+                let focus = lens
+                    .and_then(|l| l.focus(&painted.spark, w, h))
+                    .unwrap_or_else(|| (sample_x(i, (lo, hi), w), h / 2.));
                 let tw = text.chars().count() as f32 * 7.0 + 12.0;
-                let (left, top) = tooltip_at((x, h / 2.0), (tw, 18.0), (w, h.max(18.0)));
+                let (left, top) = tooltip_at(focus, (tw, 18.0), (w, h.max(18.0)));
                 div()
                     .absolute()
                     .left(px(left))
                     .top(px(top))
                     .px(px(6.0))
                     .rounded(px(3.0))
+                    .when(lens.is_some(), |tip| {
+                        tip.border_1().border_color(ink.crosshair)
+                    })
                     .bg(ink.tooltip_ground)
                     .text_color(ink.tooltip_text)
                     .text_size(px(theme::SIZE_TINY))
@@ -436,16 +515,25 @@ impl gpui::RenderOnce for InteractiveSpark {
             .relative()
             .size_full()
             .child(
-                chart(self.id.clone(), self.name.clone(), says, look, painted)
-                    .size_full()
-                    .child(
-                        canvas(move |b, _, _| keep.set(Some(b)), |_, (), _, _| ())
-                            // Over the spark's own box: an absolute child with no inset sits after it.
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .size_full(),
-                    ),
+                chart(
+                    self.id.clone(),
+                    self.name.clone(),
+                    says,
+                    look,
+                    Instrument {
+                        overlay: painted,
+                        lens,
+                    },
+                )
+                .size_full()
+                .child(
+                    canvas(move |b, _, _| keep.set(Some(b)), |_, (), _, _| ())
+                        // Over the spark's own box: an absolute child with no inset sits after it.
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full(),
+                ),
             )
             .when_some(tip, |el, tip| el.child(tip))
             .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {

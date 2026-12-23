@@ -71,7 +71,9 @@ unsafe extern "C" {
 /// Applies the output's tag after *every* configure (wgpu resets it), including resize, suboptimal, surface and device
 /// recovery. The SDR modes contain encoded sRGB-primary colors, never raw Display P3 or linear-light values, and float
 /// there extends gamut only: EDR is explicitly disabled, rather than silently opting into HDR luminance.
-/// [`OutputColor::EdrLinear`] is linear extended sRGB and the one mode that asks for EDR.
+/// The EDR modes turn it on: [`OutputColor::EdrLinear`] is linear extended sRGB, [`OutputColor::EdrEncoded`] the
+/// encoded extended sRGB the SDR wide mode is tagged with. wgpu turns EDR on for any extended space when it
+/// configures; this tag is what keeps it off for [`OutputColor::ExtendedSrgb`].
 ///
 /// # Safety
 /// `layer` must be a live CAMetalLayer.
@@ -80,7 +82,7 @@ pub(crate) unsafe fn tag_color(layer: *mut AnyObject, color: OutputColor) -> boo
     unsafe {
         let name = match color {
             OutputColor::Srgb => kCGColorSpaceSRGB,
-            OutputColor::ExtendedSrgb => kCGColorSpaceExtendedSRGB,
+            OutputColor::ExtendedSrgb | OutputColor::EdrEncoded => kCGColorSpaceExtendedSRGB,
             OutputColor::EdrLinear => kCGColorSpaceExtendedLinearSRGB,
         };
         let space = CGColorSpaceCreateWithName(name);

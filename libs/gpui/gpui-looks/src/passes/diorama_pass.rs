@@ -21,7 +21,7 @@
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
-use super::profile::{self, Profiled};
+use super::profile;
 use super::shaders::TimedShaders;
 use super::{wgpu, Frame, Gpu, Scene3d, Wake};
 use crate::diorama::{
@@ -192,7 +192,7 @@ struct Gpus {
 }
 
 /// One full-screen pipeline of the module: `vs` then `fs` into `format`.
-fn full_screen(
+pub(super) fn full_screen(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
     (vs, fs): (&str, &str),
@@ -476,22 +476,7 @@ impl<S: Scene3d> Scene3d for DioramaPass<S> {
         }
         let bind = source.binds[last].clone();
         {
-            let mut pass = f.encoder.profiled_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("diorama"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: f.target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            let mut pass = super::post_pass(f.encoder, f.target, "diorama");
             pass.set_pipeline(&self.gpus.pipeline);
             pass.set_bind_group(0, &bind, &[]);
             pass.draw(0..3, 0..1);

@@ -198,7 +198,7 @@ impl Biquad {
 
     fn set(&mut self, kind: Kind, freq: f32, q: f32, rate: f32) {
         let rate = rate as f64;
-        let f = (freq as f64).clamp(1.0, 0.49 * rate);
+        let f = (freq as f64).clamp(1.0, (0.49 * rate).max(1.0));
         let w0 = std::f64::consts::TAU * f / rate;
         let (cos, sin) = (w0.cos(), w0.sin());
         let alpha = sin / (2.0 * (q as f64).max(1e-3));
@@ -264,7 +264,7 @@ pub struct Resonator {
 impl Resonator {
     pub fn new(freq: f32, decay_s: f32, rate: f32) -> Self {
         let rate = rate as f64;
-        let w = std::f64::consts::TAU * (freq as f64).clamp(1.0, 0.49 * rate) / rate;
+        let w = std::f64::consts::TAU * (freq as f64).clamp(1.0, (0.49 * rate).max(1.0)) / rate;
         let r = 0.001f64.powf(1.0 / ((decay_s as f64).max(1e-4) * rate));
         Self {
             c1: (2.0 * r * w.cos()) as f32,

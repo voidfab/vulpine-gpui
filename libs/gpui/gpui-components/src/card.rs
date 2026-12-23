@@ -24,6 +24,16 @@ use crate::pending_line::PendingLine;
 use crate::status;
 use crate::theme::{self, ink, rgb, Tone};
 
+#[cfg(feature = "presence")]
+#[path = "card_finish.rs"]
+mod finish;
+#[cfg(feature = "presence")]
+pub use finish::CardBevel;
+
+#[path = "card_imprint.rs"]
+mod imprint;
+pub use imprint::Imprint;
+
 /// What the card's body holds.
 pub enum Body {
     /// The caller's content.

@@ -3,6 +3,29 @@
 //! most its horizon after the decision, so a decision that never comes again cannot run the value away, and
 //! [`Rated::settles_at`] tells the host when to stop asking for frames.
 
+use std::time::{Duration, Instant};
+
+/// Admit a tick at most once per `interval` on average. Slightly late ticks
+/// retain the original phase. After a missed frame, start a fresh period
+/// instead of trying to repay a backlog. Pass zero for an uncapped clock.
+pub fn frame_is_due(now: Instant, interval: Duration, deadline: &mut Option<Instant>) -> bool {
+    if interval.is_zero() {
+        *deadline = None;
+        return true;
+    }
+    let due = deadline.unwrap_or(now);
+    if now < due {
+        return false;
+    }
+    let anchor = if now.duration_since(due) >= interval {
+        now
+    } else {
+        due
+    };
+    *deadline = anchor.checked_add(interval);
+    true
+}
+
 /// `value` at time `at` (seconds, the caller's clock), moving `rate` a second, inside `lo..=hi`, for at most
 /// `horizon` seconds after `at`.
 #[derive(Clone, Copy, Debug, PartialEq)]

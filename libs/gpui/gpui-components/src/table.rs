@@ -24,6 +24,10 @@
 //! A clickable or detail row that is not already on its lighter ground takes a ground in over 150 ms under the pointer
 //! and out again ([`crate::presence::HoverFade`]; at rest no frame is asked).
 
+/// The table's text budget, per cell and per frame.
+#[path = "table_budget.rs"]
+pub mod budget;
+
 use std::rc::Rc;
 
 use gpui::{
@@ -35,6 +39,10 @@ use crate::a11y::{labeled, Name, Node};
 use crate::live_list::RowFx;
 use crate::presence::HoverFade;
 use crate::theme::{self, rgb, Tone};
+
+#[path = "table_sieve.rs"]
+mod sieve;
+pub use sieve::{Particle, Sieve};
 
 /// How a column lays its cells out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

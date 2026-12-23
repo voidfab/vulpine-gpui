@@ -601,10 +601,15 @@ impl Chrome {
 
     /// The frame drawn around `content` (the caller's elements, placed in [`Housing::content`]'s rect).
     pub fn render(self, content: Vec<AnyElement>) -> AnyElement {
+        self.render_with_motion(content, false)
+    }
+
+    /// Also respect a host's own Reduce Motion override.
+    pub fn render_with_motion(self, content: Vec<AnyElement>, reduce: bool) -> AnyElement {
         match self.frame {
             Housing::Glass => self.glass(content),
             Housing::Stage => self.stage(content),
-            Housing::Device => self.device(content),
+            Housing::Device => self.device(content, reduce),
         }
     }
 
@@ -863,7 +868,7 @@ impl Chrome {
             .into_any_element()
     }
 
-    fn device(mut self, content: Vec<AnyElement>) -> AnyElement {
+    fn device(mut self, content: Vec<AnyElement>, reduce: bool) -> AnyElement {
         let p = self.palette.clone();
         let (w, h) = (self.width, self.height);
         let full = self.full;
@@ -962,13 +967,7 @@ impl Chrome {
                     .border_color(gpui::rgb(p.royal))
                     .shadow(shadows),
             )
-            .child(
-                div()
-                    .absolute()
-                    .left(px(10.0))
-                    .top(px(7.0))
-                    .child(dot_line(&words, cols, p.dot_off)),
-            )
+            .child(dot_line(&words, cols, p.dot_off, reduce))
             .child(screen)
             .children(content)
             // the keys first: the first tab stop the keyboard lands on

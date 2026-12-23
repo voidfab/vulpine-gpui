@@ -17,6 +17,84 @@ use gpui::{App, ElementId, Rgba, Styled, Window};
 
 use crate::presence;
 
+#[path = "rank_ticket.rs"]
+mod ticket;
+pub use ticket::RankTicket;
+
+/// Presentation of one keyed row, in units of the row pitch. A host retains
+/// this alongside the row, not the index, including during its departure.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Seat {
+    from: f32,
+    to: f32,
+    start: u64,
+    born: Option<u64>,
+    departing: Option<u64>,
+}
+
+impl Seat {
+    /// Time between leaving a slot and landing in the next one.
+    pub const TRAVEL_MS: u64 = 320;
+
+    pub fn settled(index: usize) -> Self {
+        Self {
+            from: index as f32,
+            to: index as f32,
+            start: 0,
+            born: None,
+            departing: None,
+        }
+    }
+
+    pub fn arriving(index: usize, now: u64) -> Self {
+        Self {
+            born: Some(now),
+            ..Self::settled(index)
+        }
+    }
+
+    /// Change destinations without resetting the visible position.
+    pub fn move_to(&mut self, index: usize, now: u64) {
+        if self.to != index as f32 {
+            self.from = self.pose(now).slot;
+            self.start = now;
+            self.to = index as f32;
+        }
+    }
+
+    pub fn depart(&mut self, now: u64) {
+        self.departing.get_or_insert(now);
+    }
+
+    pub fn pose(&self, now: u64) -> RowPose {
+        let ease = |at: u64, span: f32| {
+            let t = (now.saturating_sub(at) as f32 / span).min(1.);
+            t * t * (3. - 2. * t)
+        };
+        let travel = ease(self.start, Self::TRAVEL_MS as f32);
+        let enter = self.born.map_or(1., |at| ease(at, 340.));
+        let exit = self.departing.map_or(0., |at| ease(at, 360.));
+        let d = self.to - self.from;
+        RowPose {
+            slot: self.from + d * travel,
+            offset: 0.46 * (1. - enter) - 1.5 * exit
+                + 0.42 * d.clamp(-1., 1.) * 4. * travel * (1. - travel),
+            alpha: enter * (1. - exit),
+            moving: (travel < 1. && d != 0.)
+                || enter < 1.
+                || (self.departing.is_some() && exit < 1.),
+        }
+    }
+}
+
+/// `slot` is the vertical position, `offset` the horizontal shift, both in row pitches.
+pub struct RowPose {
+    pub slot: f32,
+    pub offset: f32,
+    pub alpha: f32,
+    pub moving: bool,
+}
+
 static WAKES: AtomicUsize = AtomicUsize::new(0);
 
 /// The wakes lists have asked for in this process, a timer or not (a gate counts them across draws at rest).
@@ -29,9 +107,10 @@ pub fn lands_at_once(cx: &App) -> bool {
     presence::lands_at_once(cx)
 }
 
-/// The list's clock, in milliseconds: the fades' ([`presence::hold_clock`] pins it for a gate or a capture).
+/// The list's clock, in milliseconds: the kit's age clock ([`presence::clock_secs`], on the wall, so a row lit before an
+/// idle window reads its true age; [`presence::hold_clock`] pins it for a gate or a capture).
 pub fn clock_ms() -> u64 {
-    presence::clock_ms() as u64
+    (presence::clock_secs() * 1000.0) as u64
 }
 
 /// What a lit row's change was.

@@ -11,6 +11,12 @@
 //!
 //! The gate pins the fades' clock (`presence::hold_clock`), so a still is the same frame every run.
 
+#[path = "support/relay.rs"]
+mod relay;
+#[path = "support/seal.rs"]
+mod seal;
+#[path = "support/spark.rs"]
+mod spark;
 #[path = "support/headless.rs"]
 mod support;
 

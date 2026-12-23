@@ -211,3 +211,24 @@ fn a_negative_zero_loses_its_sign_once_formatted() {
     assert_eq!(unsigned_zero("-inf".into()), "-inf");
     assert_eq!(unsigned_zero("–".into()), "–");
 }
+
+#[test]
+fn a_readout_can_count_tenths_to_a_whole_target_and_format_once_at_rest() {
+    struct Tenths;
+    impl super::ValueFormatter for Tenths {
+        fn format(&self, v: f64) -> String {
+            format!("{v:.1}°")
+        }
+        fn precision(&self, _: f64) -> u32 {
+            1
+        }
+    }
+    assert_eq!(value_tween(Some(7.), Some(8.), 0.5, Tenths).text, "7.5°");
+    let calls = std::cell::Cell::new(0);
+    let write = |v| {
+        calls.set(calls.get() + 1);
+        plain(v)
+    };
+    assert_eq!(value_tween(Some(7.), Some(8.), 1., write).text, "8");
+    assert_eq!(calls.get(), 1);
+}

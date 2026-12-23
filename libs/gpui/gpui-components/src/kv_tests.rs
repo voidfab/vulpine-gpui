@@ -167,7 +167,7 @@ fn a_row_says_its_value_and_lines_to_a_screen_reader() {
     );
 }
 
-/// The glow is a fox shadow around the value's box: lit at 100 the grid shows fox pixels, at 0 none, and the row is
+/// The glow is a fox light beside the value: lit at 100 the grid shows fox pixels, at 0 none, and the row is
 /// the same size either way (its box is there at any strength).
 #[cfg(target_os = "macos")]
 #[test]
@@ -220,8 +220,13 @@ fn the_glow_lights_the_value_and_never_moves_the_row() {
         "a row at 100 glows fox: {}",
         fox(&shots[1])
     );
-    // the glow spreads around the value's box; the keys (the rows' left column, which no glow reaches) are drawn on
-    // the same pixel rows either way, so no row moved
+    // The words continue across the right half. Lighting the transparent text box would tint
+    // the glyphs and the ground here even though the keys appeared not to move.
+    let (w, h) = shots[0].dimensions();
+    assert!(
+        (0..h).all(|y| (w / 2..w).all(|x| shots[0].get_pixel(x, y) == shots[1].get_pixel(x, y)))
+    );
+    // The key column stays on the same pixel rows.
     let key_rows = |shot: &image::RgbaImage| {
         let (w, h) = shot.dimensions();
         (0..h)

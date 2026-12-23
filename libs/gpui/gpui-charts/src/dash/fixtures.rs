@@ -3,7 +3,7 @@
 //! rounds, hosts. Nothing is read.
 
 use super::address::{Address, Item};
-use super::budget::{Budget, LegSamples, Legs};
+use super::budget::{Budget, FigureWords, LegSamples, Legs};
 use super::chrome::Stat;
 use super::fanout::{Call, Fanout};
 use super::fleet::{Capacity, Fleet, Host, State};
@@ -126,6 +126,7 @@ pub fn budget(v: u32) -> Budget {
         p90_ms: if v == 0 { 1580.0 } else { 1240.0 },
         p99_ms: Some(if v == 0 { 2210.0 } else { 1720.0 }),
         budget_ms: 1300.0,
+        words: FigureWords::default(),
     }
 }
 
@@ -175,6 +176,7 @@ pub fn legs(v: u32) -> Legs {
                 budget_ms: *budget,
             })
             .collect(),
+        words: FigureWords::default(),
     }
 }
 

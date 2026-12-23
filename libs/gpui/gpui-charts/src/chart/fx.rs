@@ -11,7 +11,7 @@
 use gpui::Rgba;
 use vulpine_gpui_looks::light::{Bloom, Emitter, Light};
 
-use super::Chart;
+use super::{cell_grid, Chart};
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
 use vulpine_gpui_looks::paint::PaintMode;
 
@@ -228,6 +228,9 @@ pub fn scanlines(x: f32, y: f32, w: f32, h: f32, pitch: f32, alpha: f32) -> Vec<
     out
 }
 
+/// Ratio between a bloom's outermost ring and its solid core.
+pub(crate) const BLOOM_EXTENT: f32 = 3.4;
+
 /// A bloom on one point: `rings` discs from `r` out to 3.4 `r`, their alpha falling off as a Gaussian's tail, then the
 /// core itself at full color. `strength` (0..1) scales the halo (0: the core alone).
 pub fn bloom(x: f32, y: f32, r: f32, color: Rgba, strength: f32) -> Vec<Figure> {
@@ -243,7 +246,7 @@ pub fn bloom(x: f32, y: f32, r: f32, color: Rgba, strength: f32) -> Vec<Figure> 
         out.push(Figure::Dot {
             x,
             y,
-            r: r * (1.0 + 2.4 * t),
+            r: r * (1.0 + (BLOOM_EXTENT - 1.0) * t),
             color: with_alpha(color, s * 0.16 * (-3.0 * t * t).exp()),
         });
     }
@@ -332,62 +335,58 @@ pub fn relook(flat: Vec<Figure>, look: PaintMode, w: f32, h: f32) -> Vec<Figure>
             out.extend(look::crt(flat, w, h));
             out
         }
-        PaintMode::Dither => flat.into_iter().flat_map(|s| dither_shape(s, h)).collect(),
-        PaintMode::DotMatrix => flat.into_iter().flat_map(led_shape).collect(),
-        PaintMode::Pixel => flat.into_iter().map(|s| pixel_shape(s, w, h)).collect(),
+        PaintMode::Dither => {
+            let grid = look::Cells::square_floor(look::DITHER_CELL, w, h);
+            flat.into_iter()
+                .flat_map(|s| dither_shape(s, grid))
+                .collect()
+        }
+        PaintMode::DotMatrix => {
+            let grid = look::Cells::square(look::DOT_PITCH, w, h);
+            flat.into_iter().flat_map(|s| led_shape(s, grid)).collect()
+        }
+        PaintMode::Pixel => {
+            let grid = look::Cells::square_floor(look::PIXEL, w, h);
+            if grid.cols == 0 || grid.rows == 0 {
+                return Vec::new();
+            }
+            flat.into_iter()
+                .filter_map(|s| pixel_shape(s, grid))
+                .collect()
+        }
     }
 }
 
-fn dither_shape(shape: Figure, h: f32) -> Vec<Figure> {
+fn dither_shape(shape: Figure, grid: look::Cells) -> Vec<Figure> {
     let cell = look::DITHER_CELL;
     match shape {
         Figure::Rect {
-            x,
-            y,
-            w,
-            h: rh,
-            color,
-            ..
-        } if rh >= 2.0 * cell && w >= cell => {
-            let mut out = vec![Figure::Rect {
-                x,
-                y,
-                w,
-                h: 1.5,
-                color,
-                radius: 0.0,
-            }];
-            let first = (x / cell).ceil() as u32;
-            let last = ((x + w) / cell).floor() as u32;
-            // The rect's columns as one grid (Atkinson diffuses across them).
-            let tops = vec![y; (last.max(first + 1) - first) as usize];
-            out.extend(look::dither_span(
-                first,
-                first as f32 * cell,
-                &tops,
-                (y + rh).min(h),
-                color.a.min(1.0),
-                with_alpha(color, 1.0),
-            ));
-            out
-        }
-        Figure::Rect {
-            x,
-            y,
-            w,
-            h: rh,
-            color,
-            ..
+            x, y, w, h, color, ..
         } => {
-            // Too small to dither: a hard-edged block, its alpha kept.
-            vec![Figure::Rect {
-                x,
-                y,
-                w,
-                h: rh,
-                color,
-                radius: 0.0,
-            }]
+            if !(w > 0.0 && h > 0.0 && x.is_finite() && y.is_finite())
+                || grid.cols == 0
+                || grid.rows == 0
+            {
+                return Vec::new();
+            }
+            let (left, n) = cell_grid::span(grid, x, w);
+            let bottom = ((y + h - grid.y0) / cell)
+                .round()
+                .clamp(1.0, grid.rows as f32)
+                * cell;
+            let top = (y - grid.y0).clamp(0.0, bottom - 0.01);
+            let tune = look::DitherTune {
+                peak: 0.88,
+                falloff: 0.83,
+                ..look::DitherTune::chosen()
+            };
+            let first = grid.columns_about(x + w / 2.0, n);
+            let columns: Vec<_> = (first..first + n).map(|c| (c as u32, top)).collect();
+            look::shift(
+                look::dither_columns_tuned(&tune, &columns, bottom, color),
+                left - first as f32 * cell,
+                grid.y0,
+            )
         }
         Figure::Line {
             points,
@@ -411,13 +410,21 @@ fn dither_shape(shape: Figure, h: f32) -> Vec<Figure> {
                 let mut d = -half;
                 while d <= half {
                     let (cxp, cyp) = (px + nx * d, py + ny * d);
-                    let (gx, gy) = ((cxp / cell).floor(), (cyp / cell).floor());
-                    if gx >= 0.0 && gy >= 0.0 && seen.insert((gx as u32, gy as u32)) {
+                    let (gx, gy) = (
+                        ((cxp - grid.x0) / cell).floor(),
+                        ((cyp - grid.y0) / cell).floor(),
+                    );
+                    if gx >= 0.0
+                        && gy >= 0.0
+                        && gx < grid.cols as f32
+                        && gy < grid.rows as f32
+                        && seen.insert((gx as u32, gy as u32))
+                    {
                         let edge = 1.0 - (d.abs() / half).powi(2) * 0.5;
                         if look::dither_lit(color.a.min(1.0) * edge, gx as u32, gy as u32) {
                             out.push(Figure::Rect {
-                                x: gx * cell,
-                                y: gy * cell,
+                                x: grid.x(gx as usize),
+                                y: grid.y(gy as usize),
                                 w: cell - 0.6,
                                 h: cell - 0.6,
                                 color: with_alpha(color, 1.0),
@@ -431,10 +438,26 @@ fn dither_shape(shape: Figure, h: f32) -> Vec<Figure> {
             out
         }
         Figure::Dot { x, y, r, color } => {
-            let s = (r * 1.6).max(cell - 0.6);
+            let (width, height) = grid.size();
+            if grid.cols == 0 || grid.rows == 0 {
+                return Vec::new();
+            }
+            let s = (r * 1.6).max(cell - 0.6).min(width).min(height);
+            // Large points can span more than a cell. Snap their centres on a half-cell grid
+            // so that a sample near the plot edge doesn't drift outward by another half-cell.
+            let mid = grid.x0 + grid.size().0 / 2.0;
+            let x = mid + ((x - mid) * 2.0 / cell).round() * cell / 2.0;
+            let y = grid.y0
+                + ((y - grid.y0) / cell)
+                    .floor()
+                    .clamp(0.0, grid.rows.saturating_sub(1) as f32)
+                    * cell
+                + cell / 2.0;
             vec![Figure::Rect {
-                x: x - s / 2.0,
-                y: y - s / 2.0,
+                // A large marker can be wider than a cell. Constrain its box, not just the
+                // cell containing its centre, on the first and last rows of a swarm.
+                x: grid.x0 + (x - grid.x0 - s / 2.0).clamp(0.0, width - s),
+                y: grid.y0 + (y - grid.y0 - s / 2.0).clamp(0.0, height - s),
                 w: s,
                 h: s,
                 color,
@@ -445,7 +468,7 @@ fn dither_shape(shape: Figure, h: f32) -> Vec<Figure> {
     }
 }
 
-fn led_shape(shape: Figure) -> Vec<Figure> {
+fn led_shape(shape: Figure, grid: look::Cells) -> Vec<Figure> {
     let p = look::DOT_PITCH;
     let led = |x: f32, y: f32, color: Rgba| Figure::Dot {
         x,
@@ -453,26 +476,54 @@ fn led_shape(shape: Figure) -> Vec<Figure> {
         r: look::DOT_RADIUS,
         color,
     };
+    let centre = |y: f32| {
+        grid.y0
+            + (((y - grid.y0) / p)
+                .floor()
+                .clamp(0.0, grid.rows.saturating_sub(1) as f32)
+                + 0.5)
+                * p
+    };
     match shape {
         Figure::Rect {
             x, y, w, h, color, ..
         } => {
-            let (gx_lo, gx_hi) = ((x / p).ceil() as i32, ((x + w) / p).floor() as i32);
-            let (gy_lo, gy_hi) = ((y / p).ceil() as i32, ((y + h) / p).floor() as i32);
-            if gx_hi < gx_lo || gy_hi < gy_lo {
-                return vec![led(x + w / 2.0, y + h / 2.0, color)];
+            if !(w > 0.0 && h > 0.0) {
+                return Vec::new();
             }
-            let mut out = Vec::new();
-            for gy in gy_lo..=gy_hi {
-                for gx in gx_lo..=gx_hi {
-                    out.push(led(gx as f32 * p, gy as f32 * p, color));
+            let (mut left, mut n) = cell_grid::span(grid, x, w);
+            // Dot positions, unlike rects, are measured at the centres. Include the next LED
+            // when rounding a wide slot down would pull an outer edge over a pitch inward.
+            if left + p / 2.0 - x > p + 0.001 && left >= grid.x0 + p {
+                left -= p;
+                n += 1;
+            } else if x + w - (left + (n as f32 - 0.5) * p) > p + 0.001
+                && left + n as f32 * p < grid.x(grid.cols)
+            {
+                n += 1;
+            }
+            let count = ((h / p).round().max(1.0) as usize).min(grid.rows);
+            let first = (((y + h / 2.0 - grid.y0) / p - count as f32 / 2.0)
+                .round()
+                .max(0.0) as usize)
+                .min(grid.rows - count);
+            let mut out = Vec::with_capacity(count * n);
+            for row in first..first + count {
+                for col in 0..n {
+                    out.push(led(
+                        left + (col as f32 + 0.5) * p,
+                        grid.y(row) + p / 2.0,
+                        color,
+                    ));
                 }
             }
             out
         }
-        Figure::Dot { x, y, color, .. } => {
-            vec![led((x / p).round() * p, (y / p).round() * p, color)]
-        }
+        Figure::Dot { x, y, color, .. } => vec![led(
+            cell_grid::span(grid, x, 0.0).0 + p / 2.0,
+            centre(y),
+            color,
+        )],
         Figure::Line { points, color, .. } => along(&points, p)
             .into_iter()
             .map(|(x, y)| led(x, y, color))
@@ -481,30 +532,31 @@ fn led_shape(shape: Figure) -> Vec<Figure> {
     }
 }
 
-fn pixel_shape(shape: Figure, bw: f32, bh: f32) -> Figure {
+fn pixel_shape(shape: Figure, grid: look::Cells) -> Option<Figure> {
     let q = look::PIXEL;
-    // The grid's last line inside the box, so a snapped mark never leaves it.
-    let (gx, gy) = ((bw / q).floor() * q, (bh / q).floor() * q);
-    let sx = |v: f32| look::snap(v).clamp(0.0, gx);
-    let sy = |v: f32| look::snap(v).clamp(0.0, gy);
-    match shape {
+    let sy = |v: f32| grid.y0 + look::snap(v - grid.y0).clamp(0.0, grid.size().1);
+    let centre = |v: f32| cell_grid::span(grid, v, 0.0).0 + q / 2.0;
+    Some(match shape {
         Figure::Rect {
             x, y, w, h, color, ..
         } => {
-            let (x0, y0) = (sx(x).min((gx - q).max(0.0)), sy(y).min((gy - q).max(0.0)));
-            let (x1, y1) = (sx(x + w).max(x0 + q), sy(y + h).max(y0 + q));
+            if !(w > 0.0 && h > 0.0) {
+                return None;
+            }
+            let (left, n) = cell_grid::span(grid, x, w);
+            let y0 = sy(y).min(grid.y(grid.rows - 1));
             Figure::Rect {
-                x: x0,
-                y: y0,
-                w: (x1 - x0 - 1.0).max(1.0),
-                h: (y1 - y0 - 1.0).max(1.0),
+                x: left + 0.5,
+                y: y0 + 0.5,
+                w: n as f32 * q - 1.0,
+                h: (sy(y + h) - y0).max(q) - 1.0,
                 color,
                 radius: 0.0,
             }
         }
         Figure::Dot { x, y, color, .. } => Figure::Rect {
-            x: sx(x - q / 2.0).min((gx - q).max(0.0)),
-            y: sy(y - q / 2.0).min((gy - q).max(0.0)),
+            x: centre(x) - (q - 1.0) / 2.0,
+            y: sy(y - q / 2.0).min(grid.y(grid.rows - 1)) + 0.5,
             w: q - 1.0,
             h: q - 1.0,
             color,
@@ -516,13 +568,16 @@ fn pixel_shape(shape: Figure, bw: f32, bh: f32) -> Figure {
             color,
             dashed,
         } => Figure::Line {
-            points: points.into_iter().map(|(x, y)| (sx(x), sy(y))).collect(),
+            points: points
+                .into_iter()
+                .map(|(x, y)| (centre(x), sy(y)))
+                .collect(),
             width: width.max(2.0),
             color,
             dashed,
         },
         other => other,
-    }
+    })
 }
 
 /// A chart wearing a selective glow: its own shapes, with a [`glow`] halo under them in the flat look (the other looks
@@ -615,6 +670,36 @@ pub(crate) fn inside(shapes: &[Figure], w: f32, h: f32) -> Result<(), String> {
 mod tests {
     use super::*;
     use vulpine_gpui_components::theme::rgb;
+
+    #[test]
+    fn dither_keeps_the_whole_point_in_the_first_and_last_row() {
+        for (w, h) in [(300.0, 120.0), (77.25, 64.0)] {
+            let dots = [(2.6, 2.6), (w - 2.6, h - 2.6)].map(|(x, y)| Figure::Dot {
+                x,
+                y,
+                r: 2.6,
+                color: rgb(0x5ee0ac),
+            });
+            let shapes = relook(dots.into(), PaintMode::Dither, w, h);
+            assert_eq!(shapes.len(), 2);
+            for shape in shapes {
+                let Figure::Rect {
+                    x,
+                    y,
+                    w: side,
+                    h: height,
+                    ..
+                } = shape
+                else {
+                    panic!("missing point")
+                };
+                assert!(
+                    x >= 0.0 && y >= 0.0 && x + side <= w && y + height <= h,
+                    "{shape:?} in {w}x{h}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn a_lit_chart_adds_its_halo_only_in_the_flat_look() {
@@ -778,6 +863,26 @@ mod tests {
                 "{look:?}: {:?}",
                 inside(&shapes, 60.0, 40.0)
             );
+        }
+    }
+
+    #[test]
+    fn a_rect_at_no_place_draws_nothing() {
+        for (x, y) in [
+            (4.0, f32::NAN),
+            (4.0, f32::INFINITY),
+            (f32::NAN, 4.0),
+            (f32::INFINITY, 4.0),
+        ] {
+            let bar = Figure::Rect {
+                x,
+                y,
+                w: 10.0,
+                h: 20.0,
+                color: rgb(0x5ee0ac),
+                radius: 0.0,
+            };
+            assert!(relook(vec![bar], PaintMode::Dither, 60.0, 40.0).is_empty());
         }
     }
 }

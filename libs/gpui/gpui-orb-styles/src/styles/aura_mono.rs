@@ -17,7 +17,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "aura-mono",
     label: "Aura mono",
     name: "Aura mono",
-    note: "two loops of grey tube that a voice opens into a turning globe",
+    note: "two loops of gray tube that a voice opens into a turning globe",
     provenance: Provenance::Port("voice-ring"),
     labs: true,
     frag: include_str!("aura_mono.wgsl"),

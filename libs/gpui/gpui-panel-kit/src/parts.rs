@@ -5,12 +5,25 @@
 //!
 //! Every part returns the element unfinished, so a panel adds to it (`card(...).gap(px(10.0)).child(...)`, a later
 //! style wins) and draws the same words its `words` lists. Nothing moves; nothing asks for a frame.
+//!
+//! The role-carrying parts (after gpui-jig's part constructors, MIT; `LICENSE-gpui-jig`) take the
+//! accessible name as a required argument, so a panel cannot draw a region, a switch, a tab strip or a list without
+//! one: [`region`], [`toggle`], [`tab_list`] with its [`tab`]s, and [`list`] with its [`row`]s. They carry a role and
+//! a state and nothing else (no color, no size). [`navigate`] and [`destination`] say where an arrow, Home or End
+//! moves in them; the panel keeps the selection and the focus.
 
 use gpui::{
-    div, px, Div, ElementId, FontWeight, ParentElement, Rgba, Role, SharedString, Stateful, Styled,
+    div, px, Div, ElementId, FontWeight, ParentElement, Rgba, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled,
 };
 
 use crate::{named, Input};
+
+pub use crate::keys::{destination, navigate, Clamped};
+
+#[path = "hero_counter.rs"]
+mod hero_counter;
+pub use hero_counter::Counter;
 
 /// A card's corner, px: the corner of the host's own cards (vulpine-gpui-components' `theme::RADIUS`, which the Admin's
 /// cards and sections draw with; the Admin's creator tests hold the two equal), so a panel's cards sit in the window
@@ -119,6 +132,44 @@ pub fn hero(
         )
 }
 
+/// A region a screen reader lists among the page's landmarks, named `label`.
+pub fn region(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    named(id, Role::Region, label)
+}
+
+/// A switch named `label`, on or off. The panel draws its look and wires its press.
+pub fn toggle(id: impl Into<ElementId>, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    named(id, Role::Switch, label).aria_toggled(on.into())
+}
+
+/// A strip of tabs named `label` (lay it out in a row; [`destination`] moves through it).
+pub fn tab_list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    named(id, Role::TabList, label)
+}
+
+/// One tab named `label`, selected or not. Its id names the document it opens, not its place in the strip.
+pub fn tab(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
+    named(id, Role::Tab, label).aria_selected(selected)
+}
+
+/// A list named `label` ([`navigate`] moves through its rows).
+pub fn list(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    named(id, Role::List, label)
+}
+
+/// One row of a [`list`] named `label`, selected or not.
+pub fn row(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> Stateful<Div> {
+    named(id, Role::ListItem, label).aria_selected(selected)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +257,50 @@ mod tests {
         assert_eq!(
             style(hero(&input, "42", "spoken turns")),
             style(div().flex().items_end().gap(px(10.0)))
+        );
+    }
+
+    /// The node GPUI's prepaint would publish for `element`, read with no window.
+    fn node(element: impl gpui::IntoElement) -> gpui::accesskit::Node {
+        use gpui::Element;
+        let element = element.into_element();
+        let role = element.a11y_role().expect("a role");
+        let mut node = gpui::accesskit::Node::new(role);
+        element.write_a11y_info(&mut node);
+        node
+    }
+
+    #[test]
+    fn the_role_parts_carry_their_name_role_and_state() {
+        let n = node(region("r", "Hosts"));
+        assert_eq!((n.role(), n.label()), (Role::Region, Some("Hosts")));
+        let on = node(toggle("t", "Watch the studio", true));
+        assert_eq!(
+            (on.role(), on.label()),
+            (Role::Switch, Some("Watch the studio"))
+        );
+        assert_eq!(on.toggled(), Some(gpui::Toggled::True));
+        assert_eq!(
+            node(toggle("t", "Watch", false)).toggled(),
+            Some(gpui::Toggled::False)
+        );
+        let strip = node(tab_list("s", "Sections"));
+        assert_eq!(
+            (strip.role(), strip.label()),
+            (Role::TabList, Some("Sections"))
+        );
+        let open = node(tab("hosts-tab", "Hosts", true));
+        assert_eq!((open.role(), open.is_selected()), (Role::Tab, Some(true)));
+        assert_eq!(
+            node(tab("panes-tab", "Panes", false)).is_selected(),
+            Some(false)
+        );
+        let rows = node(list("l", "Panes"));
+        assert_eq!((rows.role(), rows.label()), (Role::List, Some("Panes")));
+        let picked = node(row("pane-7", "pane 7", true));
+        assert_eq!(
+            (picked.role(), picked.is_selected()),
+            (Role::ListItem, Some(true))
         );
     }
 

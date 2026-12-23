@@ -110,12 +110,18 @@ fn ink_share(rgba: &[u8], n: usize) -> f64 {
 }
 
 /// The share of the plate's 2 px boxes (a box holds one cell of the dither, so an ink's pattern reads as its mean)
-/// whose light differs from the box 4 px to the right or 4 px up by more than 14 levels: the creases and the bands.
+/// that lie on a crease: the light steps by more than 14 levels to the box 4 px away ACROSS the ray from the fold's
+/// vertex, on either side, and by no more than that to the boxes 4 px away ALONG the ray. Every crease is a ray from
+/// the vertex, and a shard is flat along its rays; the edge of a band of sheen crosses the rays, so it steps along
+/// them and is not counted (a measure that counted any step to the right or up counted the bands' edges too: an
+/// eighth of the silent plate when only the brow carried a band, a third once every plane did).
+/// Boxes nearer the vertex than 10 px are left out (there every neighbour is another shard).
 fn creased(rgba: &[u8]) -> f64 {
     let s = SIDE as usize;
     let l = luma_grid(rgba);
     let half = s / 2;
-    let boxed = |bx: usize, by: usize| {
+    let boxed = |bx: f64, by: f64| {
+        let (bx, by) = (bx.round() as usize, by.round() as usize);
         (l[2 * by * s + 2 * bx]
             + l[2 * by * s + 2 * bx + 1]
             + l[(2 * by + 1) * s + 2 * bx]
@@ -123,16 +129,28 @@ fn creased(rgba: &[u8]) -> f64 {
             / 4.0
     };
     let mid = half as f64 / 2.0 - 0.5;
+    // The fold's vertex (classic.wgsl's FOLD_VERTEX: 0.36 of the disc's radius below the centre), in boxes.
+    let vertex = (mid, (1.0 + 0.36 * 0.912_260_4) / 2.0 * half as f64 - 0.5);
     let (mut edges, mut n) = (0usize, 0usize);
-    for by in 0..half - 2 {
-        for bx in 0..half - 2 {
+    for by in 0..half {
+        for bx in 0..half {
             let (x, y) = (bx as f64 - mid, by as f64 - mid);
             if x * x + y * y > (PLATE / 2.0 - 3.0) * (PLATE / 2.0 - 3.0) {
                 continue;
             }
+            let (dx, dy) = (bx as f64 - vertex.0, by as f64 - vertex.1);
+            let far = dx.hypot(dy);
+            if far < 5.0 {
+                continue;
+            }
             n += 1;
-            let here = boxed(bx, by);
-            if (boxed(bx + 2, by) - here).abs() > 14.0 || (boxed(bx, by + 2) - here).abs() > 14.0 {
+            let (rx, ry) = (2.0 * dx / far, 2.0 * dy / far);
+            let (fx, fy) = (bx as f64, by as f64);
+            let here = boxed(fx, fy);
+            let step = |ox: f64, oy: f64| (boxed(fx + ox, fy + oy) - here).abs() > 14.0;
+            let across = step(-ry, rx) || step(ry, -rx);
+            let along = step(rx, ry) || step(-rx, -ry);
+            if across && !along {
                 edges += 1;
             }
         }
@@ -310,5 +328,63 @@ fn the_crease_angles_in_the_fragment_are_the_formulas() {
         };
         let want = (k as f32 + jitter) * STEP;
         assert!((got - want).abs() < 1e-6, "crease {k}: {got} vs {want}");
+    }
+}
+
+/// A constant table of eighteen numbers in the fragment, by the line that opens it.
+fn table(head: &str) -> Vec<f32> {
+    let frag = crate::find("classic").expect("classic").frag;
+    let start = frag.find(head).expect("the table") + head.len();
+    let end = start + frag[start..].find(')').expect("the table ends");
+    let table: Vec<f32> = frag[start..end]
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    assert_eq!(table.len(), 18, "{head} {table:?}");
+    table
+}
+
+/// The ribs sway and the seams swing, and the fan keeps its order. The sway table is its rule
+/// (0.09, or 0.36 of the narrower gap beside the crease; none at the crown, the seams and the chin), and with the
+/// seams' swing no two creases can meet at the far ends of their reach.
+#[test]
+fn the_ribs_sway_inside_their_gaps() {
+    let angle = table("const FOLD_ANGLE: array<f32, 18> = array<f32, 18>(");
+    let sway = table("const FOLD_SWAY: array<f32, 18> = array<f32, 18>(");
+    let frag = crate::find("classic").expect("classic").frag;
+    const SWING: &str = "const FOLD_SWING: f32 = ";
+    let at = frag.find(SWING).expect("the swing") + SWING.len();
+    let swing: f32 = frag[at..at + frag[at..].find(';').expect("the swing ends")]
+        .parse()
+        .expect("a number");
+    let gap = |i: usize| {
+        let j = (i + 1) % 18;
+        angle[j] - angle[i] + if j == 0 { std::f32::consts::TAU } else { 0.0 }
+    };
+    let seam = |i: usize| (i as i32 - 9).abs() == 2;
+    for i in 0..18 {
+        let k = i as i32 - 9;
+        let narrower = gap(i).min(gap((i + 17) % 18));
+        let pinned = k == 0 || seam(i) || k.abs() >= 8;
+        let want = if pinned {
+            0.0
+        } else {
+            0.09f32.min(0.36 * narrower)
+        };
+        assert!(
+            (sway[i] - want).abs() < 1e-6,
+            "crease {k} sways {} and the rule says {want}",
+            sway[i]
+        );
+        let reach = |i: usize| if seam(i) { swing } else { sway[i] };
+        let j = (i + 1) % 18;
+        assert!(
+            reach(i) + reach(j) < gap(i) - 0.05,
+            "creases {k} and {} can meet ({} and {} in a gap of {})",
+            j as i32 - 9,
+            reach(i),
+            reach(j),
+            gap(i)
+        );
     }
 }

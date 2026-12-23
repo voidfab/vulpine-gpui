@@ -25,6 +25,7 @@
 // Small CPU charts (spark, bars, heat, gauge beside `plot`), each painted in the kit's looks; numbers and colors in, no
 // vulpine type.
 pub mod chart;
+pub mod intervals;
 // A live voice contour (pitch and level) in three looks and a weekly card of rates and ranges; synthetic fixtures,
 // wired into no window (examples/voice-contour.rs shows it).
 pub mod contour;
@@ -41,6 +42,18 @@ pub mod seats;
 // The honeycomb voice backdrop (an envelope, an inner-out growth, energy to height, under the WCAG three-flash line)
 // and its flash counter.
 pub mod hex_voice;
+// Height lines over a grid (marching squares, stitched, saddles settled by the cell mean), a ladder of levels traced
+// once with every fifth heavy, and where their heights are written; numbers in, polylines out.
+pub mod isolines;
+// A vector map's camera (zoom about a point on a spring, drag and coast), its level-of-detail pyramid and culling, its
+// names, and an invented island from a seed; numbers in, polylines out.
+pub mod map_view;
+// A follow camera over the map: a moving target's fixes in, its centre and zoom out on critically damped springs, a
+// dead zone, a zoom that keeps the trail in frame, a continuous catch-up after a far jump, and a hand that ends it.
+pub mod follow_cam;
+// The land rises: a height grid cut along its height lines into slabs that lift off the flat map to their levels, then
+// ease into smooth land, on one progress with the camera's tip; numbers in, triangles out.
+pub mod terrain_lift;
 // The look picker (a tile per look over one sample chart); the light token files, the appearance and the active palette
 // are the kit's `theme`.
 pub mod look_picker;

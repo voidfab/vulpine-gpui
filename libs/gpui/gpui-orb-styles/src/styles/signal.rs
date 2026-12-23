@@ -18,7 +18,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "signal",
     label: "Signal",
     name: "Signal",
-    note: "a sphere of light in bands that slide with the voice; the mic off, a still grey dither",
+    note: "a sphere of light in bands that slide with the voice; the mic off, a still gray dither",
     provenance: Provenance::Vulpine,
     labs: false,
     frag: include_str!("signal.wgsl"),

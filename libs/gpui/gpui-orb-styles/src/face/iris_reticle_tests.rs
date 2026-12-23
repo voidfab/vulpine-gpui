@@ -2,6 +2,35 @@
 
 use super::*;
 
+#[test]
+fn a_back_to_back_start_cancels_the_early_lock_and_park_consumes_results() {
+    let mut sweep = Sweep::default();
+    let mut jobs = ToolLaps {
+        turn: 1,
+        started: 1,
+        finished: 0,
+    };
+    let mut hits = Vec::new();
+    for k in 0..120 {
+        match k {
+            20 => jobs.finished = 1,
+            24 => jobs.started = 2,
+            34 => jobs.finished = 2,
+            70 => {
+                jobs.started = 3;
+                jobs.finished = 3;
+                sweep.park(jobs);
+            }
+            _ => {}
+        }
+        let t = f64::from(k) / 60.;
+        if let Some(strength) = sweep.step(jobs, t, t, 1. / 60., false) {
+            hits.push((k, strength));
+        }
+    }
+    assert_eq!(hits, [(45, 0.8)]);
+}
+
 /// The head is the integral of its speed: it never jumps, and it never travels more than a fibre a 60 Hz frame.
 #[test]
 fn the_head_is_continuous_and_under_a_fibre_a_frame() {

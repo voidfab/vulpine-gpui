@@ -50,11 +50,6 @@ fn ellipse(p: vec2f, c: vec2f, r: vec2f) -> f32 {
     return (length(q) - 1.0) * min(r.x, r.y);
 }
 
-fn smin(a: f32, b: f32, k: f32) -> f32 {
-    let h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
-    return mix(b, a, h) - k * h * (1.0 - h);
-}
-
 fn tri(p: vec2f, a: vec2f, b: vec2f, c: vec2f) -> f32 {
     // a triangle's signed distance (iq)
     let e0 = b - a; let e1 = c - b; let e2 = a - c;

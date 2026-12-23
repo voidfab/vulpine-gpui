@@ -95,6 +95,11 @@ name = "aura_stills"
 path = "examples/aura_stills.rs"
 
 [[example]]
+# The glass slab's stills from its marks on the CPU (a callout card at four tilts and mid-sweep, a lifted slab).
+name = "glass_stills"
+path = "examples/glass_stills.rs"
+
+[[example]]
 # The glow's GPU ms per frame (the many-line look summed and resolved, cut and hue-kept, at 2x).
 name = "glow_cost"
 path = "examples/glow_cost.rs"

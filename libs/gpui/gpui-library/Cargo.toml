@@ -50,6 +50,9 @@ members = [
   "../gpui-cues",
   # The cards' library half on the kit (components layer).
   "../gpui-cards",
+  # The native episode player: an episode as a folder of data (a manifest, an ink story, glTF scenes) played on
+  # three-rs under GPUI captions and choices, with a typed hook trait a host supplies (components layer).
+  "../gpui-episode",
 ]
 # The vendored upstream crates are path dependencies, never members, so the library's lints and tests never judge
 # upstream's code (Cargo makes a member's path dependency a member unless it is excluded here). They live in the
@@ -70,19 +73,20 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
-# The gpui-fast crates from vulpine's fork of gpui-fast, voidfab/gpui-fast at tag vulpine-0.1.17-6 (d30de48): the
+# The gpui-fast crates from vulpine's fork of gpui-fast, voidfab/gpui-fast at tag vulpine-0.1.17-9 (8411678): the
 # published gpui-fast plus the kit's patches as commits (the idle display link, the two list patches, the in-frame
 # painter, the wide gamut, the metal prefix map, the backdrop blur, the half-float surfaces, the continuous corners,
-# the hidden-window wake, and the held ones behind their features). All ten together, so one gpui-fast is built, for
-# macOS and iOS alike: the library's one [patch].
+# the hidden-window wake, ten upstream fixes taken ahead of the rebase, the host-drawn window's invalidation and text
+# input, and the held ones behind their features, the offscreen read-back among them). All ten together, so one
+# gpui-fast is built, for macOS and iOS alike: the library's one [patch].
 [patch.crates-io]
-gpui-fast = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-apple = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-ios = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-linux = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-macos = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-macros = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-platform = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-web = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-wgpu = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-windows = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-apple = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-ios = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-linux = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-macos = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-macros = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-platform = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-web = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-wgpu = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-windows = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }

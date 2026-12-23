@@ -34,8 +34,8 @@
 //!
 //! A directed hexagon pass ignites on the whole left edge ([`hex_cover::plan_from_left`]), so going forward the front
 //! crosses the box from the left edge to the right one, coming in and going out, and going back (the forward pass run
-//! backwards in time) from the right edge to the left. The ignition at the control pressed is gone: a page change has
-//! no point. The grit marks' palette is the host's pick ([`Cover::set_marks`]; ember unless asked).
+//! backwards in time) from the right edge to the left. Only a look pick can have a point ([`Cover::ignite`]).
+//! The grit marks' palette is the host's pick ([`Cover::set_marks`]; ember unless asked).
 //!
 //! The clock is [`Handover`], vulpine-gpui-motion's stepper under it: a frame is asked only while a hand-over runs, so
 //! a window at rest draws 0 frames. Under Reduce Motion a change is already over when it is asked for: the new look is
@@ -182,7 +182,7 @@ impl Kind {
             Kind::Hexagons => [hex_cover::CELL, 14.0],
             // The mosh's block sizes: the hand-over's, and a finer one.
             Kind::Mosh => [16.0, 8.0],
-            // The reference's small hexagons (center to corner), and a finer screen.
+            // Small hexagons (center to corner), and a finer screen.
             Kind::Halftone => [9.0, 6.0],
         }
     }
@@ -687,49 +687,10 @@ impl Plan {
     }
 }
 
-/// Each of `n` cells' rank in `order` over a `cols` x `rows` grid of square cells: the Feistel permutation for the
-/// shuffle (any size), cellfx's ranks for a shape (a grid past u16 cells a side falls back to the Feistel order).
-fn order_ranks(order: &Spread, n: u32, cols: u32, rows: u32) -> Vec<u32> {
-    let seed = match *order {
-        Spread::Shuffle { seed, .. } => seed,
-        _ => match (u16::try_from(cols), u16::try_from(rows)) {
-            (Ok(c), Ok(r)) => return cellfx::ranks(order, cellfx::Grid::square(c, r)),
-            _ => SEED,
-        },
-    };
-    (0..n).map(|i| feistel(i, n, seed)).collect()
-}
-
-/// The dissolve's ranks for a directed pass over `n` cells in `cols` columns: each cell keyed by its distance from the
-/// left edge in columns (0.6) and its place in the order (0.4; the Feistel place unless a shape was picked), ranked;
-/// reversed going back (it leaned from the trailing, right edge forward).
-fn leaning(n: u32, cols: u32, pass: Pass, placed: &[u32]) -> Vec<u32> {
-    let span = cols.saturating_sub(1).max(1) as f32;
-    let key = |i: u32| {
-        let from_left = (i % cols) as f32 / span;
-        0.6 * from_left + 0.4 * placed[i as usize] as f32 / n as f32
-    };
-    let mut order: Vec<u32> = (0..n).collect();
-    order.sort_by(|a, b| key(*a).total_cmp(&key(*b)).then(a.cmp(b)));
-    let mut ranks = vec![0; n as usize];
-    for (rank, cell) in order.into_iter().enumerate() {
-        ranks[cell as usize] = match pass {
-            Pass::Backward => n - 1 - rank as u32,
-            _ => rank as u32,
-        };
-    }
-    ranks
-}
-
-/// The pixelize at `progress`: the block's size as a power of two of the cell (0 to 3) and the veil's strength
-/// (1/6 to 1), both stepped [`PIXELIZE_STEPS`] times over the hand-over and the same going out as coming in.
-pub fn pixelize_step(progress: f32) -> (u32, f32) {
-    let steps = PIXELIZE_STEPS;
-    let step = ((progress.clamp(0.0, 1.0) * steps as f32) as u32).min(steps - 1);
-    let half = steps / 2;
-    let tri = if step < half { step } else { steps - 1 - step };
-    ((tri * 4 / half).min(3), (tri + 1) as f32 / half as f32)
-}
+#[path = "look_handover_order.rs"]
+mod order;
+pub use order::pixelize_step;
+use order::{leaning, order_ranks};
 
 /// Paints `rects` into `bounds`, clipped to them, each on the window's device pixels.
 pub fn paint(rects: &[Rect], bounds: Bounds<Pixels>, window: &mut Window) {
@@ -810,6 +771,8 @@ type HexKey = (u32, u32, u32, bool);
 pub struct Cover {
     plan: Option<((u32, u32), Plan)>,
     hex: Option<(HexKey, hex_transition::Plan)>,
+    origin: Option<(f32, f32)>,
+    revealing: bool,
     /// The grit marks' palette (`None`: ember, the setup window's).
     marks: Option<hex_grit::Swatch>,
     /// The dissolve's order (`None`: [`DISSOLVE_ORDER`], the Feistel shuffle).
@@ -819,6 +782,16 @@ pub struct Cover {
 }
 
 impl Cover {
+    /// Start a look change at the picked control's center in cover-local points. Both fronts
+    /// travel outwards. Page changes ignore this point; `clear` forgets it at rest.
+    pub fn ignite(&mut self, center: (f32, f32)) {
+        if center.0.is_finite() && center.1.is_finite() {
+            self.origin = Some(center);
+            self.revealing = false;
+            self.hex = None;
+        }
+    }
+
     /// The dissolve covers its cells in `order`'s order from the next change on (a radial, spiral or diamond dissolve
     /// out of vulpine-gpui-motion's cellfx); [`DISSOLVE_ORDER`] is the Feistel one it has unasked.
     pub fn set_order(&mut self, order: Spread) {
@@ -885,13 +858,15 @@ impl Cover {
             directed,
         );
         if self.hex.as_ref().is_none_or(|(k, _)| *k != key) {
-            // A page change is an edge pass (forward left to right, back right to left); a look change starts where the
-            // dispersion starts.
+            // A page change is always an edge pass. Clamp a pick if the box shrank since the press.
             let plan = if directed {
                 // One even sweep (the page change crossed on the eikonal front, `plan_from_left`).
                 hex_cover::plan_sweep(size, cell)
             } else {
-                hex_cover::plan(size, cell, None)
+                let start = self
+                    .origin
+                    .map(|(x, y)| (x.clamp(0., size.0.max(0.)), y.clamp(0., size.1.max(0.))));
+                hex_cover::plan(size, cell, start)
             };
             self.hex = Some((key, plan));
         }
@@ -901,6 +876,37 @@ impl Cover {
         if directed {
             let ground = ground_from(palette, frame.progress, HEX_VEIL, HEX_PAGE_HOLD);
             return page_cover(plan, frame, size, ground, self.marks().edge);
+        }
+        if let Some(origin) = self.origin {
+            // A second pick during the reveal turns this same front back toward its source.
+            // Do not exchange the covered and uncovered cells mid-flight.
+            self.revealing |= !frame.outgoing();
+            let order = if self.revealing {
+                Pass::Even
+            } else {
+                Pass::Forward
+            };
+            let (clock, _, covered) = hexagons_pass(frame.progress, order);
+            let at = hex_cover::frame_at(plan, clock, Direction::Reveal, Ease::Linear);
+            let mut cells = hex_cover::facets(
+                plan,
+                &at,
+                ground(palette, frame.progress),
+                covered,
+                self.marks(),
+                origin,
+            );
+            hex_cover::prism(
+                &mut cells.marks,
+                plan.layout(),
+                origin,
+                frame.progress,
+                self.marks(),
+            );
+            return Drawn {
+                rects: Vec::new(),
+                tris: vec![cells.cover, cells.marks],
+            };
         }
         let (clock, direction, covered) = hexagons_pass(frame.progress, frame.pass);
         let at = hex_cover::frame_at(plan, clock, direction, Ease::Linear);
@@ -940,6 +946,8 @@ impl Cover {
     pub fn clear(&mut self) {
         self.plan = None;
         self.hex = None;
+        self.origin = None;
+        self.revealing = false;
         self.halftone = None;
     }
 }

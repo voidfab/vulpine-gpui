@@ -14,6 +14,29 @@ fn tones() -> Tones {
 }
 
 #[test]
+fn crossing_sends_one_finite_ripple_only_above_budget() {
+    let shapes = |tail, t| {
+        let bar = LaneBar {
+            lane: Allowance::new("leg", tail, 100.),
+            span: 2.,
+            tones: tones(),
+        };
+        Filling(bar, t).shapes(PaintMode::Flat, 320., 24.)
+    };
+    let fronts = |tail, t| {
+        shapes(tail, t)
+            .into_iter()
+            .filter(|shape| matches!(shape,Figure::Rect {h, w, ..} if *h == 24. && *w == 2.))
+            .count()
+    };
+    assert_eq!(fronts(150., 0.1), 0);
+    assert!(fronts(150., 0.5) > 0);
+    assert_eq!(fronts(150., 0.9), 0);
+    assert_eq!(fronts(100., 0.5), 0);
+    assert_eq!(fronts(0., 0.5), 0);
+}
+
+#[test]
 fn ratio_is_the_slow_time_over_its_ceiling() {
     assert_eq!(Allowance::new("leg", 425.0, 850.0).ratio(), 0.5);
     assert_eq!(Allowance::new("leg", 1700.0, 850.0).ratio(), 2.0);

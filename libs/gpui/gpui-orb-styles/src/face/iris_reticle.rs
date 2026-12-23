@@ -31,6 +31,119 @@ pub const FLASH_FALL_S: f64 = 0.28;
 /// a second at most, the WCAG 2.3.1 general flash bound.
 pub const FLASH_GAP_S: f64 = 0.34;
 
+/// Cumulative counters for a single search. A host can combine multiple
+/// updates before a draw without dropping a lap. No call text or identifiers.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ToolLaps {
+    /// Local generation, changed when a different search starts.
+    pub turn: u64,
+    pub started: u32,
+    pub finished: u32,
+}
+
+/// Work is counted, not sampled from an on/off flag. The first call
+/// catches the existing search in flight. Each start buys exactly one
+/// revolution, even if the next redraw sees several starts together.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Sweep {
+    seen: ToolLaps,
+    origin: f64,
+    travel: f64,
+    returned: Option<f64>,
+    reply: Option<f64>,
+    power: f64,
+}
+
+impl Sweep {
+    pub fn active(self) -> bool {
+        self.seen.started != 0
+    }
+
+    pub fn position(self, clock: f64) -> f64 {
+        if self.active() {
+            self.origin + self.travel
+        } else {
+            head(clock)
+        }
+    }
+
+    pub fn light(self) -> f64 {
+        self.power
+    }
+
+    pub fn range(self) -> f64 {
+        f64::from(self.seen.finished.min(3))
+    }
+
+    pub fn pull(self, at: f64) -> f64 {
+        self.reply.map_or(0., |start| {
+            let p = (at - start) / 0.46;
+            if p < 1. {
+                p
+            } else {
+                0.
+            }
+        })
+    }
+
+    /// Consume muted or reduced updates without replaying them on resume.
+    pub fn park(&mut self, tools: ToolLaps) {
+        *self = Self {
+            seen: tools,
+            travel: FIBRES * f64::from(tools.started),
+            ..Self::default()
+        };
+    }
+
+    /// Return the strength of a single lock, never one per overlapping
+    /// result. A short quiet interval joins runs of back-to-back calls.
+    pub fn step(
+        &mut self,
+        tools: ToolLaps,
+        clock: f64,
+        at: f64,
+        dt: f64,
+        speaking: bool,
+    ) -> Option<f64> {
+        if tools.started == 0 {
+            *self = Self::default();
+            return None;
+        }
+        if !self.active() || tools.turn != self.seen.turn || tools.started < self.seen.started {
+            *self = Self {
+                origin: self.position(clock),
+                ..Self::default()
+            };
+        } else if !speaking {
+            let target = FIBRES * f64::from(tools.started);
+            let distance = (target - self.travel).max(0.);
+            // Brake through the last four fibres without asymptotically
+            // crawling to a stop. Never borrow time from a hidden window.
+            let brake = (distance / 4.).clamp(0.04, 1.).sqrt();
+            self.travel += distance.min(speed(clock) * brake * dt);
+        }
+        self.power = (self.power + dt / 0.18).min(1.);
+        if tools.finished < tools.started {
+            self.returned = None;
+            if tools.finished > self.seen.finished && self.pull(at) == 0. {
+                self.reply = Some(at);
+            }
+        } else if tools.finished != self.seen.finished {
+            self.returned = Some(at);
+        }
+        self.seen = tools;
+        if self
+            .returned
+            .is_some_and(|t| speaking || at - t >= FLASH_GAP_S / 2.)
+        {
+            self.returned = None;
+            Some(0.40 + 0.20 * self.range())
+        } else {
+            None
+        }
+    }
+}
+
 /// The three arcs' search: a third of a turn every [`ARCS_BEAT_S`] on average, as the beats were, but on a speed that
 /// surges and eases once every [`ARCS_SURGE_S`] between `1 - ARCS_SURGE` and `1 + ARCS_SURGE` of that mean, never
 /// stopping. The 240 ms sweep then 120 ms hold read as "the second hand on a watch".

@@ -1,7 +1,5 @@
 // Mercury (this repository's own, MIT): a ball of heavy liquid mercury inside a glass shell.
 //
-// How it was made: a public liquid-chrome orb demo with no licence was watched as a film only, to name the effect
-// wanted (thick liquid metal, big soft blobs reshaping behind glass); none of its code, numbers or images were used.
 // Every number below was chosen on this crate's own renders (style_clip's frames) and says what it does.
 //
 // - The liquid: five soft mounds of mercury, each a gaussian bump on its own slow closed path, summed and pushed

@@ -49,11 +49,15 @@ fn vs(@builtin(vertex_index) i: u32) -> OrbVOut {
 @fragment
 fn fs(v: OrbVOut) -> @location(0) vec4f {
     let fc = vec2f(v.pos.x, u.res.y - v.pos.y);
+    return orb_finish(fc, orb(fc));
+}
+
+fn orb_finish(fc: vec2f, raw: vec4f) -> vec4f {
     // Every style is clipped to the orb's stage, the frame's inscribed circle (the Glyph's `.orb-face-stage` is round).
     // The native window lies over the page unclipped, so a glow, an atmosphere or a cloud's wisp past the circle showed
     // outside the avatar; this holds every style to it, antialiased over a pixel.
     let clip = clamp((1.0 - length(orb_uv(fc))) * 0.5 * min(u.res.x, u.res.y) + 0.5, 0.0, 1.0);
-    let pixel = orb(fc) * clip;
+    let pixel = raw * clip;
     if u.small > 0.5 {
         // The canvas is premultiplied: pivot contrast around half of alpha, preserving transparent pixels.
         let contrasted = max(vec3f(0.0), (pixel.rgb - vec3f(0.5 * pixel.a)) * 1.2 + vec3f(0.5 * pixel.a));
@@ -86,6 +90,45 @@ fn fbm(p_in: vec2f) -> f32 {
         a *= 0.5;
     }
     return v;
+}
+
+// Analytic frost, from orb's effect.wgsl (MIT, Copyright (c) 2026 LerSent001,
+// LICENSE-orb). Return the filtered value and the standard deviation removed.
+fn fbm_blurred(point: vec2f, sigma: f32) -> vec2f {
+    var p = point;
+    var weight = 0.5;
+    var sum = 0.0;
+    var variance = 0.0;
+    var exponent = -6.0 * sigma * sigma;
+    for (var i = 0; i < 5; i++) {
+        let beta = exp(exponent);
+        sum += weight * (0.5 + beta * (noise(p) - 0.5));
+        variance += weight * weight * (1.0 - beta * beta);
+        weight *= 0.5;
+        exponent *= 4.1209;
+        p = vec2f(0.8*p.x-0.6*p.y, 0.6*p.x+0.8*p.y) * 2.03;
+    }
+    return vec2f(sum, 0.32 * sqrt(variance)) / 0.96875;
+}
+
+// Integrate each nonlinearity over the removed detail with a three-point
+// Gauss-Hermite rule. Zero blur reduces to the point sample.
+fn frost_nodes(v: vec2f) -> vec3f {
+    return vec3f(v.x) + vec3f(-1.73205081, 0., 1.73205081) * v.y;
+}
+fn frost_mean(samples: vec3f) -> f32 {
+    return dot(samples, vec3f(1., 4., 1.)) / 6.;
+}
+fn ridge_s(v: vec2f, k: f32) -> f32 {
+    let ridge = vec3f(1.) - abs(frost_nodes(v) * 2. - vec3f(1.));
+    return frost_mean(pow(saturate(ridge), vec3f(k)));
+}
+fn step_s(v: vec2f, a: f32, b: f32) -> f32 {
+    let x = frost_nodes(v);
+    return frost_mean(vec3f(sstep(a,b,x.x), sstep(a,b,x.y), sstep(a,b,x.z)));
+}
+fn pow_s(v: vec2f, k: f32) -> f32 {
+    return frost_mean(pow(saturate(frost_nodes(v)), vec3f(k)));
 }
 
 fn orb_uv(fc: vec2f) -> vec2f {

@@ -7,7 +7,7 @@ use gpui::{div, px, Div, ElementId, ParentElement, Rgba, Role, Styled};
 use super::cells::Activity;
 use super::mark::Mark;
 use crate::a11y::{labeled, Name, Node};
-use crate::theme::{ink, Tone};
+use crate::theme::{self, ink, Tone};
 
 /// A colour from OKLCH (lightness 0..1, chroma, hue in degrees), clipped to sRGB.
 pub fn oklch(l: f32, c: f32, h: f32) -> Rgba {
@@ -80,8 +80,34 @@ fn quad(left: f32, top: f32, size: f32, round: f32, fill: Rgba) -> Div {
         .bg(fill)
 }
 
+/// Rec. 709 luma of the coded channels, for choosing the grid's polarity.
+pub(super) fn luma(c: Rgba) -> f32 {
+    0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+}
+
+fn cell_ink(base: Rgba, v: f32, light: bool) -> Rgba {
+    if light {
+        // On paper the crest is the most saturated ink, not a white LED.
+        // Keep the quiet part of a glyph legible even on its parked frame.
+        let shade = 0.64 - 0.12 * v;
+        return Rgba {
+            r: base.r * shade,
+            g: base.g * shade,
+            b: base.b * shade,
+            a: 0.42 + 0.58 * v.sqrt(),
+        };
+    }
+    let lit = alpha(base, 0.16 + 0.84 * v);
+    if v > 0.5 {
+        toward_white(lit, (v - 0.5) * 0.5)
+    } else {
+        lit
+    }
+}
+
 /// A grid of `n` by `n` cells in a square of `size` points: `(x, y, brightness)` for each cell drawn.
 fn lattice(n: usize, size: f32, base: Rgba, cells: &[(usize, usize, f32)]) -> Div {
+    let light = luma(theme::rgb(theme::role::GROUND)) > luma(ink(Tone::Plain));
     let gap = size * if n >= 5 { 0.07 } else { 0.09 };
     let cell = (size - gap * (n as f32 - 1.0)) / n as f32;
     let round = cell * 0.26;
@@ -100,12 +126,7 @@ fn lattice(n: usize, size: f32, base: Rgba, cells: &[(usize, usize, f32)]) -> Di
     }
     for &(x, y, v) in cells {
         let (left, top) = (x as f32 * (cell + gap), y as f32 * (cell + gap));
-        let lit = alpha(base, 0.16 + 0.84 * v);
-        let fill = if v > 0.5 {
-            toward_white(lit, (v - 0.5) * 0.5)
-        } else {
-            lit
-        };
+        let fill = cell_ink(base, v, light);
         out = out.child(quad(left, top, cell, round, fill));
     }
     out
@@ -221,6 +242,34 @@ mod tests {
             16.0,
         ));
         assert!(node.is_some());
+    }
+
+    #[test]
+    fn light_activity_glyphs_keep_a_readable_crest_even_when_parked() {
+        use crate::theme::{self, TokenSet};
+        for set in TokenSet::ALL {
+            let _palette = theme::scoped_active(Some(&set.theme(false)));
+            let ground = theme::rgb(theme::role::GROUND);
+            for activity in ALL {
+                let peak = activity
+                    .frame(activity.shown(0, true))
+                    .into_iter()
+                    .flatten()
+                    .fold(0., f32::max);
+                let cell = cell_ink(color(activity), peak, true);
+                let over = |c: f32, bg: f32| bg + cell.a * (c - bg);
+                let visible = Rgba {
+                    r: over(cell.r, ground.r),
+                    g: over(cell.g, ground.g),
+                    b: over(cell.b, ground.b),
+                    a: 1.,
+                };
+                assert!(
+                    theme::contrast(visible, ground) >= 3.,
+                    "{set:?} {activity:?}: {visible:?}"
+                );
+            }
+        }
     }
 
     #[test]

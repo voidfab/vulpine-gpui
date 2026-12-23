@@ -10,14 +10,11 @@
 //! - **Reduce Motion.** The dissolve honours `presence::lands_at_once` itself (macOS Reduce Motion, a gate's
 //!   `land_at_once`): it draws its row as at the end of its run (gone, its space closed, no grain, no frame asked). A
 //!   host should also let the row go at once (`Leaving::remove(.., still)`), so no dissolve is drawn at all.
-//! - **The spill.** Grains drift up to `Dust::drift.0` (120 px) past the row's right edge, as the reference's blew off
-//!   to the right; they are not clipped to the row. A host that wants them kept inside its list or card clips that
-//!   (`overflow_hidden`), as the Admin's sample card does.
+//! - **The spill.** Grains drift up to `Dust::drift.0` (120 px) past the row's right edge; they are not clipped to the
+//!   row. A host that wants them kept inside its list or card clips that (`overflow_hidden`), as the Admin's sample
+//!   card does.
 //! - **Cost.** A frame paints at most [`MAX_GRAINS`](vulpine_gpui_motion::dust::MAX_GRAINS) quads a row (900, 1,800
 //!   triangles), into one reused buffer; [`quads_painted`] counts them for the gates.
-//!
-//! The reference (a private reference) was a dark list card whose row turned to specks that blew off to the right,
-//! the rows below closing up and the header counting the rows to restore. Re-derived from watching it.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -46,7 +43,7 @@ pub fn quads_painted() -> usize {
 }
 
 /// The restore button's words for `n` rows gone: none with nothing to restore, "Restore" for one, "Restore 3" for
-/// three (a host may word its own; this is the reference's).
+/// three (a host may word its own).
 #[must_use]
 pub fn restore_words(n: usize) -> Option<String> {
     match n {
@@ -93,7 +90,7 @@ pub fn dissolve(
 }
 
 impl Dissolve {
-    /// Another dust than the reference's ([`Dust::ROW`]).
+    /// Another dust than the default ([`Dust::ROW`]).
     #[must_use]
     pub fn dust(mut self, dust: Dust) -> Dissolve {
         self.dust = dust;

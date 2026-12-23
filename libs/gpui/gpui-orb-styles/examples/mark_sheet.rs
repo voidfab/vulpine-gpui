@@ -31,13 +31,7 @@ fn straight(rgba: &[u8]) -> Vec<u8> {
         .iter()
         .flat_map(|p| {
             let a = u16::from(p[3]);
-            let un = |c: u8| {
-                if a == 0 {
-                    0
-                } else {
-                    (u16::from(c) * 255 / a).min(255) as u8
-                }
-            };
+            let un = |c: u8| (u16::from(c) * 255).checked_div(a).unwrap_or(0).min(255) as u8;
             [un(p[0]), un(p[1]), un(p[2]), p[3]]
         })
         .collect()
@@ -77,6 +71,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let reel = args.iter().any(|a| a == "--reel");
     fs::create_dir_all(&out)?;
     let gpu = gpu()?;
+    eprintln!("mark-sheet: measuring on {}", gpu.adapter);
     let renderer = StyleRenderer::new(&gpu.device, &gpu.queue, PICTURE_FORMAT, &MARK_STYLE);
     let scale = 2.0_f32;
     let mut rows: Vec<(u32, Vec<Vec<u8>>)> = Vec::new();

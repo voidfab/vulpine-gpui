@@ -4,7 +4,7 @@
 //! A `Role::Group` named by its title, holding a `Role::Button` (the title, a chevron, the value "expanded" or
 //! "collapsed") and, only while open, the body. The body closure runs only while open, so a closed disclosure lays out
 //! one line. The open state lives in the window under the disclosure's id ([`gpui::Window::use_keyed_state`]),
-//! closed at first; nothing animates (the body appears with the next draw). Library-shaped: words and elements in.
+//! closed at first. The arbitrary-body controls are instant; with `presence`, `unfold_rows` animates read-only details.
 
 use gpui::{
     div, px, AnyElement, App, ElementId, FontWeight, InteractiveElement, IntoElement,
@@ -13,6 +13,12 @@ use gpui::{
 
 use crate::a11y::{labeled, Name, Node};
 use crate::theme::{self, ink, Tone};
+
+#[cfg(feature = "presence")]
+#[path = "disclosure_unfold.rs"]
+mod unfold;
+#[cfg(feature = "presence")]
+pub use unfold::unfold_rows;
 
 /// The chevron and the button's value for an open or closed disclosure.
 pub fn marks(open: bool) -> (&'static str, &'static str) {
@@ -73,22 +79,7 @@ pub fn disclosure_header_with(
     let title: SharedString = title.into();
     let (chevron, _) = marks(open);
     let value = says(open, summary.as_deref());
-    let button = labeled(
-        ElementId::Name(format!("{id}-toggle").into()),
-        Role::Button,
-        Name::from(title.clone()),
-    )
-    .value(value)
-    .flex()
-    .flex_row()
-    .items_center()
-    .gap(px(theme::space::S - 2.0))
-    .cursor_pointer()
-    .text_size(px(theme::SIZE_SMALL))
-    .text_color(ink(Tone::Muted))
-    .hover(|s| s.text_color(ink(Tone::Plain)))
-    .on_click(move |_, window, cx| on_toggle(window, cx))
-    .child(div().w(px(10.0)).child(chevron));
+    let button = toggle(&id, &title, value, on_toggle).child(div().w(px(10.0)).child(chevron));
     // With a summary the title is the stronger of the two; alone it stays as it was (muted, plain on hover).
     let button = match summary.filter(|words| !words.is_empty()) {
         None => button.child(title.clone()),
@@ -135,6 +126,29 @@ pub fn disclosure_header_with(
         );
     }
     group
+}
+
+fn toggle(
+    id: &str,
+    title: &SharedString,
+    value: String,
+    on_toggle: impl Fn(&mut Window, &mut App) + 'static,
+) -> Node {
+    labeled(
+        ElementId::Name(format!("{id}-toggle").into()),
+        Role::Button,
+        Name::from(title.clone()),
+    )
+    .value(value)
+    .flex()
+    .flex_row()
+    .items_center()
+    .gap(px(theme::space::S - 2.0))
+    .cursor_pointer()
+    .text_size(px(theme::SIZE_SMALL))
+    .text_color(ink(Tone::Muted))
+    .hover(|s| s.text_color(ink(Tone::Plain)))
+    .on_click(move |_, window, cx| on_toggle(window, cx))
 }
 
 /// The disclosure, its open state kept by the window under `id` (closed at first).

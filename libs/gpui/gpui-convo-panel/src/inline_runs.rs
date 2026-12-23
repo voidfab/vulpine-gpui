@@ -5,18 +5,28 @@
 //! has links, so a block stays one text element however many marks it carries. Colors come from the panel's
 //! [`Tokens`] through [`InlineLook`].
 //!
+//! [`styled_linked`] draws the same one text element and hands back its links as [`LinkNodes`]: on the block's own
+//! accessible node each link becomes a node of its own, role Link, named by its words, its address as
+//! the value, over its words, with a Click action that calls the same opener (which re-checks the scheme). The pointer
+//! turns to a hand over a link's words already: gpui-fast's `InteractiveText` sets that cursor over its click ranges.
+//!
 //! Ported from mdhtml2gpui (AnswerDotAI, https://github.com/AnswerDotAI/mdhtml2gpui, src/inline.rs:37-125, the `Runs`
 //! builder and `paragraph`), licensed under the Apache License, Version 2.0
 //! (http://www.apache.org/licenses/LICENSE-2.0; the notice is `LICENSE-mdhtml2gpui` beside this crate). Changed from
 //! the original: it reads our own inline marks (not mdhtml's tree), keeps no images, footnotes or highlights, takes its
 //! colors from a `Tokens`, and carries the source map.
 
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 
+use gpui::accesskit::{Action, Node, NodeId, Rect};
 use gpui::{
-    px, AnyElement, App, ElementId, FontStyle, FontWeight, HighlightStyle, Hsla, InteractiveText,
-    IntoElement, SharedString, StrikethroughStyle, StyledText, UnderlineStyle,
+    canvas, px, A11ySubtreeBuilder, AnyElement, App, Div, ElementId, FontStyle, FontWeight,
+    HighlightStyle, Hsla, InteractiveText, IntoElement, ParentElement, Pixels, Point, Role,
+    SharedString, Stateful, StatefulInteractiveElement, StrikethroughStyle, Styled, StyledText,
+    TextLayout, UnderlineStyle,
 };
 
 use super::{openable, parse, Inline, Marks};
@@ -118,6 +128,22 @@ impl Runs {
             None => rendered,
         }
     }
+
+    /// Invert the retained copy map. Hidden markup maps to the nearest
+    /// seam between visible runs, never to a guessed span of letters.
+    pub fn rendered_range(&self, source: Range<usize>) -> Option<Range<usize>> {
+        let edge = |byte| {
+            let n = self.map.partition_point(|&(_, s)| s <= byte);
+            let end = self.map.get(n).map_or(self.text.len(), |&(r, _)| r);
+            match n.checked_sub(1).and_then(|i| self.map.get(i)) {
+                Some(&(r, s)) => r.saturating_add(byte - s).min(end),
+                None if self.map.is_empty() => byte,
+                None => 0,
+            }
+        };
+        let span = edge(source.start)..edge(source.end);
+        (!self.text.get(span.clone())?.is_empty()).then_some(span)
+    }
 }
 
 /// `src`'s marks read and turned into range tables.
@@ -138,6 +164,28 @@ pub fn styled(
     runs: Runs,
     on_link: impl Fn(&str, &mut App) + 'static,
 ) -> AnyElement {
+    styled_linked(id, runs, on_link).0
+}
+
+/// What opens a link: the host's opener, shared by the words' click and each link node's Click action.
+type Opener = Rc<dyn Fn(&str, &mut App)>;
+
+/// [`styled`], with the block's links handed back as [`LinkNodes`] (`None` when it has none) for the block's own
+/// accessible node to carry ([`LinkNodes::attach`]).
+pub fn styled_linked(
+    id: impl Into<ElementId>,
+    runs: Runs,
+    on_link: impl Fn(&str, &mut App) + 'static,
+) -> (AnyElement, Option<LinkNodes>) {
+    let (text, links, _) = styled_with_layout(id, runs, on_link);
+    (text, links)
+}
+
+pub(crate) fn styled_with_layout(
+    id: impl Into<ElementId>,
+    runs: Runs,
+    on_link: impl Fn(&str, &mut App) + 'static,
+) -> (AnyElement, Option<LinkNodes>, TextLayout) {
     let Runs {
         text,
         styles,
@@ -145,20 +193,129 @@ pub fn styled(
         links,
         ..
     } = runs;
+    let words: Vec<String> = links
+        .iter()
+        .map(|(range, _)| text.get(range.clone()).unwrap_or_default().to_string())
+        .collect();
     let text = StyledText::new(text)
         .with_highlights(styles)
         .with_font_family_overrides(fonts);
+    let layout = text.layout().clone();
     if links.is_empty() {
-        return text.into_any_element();
+        return (text.into_any_element(), None, layout);
     }
+    let open: Opener = Rc::new(on_link);
+    let nodes = LinkNodes {
+        layout: layout.clone(),
+        links: links
+            .iter()
+            .zip(words)
+            .map(|((range, url), words)| (range.clone(), words, url.clone()))
+            .collect(),
+        open: open.clone(),
+        scale: Rc::new(Cell::new(1.0)),
+        made: Rc::default(),
+    };
     let (ranges, urls): (Vec<_>, Vec<_>) = links.into_iter().unzip();
-    InteractiveText::new(id, text)
+    let element = InteractiveText::new(id, text)
         .on_click(ranges, move |ix, _, cx| {
             if let Some(url) = urls.get(ix).filter(|url| openable(url)) {
-                on_link(url, cx);
+                open(url, cx);
             }
         })
-        .into_any_element()
+        .into_any_element();
+    (element, Some(nodes), layout)
+}
+
+/// A block's links as accessible nodes: each one a Link named by its words, its address the value, its bounds over
+/// its words (the first line's part when it wraps), with a Click action that opens it as a click on its words does.
+/// The nodes hang off the block's own node (they are synthetic children, so the block stays one text element); a
+/// link whose address may not be opened (not http, https or mailto) is a Link with no Click action.
+#[derive(Clone)]
+pub struct LinkNodes {
+    layout: TextLayout,
+    /// Each link's range in the drawn text, its words and its address.
+    links: Vec<(Range<usize>, String, String)>,
+    open: Opener,
+    /// The window's scale, read when the block is laid out (a node's bounds are in device pixels).
+    scale: Rc<Cell<f32>>,
+    /// The nodes the last layout made, with their addresses, for their Click actions.
+    made: Rc<RefCell<Vec<(NodeId, String)>>>,
+}
+
+impl LinkNodes {
+    /// How many links the block has.
+    pub fn len(&self) -> usize {
+        self.links.len()
+    }
+
+    /// Whether the block has none.
+    pub fn is_empty(&self) -> bool {
+        self.links.is_empty()
+    }
+
+    /// The block's node (`block`: labeled, with an id and a role) carrying a node per link, and an empty element that
+    /// reads the window's scale as the block is laid out and wires each node's Click action as it is painted.
+    pub fn attach(self, block: Stateful<Div>) -> Stateful<Div> {
+        let (scale, made, open) = (self.scale.clone(), self.made.clone(), self.open.clone());
+        let wire = canvas(
+            move |_, window, _| scale.set(window.scale_factor()),
+            move |_, (), window, _| {
+                for (node, url) in made.borrow().iter() {
+                    let (url, open) = (url.clone(), open.clone());
+                    window.on_a11y_action(*node, Action::Click, move |_, _, cx| {
+                        if openable(&url) {
+                            open(&url, cx);
+                        }
+                    });
+                }
+            },
+        )
+        .absolute()
+        .size_0();
+        block
+            .child(wire)
+            .a11y_synthetic_children(move |builder| self.synthesize(builder))
+    }
+
+    fn synthesize(&self, builder: &mut A11ySubtreeBuilder) {
+        let scale = self.scale.get();
+        let mut made = self.made.borrow_mut();
+        made.clear();
+        for (n, (range, words, url)) in self.links.iter().enumerate() {
+            let mut node = Node::new(Role::Link);
+            node.set_label(words.clone());
+            node.set_value(url.clone());
+            if let Some(bounds) = self.bounds_of(range) {
+                node.set_bounds(Rect {
+                    x0: f64::from(f32::from(bounds.0.x) * scale),
+                    y0: f64::from(f32::from(bounds.0.y) * scale),
+                    x1: f64::from(f32::from(bounds.1.x) * scale),
+                    y1: f64::from(f32::from(bounds.1.y) * scale),
+                });
+            }
+            let id = builder.synthetic_node_id(("link", n));
+            if openable(url) {
+                node.add_action(Action::Click);
+                made.push((id, url.clone()));
+            }
+            builder.push_child(id, node);
+        }
+    }
+
+    /// The top left and bottom right of a link's words in the window, on the line where they start.
+    fn bounds_of(&self, range: &Range<usize>) -> Option<(Point<Pixels>, Point<Pixels>)> {
+        let start = self.layout.position_for_index(range.start)?;
+        let end = self.layout.position_for_index(range.end)?;
+        let line = self.layout.line_height();
+        let right = if end.y == start.y {
+            end.x
+        } else {
+            let b = self.layout.bounds();
+            b.origin.x + b.size.width
+        };
+        Some((start, Point::new(right, start.y + line)))
+    }
 }
 
 // The tests take their colors from the panel's look, which is the view's.
@@ -168,6 +325,24 @@ mod tests {
 
     fn look() -> InlineLook {
         InlineLook::from_look(&Tokens::slate())
+    }
+
+    #[test]
+    fn director_caption_lights_only_letters_the_reader_can_see() {
+        let source = "**Café** [guide](https://somewhere.invalid) and `fox`";
+        let drawn = runs(source, &look());
+        for (word, expected) in [
+            ("**Café**", Some("Café")),
+            ("[guide](https://somewhere.invalid)", Some("guide")),
+            ("https://somewhere.invalid", None),
+            ("**", None),
+            ("`fox`", Some("fox")),
+        ] {
+            let start = source.find(word).unwrap();
+            let visible = drawn.rendered_range(start..start + word.len());
+            assert_eq!(visible.map(|bytes| &drawn.text[bytes]), expected);
+        }
+        assert_eq!(drawn.rendered_range(5..6), None, "half a glyph");
     }
 
     #[test]

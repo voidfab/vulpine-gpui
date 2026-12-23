@@ -311,6 +311,16 @@ pub struct Ring {
 }
 
 impl Ring {
+    /// Fraction of diffuse alloy beneath the reflection. On pill-sized rims a
+    /// full black-to-white stripe can otherwise look like a gap in the outline.
+    fn substrate(&self) -> f32 {
+        if self.mode == Coverage::Rim && self.width > 0. {
+            0.4 * compactness(self.size[1])
+        } else {
+            0.
+        }
+    }
+
     /// A rim `width` px wide round a box `size` px with corners of `radius`, at material time 0, no dent, no glow.
     pub fn new(size: [f32; 2], radius: f32, width: f32, look: MetalLook) -> Ring {
         Ring {
@@ -478,7 +488,11 @@ impl Ring {
         if cover > 0.0 {
             let m = self.look.sample(self.sheet.uv(q), self.time);
             let k = cover * (self.look.opacity * self.strength).clamp(0.0, 1.0);
+            let diffuse = self.substrate();
             out = m.map(|c| c * k);
+            for (v, tint) in out[..3].iter_mut().zip(self.look.tint) {
+                *v = mix(*v, 0.55 * tint * m[3] * k, diffuse);
+            }
         }
         frame::finish(self, p, q, scale, &mut out);
         if let Some(g) = self.glow {
@@ -511,6 +525,11 @@ impl Ring {
         }
         c
     }
+}
+
+/// Small control optics take over gradually between 40 and 24 points.
+pub fn compactness(height: f32) -> f32 {
+    ((40. - height) / 16.).clamp(0., 1.)
 }
 
 /// The signed distance from `q` to a box at the origin `size` px with corners of `r` (negative inside).

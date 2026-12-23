@@ -23,6 +23,16 @@ fn small() -> Tally {
 }
 
 #[test]
+fn spark56_lens_catches_a_reflection_only_on_occupied_cells() {
+    let shapes = small()
+        .lens(Some((5., 15.)))
+        .shapes(PaintMode::Flat, 20., 20.);
+    assert_eq!(shapes.len(), 2);
+    assert!(matches!(shapes[0],Figure::Dot{color,..} if color.r > rgb(A).r));
+    assert!(matches!(shapes[1],Figure::Dot{color,..} if color == rgb(E)));
+}
+
+#[test]
 fn the_unit_is_the_first_nice_one_that_fits_the_busiest_column() {
     assert_eq!(nice_per_dot(0.0, 6), 1.0);
     assert_eq!(nice_per_dot(f32::NAN, 6), 1.0);

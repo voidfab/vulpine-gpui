@@ -17,9 +17,6 @@
 //! Not [`crate::changed`]'s glow: that is one colour, a shadow round the box, fading over eight seconds from the
 //! poll that brought an event (a subject that updated); this is a halftone over the card itself, for 1.4 s, when the
 //! state the host hands it changes (a different answer).
-//!
-//! The reference (a private reference) was two dark cards changing state, each washed by a rainbow halftone that
-//! withdrew to a dotted rim. Re-derived from watching it.
 
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -108,7 +105,7 @@ impl Washed {
         self
     }
 
-    /// Another wash than the reference's ([`Holo::CARD`]).
+    /// Another wash than the default ([`Holo::CARD`]).
     #[must_use]
     pub fn holo(mut self, holo: Holo) -> Washed {
         self.holo = holo;

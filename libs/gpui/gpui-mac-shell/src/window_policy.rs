@@ -26,6 +26,9 @@
 //! ([`WindowPolicy::PANEL`], the conversation window: level 101 below the overlay, capturable, takes every click, may
 //! become key). Both are non-activating, never main and on every Space; [`OverlayWindow::attach_with`] applies one.
 //!
+//! A window its owner dresses by hand (the Glyph's face) keeps the window-server flags alone through [`ServerFlags`]:
+//! the same assignment and the same reassertion on a display change, without the panel, key or hit-region rules.
+//!
 //! [`WindowPolicy::hiding_on_key_loss`] (an earlier conversation window did it): a panel that was key hides when it
 //! stops being key (the user clicked another app or another window). The window's owner may take the hide itself
 //! ([`OverlayWindow::on_key_loss`]: the conversation window slides out); without one the panel is ordered out.
@@ -407,6 +410,87 @@ fn assert_server_flags(window: &NSWindow, policy: WindowPolicy) {
     });
 }
 
+/// Reassert `policy`'s window-server flags on `window` at every `NSApplicationDidChangeScreenParametersNotification`
+/// with a display present, counting each in `count`; the token is the caller's to remove.
+fn observe_displays(
+    window: &Retained<NSWindow>,
+    policy: WindowPolicy,
+    mtm: MainThreadMarker,
+    count: &Rc<Cell<usize>>,
+) -> Retained<ProtocolObject<dyn NSObjectProtocol>> {
+    let weak = Weak::from_retained(window);
+    let count = count.clone();
+    let on_display = RcBlock::new(move |_: NonNull<NSNotification>| {
+        // No display reported = mid-reconfiguration: touch nothing (the Glyph's display guard).
+        if NSScreen::screens(mtm).count() == 0 {
+            return;
+        }
+        if let Some(window) = weak.load() {
+            assert_server_flags(&window, policy);
+            count.set(count.get() + 1);
+        }
+    });
+    // SAFETY: the name is AppKit's own constant; queue None runs the block on the posting (main) thread.
+    unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(NSApplicationDidChangeScreenParametersNotification),
+            None,
+            None,
+            &on_display,
+        )
+    }
+}
+
+/// Removes an observer token `addObserverForName` returned.
+fn remove_observer(observer: &Retained<ProtocolObject<dyn NSObjectProtocol>>) {
+    // SAFETY: the token addObserverForName returned.
+    unsafe {
+        let token: &AnyObject = &*(Retained::as_ptr(observer) as *const AnyObject);
+        NSNotificationCenter::defaultCenter().removeObserver(token);
+    }
+}
+
+/// The window-server flags alone, for a window its owner dresses by hand rather than putting under [`OverlayWindow`]
+/// (the Glyph's face: always click-through, ordered by its own placement): `policy`'s level and capture rule and the
+/// overlay's collection behavior, assigned now and REASSERTED on every display change while this lives, as an
+/// [`OverlayWindow`]'s are (a lid open or a reconnect can drop them while NSWindow still reports them).
+/// Only `level` and `hidden_from_capture` are read from `policy`. Dropping it stops the reassertion (the window keeps
+/// the flags it has).
+pub struct ServerFlags {
+    observer: Option<Retained<ProtocolObject<dyn NSObjectProtocol>>>,
+    reasserts: Rc<Cell<usize>>,
+}
+
+impl ServerFlags {
+    /// Assign `policy`'s flags to `window` and keep them (main thread; any NSWindow, panel or not).
+    pub fn keep(
+        window: &Retained<NSWindow>,
+        policy: WindowPolicy,
+    ) -> Result<ServerFlags, PolicyError> {
+        let mtm = MainThreadMarker::new().ok_or(PolicyError::NotMainThread)?;
+        assert_server_flags(window, policy);
+        let reasserts = Rc::new(Cell::new(0));
+        let observer = observe_displays(window, policy, mtm, &reasserts);
+        Ok(ServerFlags {
+            observer: Some(observer),
+            reasserts,
+        })
+    }
+
+    /// How many display changes reasserted the flags.
+    pub fn reasserts(&self) -> usize {
+        self.reasserts.get()
+    }
+}
+
+impl Drop for ServerFlags {
+    fn drop(&mut self) {
+        if let Some(observer) = self.observer.take() {
+            remove_observer(&observer);
+        }
+    }
+}
+
 /// Judge the pointer at `screen` and set `ignoresMouseEvents` when it differs; returns whether it now ignores.
 fn apply_cursor(
     window: &NSWindow,
@@ -520,27 +604,7 @@ impl OverlayWindow {
         let hit = Rc::new(RefCell::new(HitRegions::default()));
         let reasserts = Rc::new(Cell::new(0));
 
-        let weak = Weak::from_retained(&window);
-        let count = reasserts.clone();
-        let on_display = RcBlock::new(move |_: NonNull<NSNotification>| {
-            // No display reported = mid-reconfiguration: touch nothing (the Glyph's display guard).
-            if NSScreen::screens(mtm).count() == 0 {
-                return;
-            }
-            if let Some(window) = weak.load() {
-                assert_server_flags(&window, policy);
-                count.set(count.get() + 1);
-            }
-        });
-        // SAFETY: the name is AppKit's own constant; queue None runs the block on the posting (main) thread.
-        let observer = unsafe {
-            NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
-                Some(NSApplicationDidChangeScreenParametersNotification),
-                None,
-                None,
-                &on_display,
-            )
-        };
+        let observer = observe_displays(&window, policy, mtm, &reasserts);
 
         let on_key_loss: OwnerHide = Rc::new(RefCell::new(None));
         let key_losses = Rc::new(Cell::new(0));
@@ -728,11 +792,7 @@ impl Drop for OverlayWindow {
             .into_iter()
             .flatten()
         {
-            // SAFETY: the token addObserverForName returned.
-            unsafe {
-                let token: &AnyObject = &*(Retained::as_ptr(&observer) as *const AnyObject);
-                NSNotificationCenter::defaultCenter().removeObserver(token);
-            }
+            remove_observer(&observer);
         }
         for monitor in self.monitors.drain(..) {
             // SAFETY: a monitor NSEvent returned.

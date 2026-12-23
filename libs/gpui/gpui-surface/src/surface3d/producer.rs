@@ -981,6 +981,11 @@ fn run(gpu: Arc<Gpu>, target: Target, build: Build, shared: Arc<Shared>, period:
 #[path = "configure_race_tests.rs"]
 mod configure_race_tests;
 
+// What the present path keeps of a value past white, per output mode; a child module for `configure`.
+#[cfg(test)]
+#[path = "color_present_tests.rs"]
+mod color_present_tests;
+
 #[cfg(test)]
 #[path = "producer_tests.rs"]
 mod tests;

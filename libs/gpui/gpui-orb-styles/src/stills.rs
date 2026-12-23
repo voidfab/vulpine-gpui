@@ -3,39 +3,64 @@
 /// The still's side, pixels.
 pub const STILL_SIDE: u32 = 64;
 
+macro_rules! pictures {
+    ($($id:literal),+ $(,)?) => {
+        fn orb_png(id: &str) -> Option<&'static [u8]> {
+            Some(match id {
+                $($id => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/stills/", $id, ".png")),)+
+                _ => return None,
+            })
+        }
+
+        /// Five 112×64 cells, in order: idle, listening, thinking, speaking, muted.
+        pub fn strip_png(id: &str) -> Option<&'static [u8]> {
+            Some(match id {
+                $($id => include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/stills/", $id, "-strip.png")),)+
+                _ => return None,
+            })
+        }
+    };
+}
+
+pictures!(
+    "classic",
+    "iris",
+    "signal",
+    "orbital",
+    "plasma",
+    "dither",
+    "water",
+    "storm",
+    "cloud",
+    "phosphor",
+    "radar",
+    "inkblot",
+    "galaxy",
+    "thermal",
+    "scope",
+    "sand",
+    "ripple",
+    "spectrogram",
+    "hypercube",
+    "orbits",
+    "ribbon",
+    "web",
+    "cube",
+    "glass",
+    "aura",
+    "aura-mono",
+    "mercury",
+    "swell",
+    "mosaic",
+    "meridian",
+    "petal-halo",
+    "liquid",
+    "wave-silk",
+);
+
 /// The still of the style with this id (`None` for an id the registry does not hold).
 pub fn still_png(id: &str) -> Option<&'static [u8]> {
     Some(match id {
-        "classic" => include_bytes!("../stills/classic.png"),
-        "iris" => include_bytes!("../stills/iris.png"),
-        "orbital" => include_bytes!("../stills/orbital.png"),
-        "plasma" => include_bytes!("../stills/plasma.png"),
-        "dither" => include_bytes!("../stills/dither.png"),
-        "water" => include_bytes!("../stills/water.png"),
-        "storm" => include_bytes!("../stills/storm.png"),
-        "cloud" => include_bytes!("../stills/cloud.png"),
-        "phosphor" => include_bytes!("../stills/phosphor.png"),
-        "radar" => include_bytes!("../stills/radar.png"),
-        "inkblot" => include_bytes!("../stills/inkblot.png"),
-        "galaxy" => include_bytes!("../stills/galaxy.png"),
-        "thermal" => include_bytes!("../stills/thermal.png"),
-        "signal" => include_bytes!("../stills/signal.png"),
-        "scope" => include_bytes!("../stills/scope.png"),
-        "sand" => include_bytes!("../stills/sand.png"),
-        "ripple" => include_bytes!("../stills/ripple.png"),
-        "spectrogram" => include_bytes!("../stills/spectrogram.png"),
-        "hypercube" => include_bytes!("../stills/hypercube.png"),
-        "orbits" => include_bytes!("../stills/orbits.png"),
-        "ribbon" => include_bytes!("../stills/ribbon.png"),
-        "web" => include_bytes!("../stills/web.png"),
-        "cube" => include_bytes!("../stills/cube.png"),
-        "glass" => include_bytes!("../stills/glass.png"),
-        "aura" => include_bytes!("../stills/aura.png"),
-        "aura-mono" => include_bytes!("../stills/aura-mono.png"),
-        "mercury" => include_bytes!("../stills/mercury.png"),
-        "swell" => include_bytes!("../stills/swell.png"),
-        "mosaic" => include_bytes!("../stills/mosaic.png"),
-        "meridian" => include_bytes!("../stills/meridian.png"),
         // The faces that are not orbs (`crate::faces`), awake (their listening look), for the Admin's face picker.
         "scanner/scanner" => include_bytes!("../stills/faces/scanner-scanner.png"),
         "scanner/led" => include_bytes!("../stills/faces/scanner-led.png"),
@@ -46,7 +71,7 @@ pub fn still_png(id: &str) -> Option<&'static [u8]> {
         "cast/corona" => include_bytes!("../stills/faces/cast-corona.png"),
         "cast/hyphae" => include_bytes!("../stills/faces/cast-hyphae.png"),
         "cast/ascii" => include_bytes!("../stills/faces/cast-ascii.png"),
-        _ => return None,
+        _ => return orb_png(id),
     })
 }
 
@@ -58,6 +83,8 @@ mod tests {
     #[test]
     fn every_style_has_a_64_px_still() {
         for style in crate::STYLES {
+            let strip = strip_png(style.id).unwrap_or_else(|| panic!("{} has no strip", style.id));
+            assert_eq!(&strip[16..24], &[0, 0, 2, 48, 0, 0, 0, 64], "{}", style.id);
             let png = still_png(style.id).unwrap_or_else(|| panic!("{} has no still", style.id));
             assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n", "{}", style.id);
             assert_eq!(&png[12..16], b"IHDR", "{}", style.id);

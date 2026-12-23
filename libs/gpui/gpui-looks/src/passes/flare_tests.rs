@@ -88,6 +88,36 @@ fn the_catalog_prescriptions_read() {
     assert_eq!(index_at(1.0, 0.0, 460.0), 1.0);
 }
 
+/// Every catalog lens could be made: no semi-aperture is over its surface's radius (a full diameter in that column is),
+/// and no two neighbors cross anywhere inside the height both reach.
+#[test]
+fn no_catalog_rim_is_wider_than_its_sphere_and_no_neighbors_cross() {
+    let sag = |s: &Surface, h: f32| {
+        if s.radius == 0.0 {
+            0.0
+        } else {
+            s.radius - (s.radius * s.radius - h * h).sqrt().copysign(s.radius)
+        }
+    };
+    for (id, text) in LENSES {
+        let lens = Lens::parse(text).expect("a catalog lens");
+        for (i, s) in lens.surfaces.iter().enumerate() {
+            assert!(
+                s.radius == 0.0 || s.semi_aperture <= s.radius.abs(),
+                "{id}: surface {i}, {s:?}"
+            );
+        }
+        for (i, pair) in lens.surfaces.windows(2).enumerate() {
+            let reach = pair[0].semi_aperture.min(pair[1].semi_aperture);
+            for k in 0..=32 {
+                let h = reach * k as f32 / 32.0;
+                let gap = pair[0].thickness + sag(&pair[1], h) - sag(&pair[0], h);
+                assert!(gap >= 0.0, "{id}: surfaces {i} and {} at {h} mm", i + 1);
+            }
+        }
+    }
+}
+
 /// The six-element Sonnar at 64 x 64 pupil samples: the ghosts carry light, stay mostly on the sprite, and move as
 /// the source moves; an on-axis source's ghosts sit on the axis.
 #[test]

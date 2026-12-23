@@ -2,6 +2,7 @@
 //! The screen's live headroom is read here, through the kit's AppKit helper
 //! ([`vulpine_gpui_surface::appkit::ns_window`]).
 
+#[cfg(target_os = "macos")]
 use vulpine_gpui_looks::edr::Headroom;
 
 /// The screen a GPUI window is on, its EDR headroom (main thread). Off screen or off the main thread, [`Headroom::SDR`].

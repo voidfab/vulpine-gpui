@@ -7,6 +7,35 @@ use super::*;
 const UNIT: Range = Range::new(0.0, 1.0, 0.0);
 
 #[test]
+fn magnetic_stop_is_optional_reversible_and_bypassed_in_fine_mode() {
+    let range = Range::new(-12.0, 12.0, 0.5);
+    let now = Instant::now();
+    for direction in [-1.0, 1.0] {
+        let mut s = KnobState::new();
+        let start = -6.0 * f64::from(direction);
+        s.press(0.0, start, &range, false);
+        s.move_dial(-54.0 * direction, false, &range, now, true);
+        assert_eq!(s.shown(start), 0.0);
+        s.move_dial(-60.0 * direction, false, &range, now, true);
+        assert_eq!(s.shown(start), f64::from(direction));
+        assert_eq!(s.cancel(), Some(start));
+        assert_eq!(s.release(), (None, None));
+
+        s.press(0.0, start, &range, false);
+        s.moved(-54.0 * direction, false, &range, now);
+        let near = 0.5 * f64::from(direction);
+        assert_eq!(s.shown(start), near, "ordinary knobs do not catch");
+        s.release();
+        s.press(0.0, 0.0, &range, true);
+        s.move_dial(-42.0 * direction, true, &range, now, true);
+        assert_eq!(s.shown(start), near);
+        s.move_dial(-42.0 * direction, false, &range, now, true);
+        s.move_dial(-42.5 * direction, false, &range, now, true);
+        assert_eq!(s.shown(start), near, "do not pull backwards after Shift");
+    }
+}
+
+#[test]
 fn a_drag_of_200_px_sweeps_the_full_range_and_shift_gives_a_tenth() {
     assert_eq!(
         drag_position(0.0, 300.0, 100.0, false),

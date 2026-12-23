@@ -382,6 +382,42 @@ fn the_marks_silhouette_reads_at_the_fox_windows_stage_on_every_rung() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+#[test]
+fn pelt_keeps_the_loudest_guard_hairs_inside_the_picture() {
+    let gpu = gpu();
+    for size in [(640, 580), (960, 600), (300, 440)] {
+        for rung in 0..RUNGS.len() {
+            let mut run = Run::open(&gpu, size, Fiber::Pelt, Choice::Fixed(rung));
+            run.link.speak_on_frame(
+                Speech::Levels {
+                    levels: Arc::new(LevelTrack {
+                        rate_hz: 60.,
+                        source: "loud syllables".into(),
+                        out: (0..180)
+                            .map(|i| if i % 18 < 11 { 1. } else { 0. })
+                            .collect(),
+                    }),
+                    looping: false,
+                },
+                0.,
+            );
+            for frame in (60..=134).step_by(3) {
+                run.until(&gpu, f64::from(frame) / FPS);
+                let picture = run.picture(&gpu);
+                let (w, h) = size;
+                let edge = (0..w)
+                    .flat_map(|x| [(x, 0), (x, h - 1)])
+                    .chain((1..h - 1).flat_map(|y| [(0, y), (w - 1, y)]));
+                let peak = edge.map(|(x, y)| picture.get_pixel(x, y)[2]).max().unwrap();
+                assert!(
+                    peak < 65,
+                    "clipped at {size:?} rung {rung}, frame {frame}: blue {peak}"
+                );
+            }
+        }
+    }
+}
+
 /// The captures: each look's rungs 1.5 s into the voice and its still, over the fox window's card.
 #[test]
 fn the_strand_looks_states_match_their_baselines() {

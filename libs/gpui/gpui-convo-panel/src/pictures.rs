@@ -12,7 +12,8 @@
 //! A key may also name a **live** picture, one the host draws itself (a shader on its own GPU surface): [`put_live`]
 //! gives the store the height to reserve and a maker of the element that fills the card's box at each render,
 //! [`take_live`] takes it back (the card then shows its words again). The store keeps no pixels for it and knows
-//! nothing of how it is drawn.
+//! nothing of how it is drawn: live pictures are not counted in [`KEEP`] and [`clear`] leaves them, so a host takes
+//! back each one it put.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -105,6 +106,90 @@ pub fn decode(bytes: &[u8], edge_max: u32) -> Result<Pixels, DecodeError> {
         height,
         bgra,
     })
+}
+
+impl Pixels {
+    /// The pixels' bytes (four a pixel): what the picture costs in memory before it reaches the GPU.
+    pub fn bytes(&self) -> usize {
+        self.bgra.len()
+    }
+}
+
+/// The step a drawn edge is rounded up to, in pixels, so a window resized by a few points does
+/// not decode again at every size.
+pub const EDGE_STEP: u32 = 64;
+
+/// The longest edge, in pixels, a picture drawn `points` long on a display of `scale` needs: rounded up to
+/// [`EDGE_STEP`], never past [`EDGE_MAX`].
+pub fn drawn_edge(points: f32, scale: f32) -> u32 {
+    let px = (points.max(1.0) * scale.max(1.0)).ceil() as u32;
+    px.div_ceil(EDGE_STEP)
+        .saturating_mul(EDGE_STEP)
+        .clamp(1, EDGE_MAX)
+}
+
+/// Pictures decoded at the size they are drawn, kept by key. A card that draws a 4,000 px photo
+/// 200 points wide on a 2x display decodes it once, its longest edge cut to [`drawn_edge`] (448 px, not
+/// [`EDGE_MAX`]), and every later draw at that size or smaller reuses it; a draw larger than the decoded edge decodes
+/// once more at the new size. Plain data (no GPUI): a host calls [`CoverCache::get`] off the UI thread with the drawn
+/// size and hands the pixels to [`put`]. After unabridged's cover cache (<https://github.com/hk-vk/unabridged>, MIT OR
+/// Apache-2.0; cover_cache.rs:43-160: decode at the drawn size, reuse while it fits; the technique, written fresh).
+#[derive(Debug)]
+pub struct CoverCache {
+    /// Oldest first: (key, its decoded edge, the pixels).
+    entries: VecDeque<(String, u32, Pixels)>,
+    keep: usize,
+    decodes: u64,
+}
+
+impl CoverCache {
+    /// A cache keeping at most `keep` pictures (the least recently used goes first).
+    pub fn new(keep: usize) -> CoverCache {
+        CoverCache {
+            entries: VecDeque::new(),
+            keep: keep.max(1),
+            decodes: 0,
+        }
+    }
+
+    /// The pixels for `key` drawn `points` long at `scale`: the kept ones when they were decoded at least that
+    /// large, else `bytes()` decoded at [`drawn_edge`] (and kept in their place).
+    pub fn get(
+        &mut self,
+        key: &str,
+        points: f32,
+        scale: f32,
+        bytes: impl FnOnce() -> Vec<u8>,
+    ) -> Result<&Pixels, DecodeError> {
+        let edge = drawn_edge(points, scale);
+        let at = self.entries.iter().position(|(k, ..)| k == key);
+        let entry = match at {
+            Some(at) if self.entries[at].1 >= edge => self.entries.remove(at).expect("in range"),
+            _ => {
+                let pixels = decode(&bytes(), edge)?;
+                self.decodes += 1;
+                if let Some(at) = at {
+                    self.entries.remove(at);
+                }
+                (key.to_string(), edge, pixels)
+            }
+        };
+        self.entries.push_back(entry);
+        while self.entries.len() > self.keep {
+            self.entries.pop_front();
+        }
+        Ok(&self.entries.back().expect("just pushed").2)
+    }
+
+    /// How many decodes the cache has run.
+    pub fn decodes(&self) -> u64 {
+        self.decodes
+    }
+
+    /// The bytes the kept pixels hold.
+    pub fn bytes_held(&self) -> usize {
+        self.entries.iter().map(|(.., p)| p.bytes()).sum()
+    }
 }
 
 /// What the store holds for a key.
@@ -239,7 +324,7 @@ pub fn count() -> usize {
     STORE.with(|s| s.borrow().keys.len())
 }
 
-/// Empties the store, releasing every GPU image.
+/// Empties the store, releasing every GPU image (a live picture stays until [`take_live`]).
 pub fn clear(cx: &mut App) {
     let gone = STORE.with(|s| {
         let mut store = s.borrow_mut();
@@ -288,6 +373,60 @@ mod tests {
         let mut cut = png(8, 8);
         cut.truncate(cut.len() / 2);
         assert_eq!(decode(&cut, EDGE_MAX), Err(DecodeError::Broken));
+    }
+
+    #[test]
+    fn a_large_picture_drawn_small_decodes_once_at_the_drawn_size() {
+        let photo = png(4000, 1000);
+        let mut cache = CoverCache::new(4);
+        let mut reads = 0;
+        let started = std::time::Instant::now();
+        let first = cache
+            .get("photo", 200.0, 2.0, || {
+                reads += 1;
+                photo.clone()
+            })
+            .unwrap()
+            .clone();
+        let drawn_ms = started.elapsed().as_secs_f64() * 1e3;
+        assert_eq!(first.width, 448, "200 points at 2x, rounded up to the step");
+        assert!(first.width < EDGE_MAX);
+        for points in [200.0, 190.0, 120.0] {
+            cache
+                .get("photo", points, 2.0, || {
+                    reads += 1;
+                    photo.clone()
+                })
+                .unwrap();
+        }
+        assert_eq!(
+            (cache.decodes(), reads),
+            (1, 1),
+            "reused at the same size or smaller"
+        );
+        let at_max = decode(&photo, EDGE_MAX).unwrap();
+        // Receipt: the bytes and time the drawn size saves over EDGE_MAX.
+        let started = std::time::Instant::now();
+        let _ = decode(&photo, EDGE_MAX).unwrap();
+        let max_ms = started.elapsed().as_secs_f64() * 1e3;
+        println!(
+            "receipt cover-cache: drawn {} B ({drawn_ms:.1} ms), EDGE_MAX {} B ({max_ms:.1} ms), 4 draws 1 decode",
+            cache.bytes_held(),
+            at_max.bytes()
+        );
+        assert!(cache.bytes_held() * 8 < at_max.bytes(), "an eighth or less");
+        // Drawn larger: one more decode, at the new size.
+        let larger = cache.get("photo", 400.0, 2.0, || photo.clone()).unwrap();
+        assert_eq!(larger.width, 832);
+        assert_eq!(cache.decodes(), 2);
+    }
+
+    #[test]
+    fn the_drawn_edge_is_stepped_and_capped() {
+        assert_eq!(drawn_edge(200.0, 2.0), 448);
+        assert_eq!(drawn_edge(64.0, 1.0), 64);
+        assert_eq!(drawn_edge(0.0, 0.0), 64);
+        assert_eq!(drawn_edge(5000.0, 3.0), EDGE_MAX);
     }
 
     #[test]

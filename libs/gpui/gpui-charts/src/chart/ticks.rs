@@ -4,9 +4,10 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::Chart;
-use vulpine_gpui_components::look::{self, with_alpha, Figure};
+use vulpine_gpui_components::look::{with_alpha, Figure};
 use vulpine_gpui_looks::paint::PaintMode;
 
 /// A share of a ring of ticks.
@@ -88,7 +89,8 @@ impl Chart for TickRing {
         }
         let lit = self.lit();
         if look == PaintMode::Ascii {
-            let (cols, rows, _, line) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let grid = cell_grid::text(w, h);
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols < 4 || rows == 0 {
                 return Vec::new();
             }
@@ -100,25 +102,47 @@ impl Chart for TickRing {
                 bar[at] = '|';
             }
             let text = format!("[{}]", bar.into_iter().collect::<String>());
-            let y = ((rows - 1) / 2) as f32 * line;
-            return fx::ascii_at(vec![text], 0.0, y, self.color);
+            let y = (h - grid.cell.1) / 2.0;
+            return fx::ascii_at(vec![text], grid.x0, y, self.color);
         }
         let width = (w.min(h) / 70.0).clamp(1.4, 3.2);
         let (mut track, mut on) = (Vec::new(), Vec::new());
-        for i in 0..self.ticks {
-            let (a, b) = self.tick(i as f32 + 0.5, false, w, h);
-            let line = |color| Figure::Line {
-                points: vec![a, b],
-                width,
-                color,
-                dashed: false,
-            };
-            if i < lit {
-                // The run's head is brightest; the tail settles a touch dimmer, as a phosphor trace.
-                let age = (lit - 1 - i) as f32 / lit.max(1) as f32;
-                on.push(line(with_alpha(self.color, 1.0 - 0.25 * age)));
-            } else {
-                track.push(line(self.track));
+        let cells = matches!(
+            look,
+            PaintMode::Dither | PaintMode::DotMatrix | PaintMode::Pixel
+        );
+        if cells {
+            let radius = (w.min(h) / 2.0 - 2.0).max(1.0);
+            track = cell_grid::wheel(
+                look,
+                (w, h),
+                radius,
+                radius * self.length,
+                self.ticks as usize,
+                |i, _| {
+                    if i < lit as usize {
+                        self.color
+                    } else {
+                        self.track
+                    }
+                },
+            );
+        } else {
+            for i in 0..self.ticks {
+                let (a, b) = self.tick(i as f32 + 0.5, false, w, h);
+                let line = |color| Figure::Line {
+                    points: vec![a, b],
+                    width,
+                    color,
+                    dashed: false,
+                };
+                if i < lit {
+                    // The run's head is brightest; the tail settles a touch dimmer, as a phosphor trace.
+                    let age = (lit - 1 - i) as f32 / lit.max(1) as f32;
+                    on.push(line(with_alpha(self.color, 1.0 - 0.25 * age)));
+                } else {
+                    track.push(line(self.track));
+                }
             }
         }
         for (share, color) in &self.marks {
@@ -135,7 +159,11 @@ impl Chart for TickRing {
         if look == PaintMode::Flat {
             out.extend(glow(&on, 1.6, 0.3, w, h));
         }
-        out.extend(fx::relook(track, look, w, h));
+        if cells {
+            out.extend(track)
+        } else {
+            out.extend(fx::relook(track, look, w, h));
+        }
         out.extend(fx::relook(on, look, w, h));
         out
     }

@@ -39,6 +39,17 @@ fn bar(b: f32) -> Shares {
     Shares::new(parts(b), 20.0, track(), edge())
 }
 
+#[test]
+fn spark56_scan_has_a_bright_edge_only_in_motion() {
+    let edges = |p| {
+        bar(3.).reveal(p).shapes(PaintMode::Flat,W,H).iter().filter(|s|
+        matches!(s,Figure::Line{points,..} if points.len()==2 && points[0].0==points[1].0)
+    ).count()
+    };
+    assert!(edges(0.5) > 0);
+    assert_eq!(edges(1.), 0);
+}
+
 fn same_hue(a: Rgba, b: Rgba) -> bool {
     (a.r - b.r).abs() < 1e-6 && (a.g - b.g).abs() < 1e-6 && (a.b - b.b).abs() < 1e-6
 }

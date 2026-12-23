@@ -3,7 +3,9 @@ name = "vulpine-gpui-motion"
 version = "0.1.0"
 edition = "2024"
 publish = false
-license = "MIT OR Apache-2.0"
+# src/wave.rs, src/swim.rs (with src/swim/raster.rs) and the ghost pointer in src/pointer.rs are ported from Apache-2.0
+# code: those files stay Apache-2.0 under their own notice (NOTICE.txt), so the expression says AND Apache-2.0.
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
 workspace = "../gpui-library"
 description = "Motion without a toolkit: analytic springs with velocity hand-off, the CSS easing set, keyframes, reduce-motion and a stepper that asks for frames only while something moves"
 repository = "https://github.com/voidfab/vulpine-gpui"

@@ -420,8 +420,8 @@ fn paint_cost() {
     }
 }
 
-/// Tuning (toward the reference film): the dots keep off the side rims, light like LEDs, may be square cells, and a
-/// light-ordered scatter breaks the heap's edge.
+/// Tuning: the dots keep off the side rims, light like LEDs, may be square cells, and a light-ordered scatter breaks
+/// the heap's edge.
 #[test]
 fn no_dot_sits_on_the_boxs_side_rims() {
     let s = Halftone {
@@ -560,8 +560,8 @@ fn a_dithered_screen_scatters_the_heap_by_its_light() {
     );
 }
 
-/// Tuning: the pixel screen, the reference film's look: square cells, finer than the LEDs, lit like LEDs, kept off the
-/// side rims, its heap's edge scattered by its light.
+/// Tuning: the pixel screen: square cells, finer than the LEDs, lit like LEDs, kept off the side rims, its heap's edge
+/// scattered by its light.
 #[test]
 fn the_pixel_screen_is_square_fine_bright_inset_and_scattered() {
     let s = Halftone::PIXELS;

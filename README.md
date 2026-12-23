@@ -20,22 +20,23 @@ window's held display link).
 vulpine-gpui-components = { git = "https://github.com/voidfab/vulpine-gpui" }
 
 [patch.crates-io]
-gpui-fast = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-apple = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-ios = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-linux = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-macos = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-macros = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-platform = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-web = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-wgpu = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
-gpui-fast-windows = { git = "https://github.com/voidfab/gpui-fast", rev = "d30de48cb6226a5ee8d185b753144c5c3d153257" }
+gpui-fast = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-apple = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-ios = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-linux = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-macos = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-macros = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-platform = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-web = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-wgpu = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
+gpui-fast-windows = { git = "https://github.com/voidfab/gpui-fast", rev = "841167883bd7be1ea70507d5ed3621168b9e8593" }
 ```
 
 The toolchain is Rust 1.98.1 (`rust-toolchain.toml` at the root pins it, with rustfmt and clippy); the fork needs
 1.98 or newer. macOS is the platform: the drawing crates need Metal.
 
 Pin the git dependency to a commit (`rev = "<commit>"`) so a later push to this repository does not change your build.
+[CHANGELOG.md](CHANGELOG.md) says what each update adds and what it asks of your code.
 vulpine-gpui-scene3d-three also pulls [voidfab/three-rs](https://github.com/voidfab/three-rs) from git, at a pinned
 revision, behind its `three` feature.
 
@@ -50,8 +51,8 @@ With the `[patch]` table above that resolves to the fork. Or take the one the ki
 
 **The fork.** gpui-fast is a fork of Zed's GPUI published on crates.io; voidfab/gpui-fast adds commits on top of it: a
 display link that idles when nothing moves, two list fixes, an in-frame GPU painter, wide-gamut output, a backdrop
-blur, half-float surfaces, continuous corners and a wake for hidden windows. The library builds only on that fork:
-there is no build against Zed's own GPUI.
+blur, half-float surfaces, continuous corners, a wake for hidden windows and an offscreen read-back (behind a
+feature). The library builds only on that fork: there is no build against Zed's own GPUI.
 
 **The kit** is vulpine-gpui-components: theme tokens, controls that carry their accessibility names, and the windows'
 building blocks. A window with one of its components:
@@ -135,6 +136,7 @@ One picture per crate family:
 | `vulpine-gpui-charts` | charts and dashboards painted in every look |
 | `vulpine-gpui-cards` | cards with looks, materials, lit pictures, a border beam and an entrance |
 | `vulpine-gpui-convo-panel` | a conversation panel: a protocol-neutral view-model and its view, for macOS and iOS |
+| `vulpine-gpui-episode` | a player for short branching episodes: a folder of data (a manifest, an ink story, glTF scenes) played on three-rs |
 | `vulpine-gpui-panel-kit` | a panel contract: one folder per panel, registered by a build script |
 | `vulpine-gpui-scene3d-scenes` | ready 3D scenes: filaments, lattices, Chladni figures, a starfield, a spectrogram, a ripple field |
 | `vulpine-gpui-mac-shell` | a macOS app shell: AppKit helpers, a menu-bar app, hot keys, an overlay panel, a web panel |
@@ -162,6 +164,9 @@ is in this repository; read each as an example of a host app.
   the conversation panel port looks from it.
 - **Meshy** is a text-to-3D service. vulpine-gpui-scene3d-gltf-vrm's `meshy` module and feature are named for it: they
   were first built to show its GLB exports, and they read any GLB within the reader's bounds.
+- **The showcase** is Vulpine's gallery app: a window of tiles, one for each look, scene or control in these crates.
+- **The showdown** was a side-by-side measurement of UI toolkits (frame rate, wakeups, accessibility) run before these
+  crates were written; a comment that cites it gives the number it measured.
 - **Labs** marks an experimental look, offered after the everyday ones.
 - **Inspo** (in vulpine-gpui-charts' `chart::inspo` and `InspoPanels`) is short for inspiration: sample panels drawn
   after design references.
@@ -173,6 +178,9 @@ cargo build --manifest-path libs/gpui/gpui-library/Cargo.toml --workspace
 cargo test --manifest-path libs/gpui/gpui-library/Cargo.toml --workspace
 ```
 
+That run skips the episode crate's `story` and `player` tests, which need its `ink-source` feature;
+`libs/gpui/gpui-episode/README.md` gives the command that runs them.
+
 Tests that draw use the Metal headless renderer and need no display. A few tests open real windows: they need a
 logged-in macOS session. The ones that also need a screen that draws (`draw_occluded`, `surface3d_producer` and the gate's
 own targets) are left out of `cargo test` and run by name.
@@ -182,11 +190,11 @@ own targets) are left out of `cargo test` and run by name.
 Dual-licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option; each crate's folder
 carries both texts, so a crate is complete on its own. Code ported from other projects keeps its notice in a
 `LICENSE-<project>` file beside the crate that carries it; those notices apply whichever of the two licenses a user
-chooses. Six crates carry files ported from Apache-2.0 code that stay under that license alone, so their expression is
-`(MIT OR Apache-2.0) AND Apache-2.0`: vulpine-gpui-charts (the dashboard grid), vulpine-gpui-components (the knob),
-vulpine-gpui-convo-panel (the inline runs), vulpine-gpui-looks (the seed palette and the liquid metal),
-vulpine-gpui-orb-styles (the backdrops) and vulpine-gpui-surface (the native view). Each names the files in its
-manifest.
+chooses. Seven crates carry files ported from Apache-2.0 code that stay under that license alone, so their expression
+is `(MIT OR Apache-2.0) AND Apache-2.0`: vulpine-gpui-charts (the dashboard grid), vulpine-gpui-components (the knob
+and the spectrum), vulpine-gpui-convo-panel (the inline runs), vulpine-gpui-looks (the seed palette and the liquid
+metal), vulpine-gpui-motion (the water, the koi and the ghost pointer), vulpine-gpui-orb-styles (the backdrops) and
+vulpine-gpui-surface (the native view). Each names the files in its manifest.
 
 The tree also redistributes, each with its own notice beside it:
 
@@ -194,6 +202,8 @@ The tree also redistributes, each with its own notice beside it:
   IBM Plex Mono (`libs/gpui/gpui-looks/fonts`).
 - **A model under CC-BY-4.0:** the Khronos sample fox (`libs/gpui/gpui-scene3d-gltf-vrm/tests/fixtures/fox`: the model
   CC0, its rig and animation CC-BY 4.0), a test fixture.
+- **Public-domain map data:** Natural Earth's land outlines, through world-atlas (ISC), for the planet pass
+  (`libs/gpui/gpui-looks/LICENSE-horizon`).
 - **0BSD code:** audio-borealis's voice envelope and aura (`libs/gpui/gpui-motion/LICENSE-audio-borealis` and
   `libs/gpui/gpui-looks/LICENSE-audio-borealis`).
 - **Public-domain code:** Freeverb's reverb (`libs/gpui/gpui-music/NOTICE-freeverb`) and Timothy Lottes's CRT filter
@@ -203,8 +213,8 @@ The tree also redistributes, each with its own notice beside it:
   (`libs/gpui/gpui-components/src/view3d/LICENSE.upscaler.txt`, beside its files) and cymatrox's grain dynamics
   (`libs/gpui/gpui-scene3d-scenes/LICENSE-cymatrox`, and `libs/gpui/gpui-orb-styles/LICENSE-cymatrox` for the orb's
   sand).
-- **Lens prescriptions:** three of flaresim_ae's `.lens` files (`libs/gpui/gpui-looks/src/passes/flare/`), under
-  `libs/gpui/gpui-looks/LICENSE-flaresim`.
+- **Lens prescriptions:** the three `.lens` files (`libs/gpui/gpui-looks/src/passes/flare/`) are typed from US patents
+  1,849,681, 1,998,704 and 4,621,909; their apertures are our own estimates (`lenses.py` beside them).
 - **Vendored crates:** A.R.I.A's model core (MIT), dXn.VectorAnimation and omuzaki (MIT OR Apache-2.0), under
   `libs/gpui/vendor`.
 

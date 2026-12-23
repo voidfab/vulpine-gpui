@@ -1,4 +1,4 @@
-//! SHDR-27 (orbkit, MIT): a weather-radar mosaic, fronts of coloured pixels sweeping the ball. Ported from orbkit's
+//! SHDR-27 (orbkit, MIT): a weather-radar mosaic, fronts of colored pixels sweeping the ball. Ported from orbkit's
 //! `orbs/orbs/shdr-27.tsx` (GLSL ES 1.0 to WGSL); the MIT notice is `libs/gpui/gpui-orb-styles/LICENSE-orbkit`.
 
 use crate::OrbState::{Idle, Listening, Speaking, Thinking};
@@ -8,7 +8,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "radar",
     label: "Radar",
     name: "Radar",
-    note: "a weather-radar mosaic, fronts of coloured pixels sweeping the ball",
+    note: "a weather-radar mosaic, fronts of colored pixels sweeping the ball",
     provenance: Provenance::Orbkit("shdr-27"),
     labs: true,
     frag: include_str!("radar.wgsl"),

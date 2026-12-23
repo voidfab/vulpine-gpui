@@ -2,7 +2,7 @@
 
 A registry of shader styles for a voice orb, library-shaped for the GPUI library (no vulpine types, path
 dependencies only). It ports
-orbkit's runtime model and its fourteen MIT orbs, plus the Glyph's classic disc and the Iris.
+orbkit's runtime model and ten of its fourteen MIT orbs, plus the Glyph's classic disc and the Iris.
 
 ## What a style is
 
@@ -151,7 +151,8 @@ scan-light across the blades) are choices. `examples/iris_lab.rs` draws them all
 
 ## The styles
 
-`STYLES`, in order: `classic` (the Fold, this repository's), `iris` (the lens aperture, this repository's), then ten of
+The registry has 33 styles, eight everyday and 25 in Labs.
+`STYLES`, in order: `classic` (the Fold, this repository's), `iris` (the lens aperture, this repository's), `signal`, then ten of
 orbkit's fourteen MIT originals: `orbital`, `plasma`, `dither`, `water`, `storm`, `cloud`, `phosphor`, `radar`,
 `galaxy`, `thermal`, each by its plain name (orbkit's ids, `shdr-11` to `shdr-33`, stay aliases: `ALIASES`). The other
 four, Bricks (`shdr-12`), Voxel (`shdr-24`), the LED wall (`shdr-29`) and Meadow (`shdr-30`), are retired for good:
@@ -252,25 +253,33 @@ drive and its place in the registry; the picture is new and is this repository's
 alloy creased along the Vulpine mark's V: every crease runs from one point below the center to the rim, so the plate is
 a fan of eighteen flat shards about that point and its whole shape is one number a crease (how fast the crease rises).
 At rest four planes show: a brow between the two seams, a wing hinged on each seam, a chin. One lamp from the upper left
-lights it and its flat light is shared out (a plane's light is its own less the plate's mean), a strip lamp lays one
-band of sheen across the planes, broken at each seam, and the tone is drawn in five inks of the tint pair crossed by a 2
-x 2 ordered dither on cells a 128th of the canvas; one small warm pilot sits where the creases meet. Idle is the still
-fold. Listening, the wings re-aim as a fox's ears do: each holds, then turns, on its own beat. A voice pleats the fan,
-mountain and valley by turns, as deep as the level (a voice heard a little, the plate's own voice whole). Thinking, one
-ridge ticks round the fan, crease to crease. None of it adds light: `src/classic_fold_tests.rs` holds the flat inks, the
-default pair, the pleats and the tick, and `src/classic_signal_tests.rs` the quiet-room bars, the voice's light and
-thinking's breath. The fragment reads the two clocks, `calm`, `glow`, `voice`, `furl` and `say` (1 while it speaks, new
-in the drive); `dither` (0 a smooth ramp) and `pilot` are its two knobs. The pair a host that names no colors gets is
-Vulpi blue (`#5fd6ff` over `#1257c2`); a host's or a theme's pair inks it, and a pair whose deep is nearly its
-tint gets a deep of the tint's own. Two other looks of the disc, the web orb's and the vellum leaves, are kept in
-`src/fixtures/classic_signal_before_quiet/` and `src/fixtures/classic_before_fold/`;
-`examples/look_film.rs --look classic` films the Fold beside the vellum disc.
+lights it and its flat light is shared out (a plane's light is its own less the plate's mean). A strip lamp lays one
+hard band of sheen on every plane (a flat core with a glint down its middle between two flat shoulders of shade, equal
+and opposite, so it carries no light of its own), turned toward each plane's own tilt and so broken at each seam. The
+tone is drawn in five inks of the tint pair crossed by a 2 x 2 ordered dither on cells a 128th of the canvas; one small
+warm pilot sits where the creases meet. Idle is the still fold. Listening, the wings re-aim as a fox's ears do: each
+settles, then turns, on its own uneven beat (now and then an ear stays on its side and only adjusts), the seam it hinges
+on swinging a little ahead of it; the plate rocks a little on its pin, so the bands slide and never stand still. A voice
+pleats the fan, mountain and valley by turns, as deep as the level (a voice heard a little, the plate's own voice
+whole). Thinking, one ridge ticks round the fan, crease to crease, and the fan's ribs sway on the wobble clock, which a
+voice speeds. None of it adds light: `src/classic_fold_tests.rs` holds the flat inks, the default pair, the pleats, the
+tick and the ribs' order, and `src/classic_signal_tests.rs` the quiet-room bars, the voice's light and thinking's
+breath. `src/fold_polish_tests.rs` holds what keeps a quiet room watchable: a wing's tone ranges across its plane, edges
+travel across the plate, no wing's light comes round on a short period, and no stretch stands still (read with the
+motion kit's `box_means`, `edges`, `edge_travel`, `spread` and `repeat_peak`). The fragment reads the two clocks,
+`calm`, `glow`, `voice`, `furl` and `say` (1 while it speaks, new in the drive); `dither` (0 a smooth ramp) and `pilot`
+are its two knobs. The pair a host that names no colors gets is Vulpi blue (`#5fd6ff` over `#1257c2`); a host's or a
+theme's pair inks it, and a pair whose deep is nearly its tint gets a deep of the tint's own. Three other looks of the
+disc, the web orb's, the vellum leaves and the Fold before its light slid, are kept in
+`src/fixtures/classic_signal_before_quiet/`, `src/fixtures/classic_before_fold/` and
+`src/fixtures/classic_before_polish/`; `examples/look_film.rs --look classic` films the Fold beside the Fold before its
+light slid.
 
 **Stills** (feature `stills`). `still_png(id)` is each style's resting look as a 64 px PNG with straight alpha, drawn
 from its own shader by `examples/style_cost.rs` on a GPU host and packed into [`stills/`](stills); a picker shows them
 before a style is worn. They come from this crate's MIT shaders, so they are redistributable.
 
-**License.** orbkit's runtime and these fourteen orbs are MIT (CREDITS.md, "Original orbs"). The notice and the
+**License.** orbkit's runtime and these fourteen orbs are MIT (orbkit's CREDITS.md, "Original orbs"). The notice and the
 attribution are in [`LICENSE-orbkit`](LICENSE-orbkit), and every ported file names its source. orbkit's other nineteen
 orbs are ports of XorDev's shaders under a non-commercial license ("ask first"). They are not here, not even
 re-derived. A test refuses any orbkit key outside the fourteen.
@@ -589,8 +598,7 @@ kept: the default Aura wears) and crown (the orange in the gold's place); `ramp`
 ## Mercury
 
 `mercury` is a Labs look and the metal family's orb, Glass's sibling: a ball of heavy liquid mercury inside a glass
-shell, this repository's own. It was built up by eye on this crate's own renders; a public liquid-chrome demo with no
-license was watched as a film only, and none of its code, numbers or images are used. The method is in the header of
+shell, this repository's own. It was built up by eye on this crate's own renders. The method is in the header of
 `src/styles/mercury.wgsl`: five soft mounds on slow closed paths are summed and stood up through a threshold, so the
 liquid stands as domed masses that join by a neck and part again (a bead pinches off and is taken back); a slow
 area-keeping stir shears them, a long swell crosses them, and the surface mirrors a made-up studio (bright in front,
@@ -657,6 +665,41 @@ has gone half of the way in 3 s, as drawn and under the best turn; a loud voice 
 moves the light by at most +5 % and the body's area by at most 2 %; idle and Reduce Motion hold one frame.
 `--example look_sweep` draws a look in four states for each of several knob sets, or with `--measure` prints each set's
 step, breath and together-ness over 40 s of quiet listening (the loop these four were tuned on).
+
+## Optical frames
+
+`wrap::OpticsSettings` separates the frame, theme tint and small-orb resolution policy. Bare with
+both flags off needs no extra pass. For a framed orb, render into `wrap::OpticsPass::target` at
+`OpticsSettings::resolution`, then `composite` at the output size **before** painting any shutter.
+Only Dots and Scanlines move. Feed `wrap::OpticsClock` the host's visibility on each draw; it borrows
+the turn clock and schedules no frames. For theme colors, supply the pair on `FaceInputs`,
+call `OrbFace::set_theme_tint` and pass the same colors to the compositor. Restore the
+default settings on mute.
+
+`style_cost --timestamp --frames 1 --batches 61 --size 128` requests GPU timestamps for
+one isolated pass per submission at 128 and 256 pixels. It fails instead of substituting
+wall time on an unsupported GPU.
+
+## Liquid and Wave Silk
+
+`liquid` (Labs) fogs on the incoming voice, rolls two countercurrents while thinking and pulls
+the outgoing voice into focus. The frost attenuates five noise octaves and integrates the missing
+variance at the ridges, not a second copy of the image. Apply a `LIQUID_FINISHES` entry to the
+driver's overrides to choose a current and its idle and thinking colors. `style_cost --liquid-sheet`
+shows them in order: Prism, Voice wave, Aurora, Plasma, Chrome, Opal, Spectrum, Frost, Blue drop,
+Violet ember, Refraction and Pewter.
+
+`wave-silk` (Labs) mirrors a seeded bank of curves around a fine center line. The input and output
+envelopes drive the curves. A silent thinking face ties a knot across the line instead. The wave
+bank sleeps at rest; Reduce Motion shows a still. Neither look opens a microphone.
+
+## Petal Halo
+
+`petal-halo` (Labs) opens seven folds of light with the voice. At rest it holds a blue ring. Listening
+turns it teal, thinking winds the threads around each other in violet and speaking opens them in amber.
+The native renderer writes the face and its wake with one triangle. Only the wake feeds back, via two
+alternating half-float textures. Repainting at the same clock does not age it. Idle and Reduce Motion
+drop both textures and use the single-output shader. Adapted from Vanta Halo (MIT; see `LICENSE-vanta`).
 
 ## Swell, Mosaic and Meridian
 
@@ -756,5 +799,5 @@ cargo run --release --features wgpu --manifest-path libs/gpui/gpui-orb-styles/Ca
 
 MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`), and Apache-2.0 alone for the backdrops (`src/backdrop/`;
 `LICENSE-design-language`). Code ported from other projects keeps its notice beside the crate (`LICENSE-caustic`,
-`LICENSE-cymatrox`, `LICENSE-design-language`, `LICENSE-glass`, `LICENSE-hypercube`, `LICENSE-orbkit`,
-`LICENSE-thinking-orbs`, `LICENSE-voice-ring`).
+`LICENSE-cymatrox`, `LICENSE-design-language`, `LICENSE-glass`, `LICENSE-hypercube`, `LICENSE-orb`,
+`LICENSE-orbkit`, `LICENSE-siriwave`, `LICENSE-thinking-orbs`, `LICENSE-vanta`, `LICENSE-voice-ring`).

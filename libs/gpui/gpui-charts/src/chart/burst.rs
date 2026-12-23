@@ -9,6 +9,7 @@ use gpui::Rgba;
 
 use vulpine_gpui_looks::light::{Bloom, Emitter, Light};
 
+use super::cell_grid;
 use super::fx::{self, bloom, GlowPath};
 use super::Chart;
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -108,8 +109,8 @@ impl Burst {
         let a = Self::unit(ray.angle) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
         let len = (reach - core) * (0.12 + 0.88 * Self::unit(ray.length));
         // A seeded bend, up to a fifth of the length either way, so neighbours do not overlap as one stroke.
-        let seed = ((i as f32 * 12.9898).sin() * 43_758.547).fract();
-        let bend = (seed - 0.5) * 0.4 * len;
+        let phase = Self::unit(ray.angle);
+        let bend = (phase.min(1.0 - phase) * 36.0).sin() * 0.2 * len * a.cos();
         let (s, c) = a.sin_cos();
         (0..=8)
             .map(|k| {
@@ -132,15 +133,16 @@ impl Chart for Burst {
         }
         let decay = Self::unit(self.decay);
         if look == PaintMode::Ascii {
-            let (cols, rows, advance, line) = look::ascii_grid(w, h, look::ASCII_SIZE);
-            if cols < 5 || rows < 3 {
+            let cells = cell_grid::radial_text(w, h);
+            let (cols, rows) = (cells.cols, cells.rows);
+            if cols < 3 || rows < 3 {
                 return Vec::new();
             }
             let mut grid = vec![vec![' '; cols]; rows];
             let cell = |(x, y): (f32, f32)| {
                 (
-                    ((x / advance) as usize).min(cols - 1),
-                    ((y / line) as usize).min(rows - 1),
+                    cell_grid::bin(cells, x),
+                    (((y - cells.y0) / cells.cell.1) as usize).min(rows - 1),
                 )
             };
             for (i, ray) in self.rays.iter().enumerate() {
@@ -162,7 +164,11 @@ impl Chart for Burst {
                 .into_iter()
                 .map(|row| row.into_iter().collect())
                 .collect();
-            return fx::ascii_at(lines, 0.0, 0.0, self.core);
+            return cells.place(look::ascii_text(
+                lines,
+                cells.cell.0 / look::ASCII_ADVANCE,
+                self.core,
+            ));
         }
         let (cx, cy, core, _) = self.frame(w, h);
         let (mut quiet, mut loud, mut tips) = (Vec::new(), Vec::new(), Vec::new());

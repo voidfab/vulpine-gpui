@@ -366,6 +366,7 @@ struct State {
     search: Tween,
     /// The search's clock (the arcs' surge and the splines' head), running while the search shows.
     search_t: f64,
+    tools: reticle::Sweep,
     lock: Tween,
     ring: Option<f64>,
     /// When the last tightening ring, lock flash and speaking pulse started (the flash bound).
@@ -416,6 +417,7 @@ impl State {
             ],
             search: Tween::at(0.0, 0.24, EASE_OUT_CUBIC),
             search_t: 0.0,
+            tools: Default::default(),
             lock: Tween::at(if p.lock { 1.0 } else { 0.0 }, 0.16, EASE_OUT_BACK),
             ring: None,
             ring_last: f64::NEG_INFINITY,
@@ -503,7 +505,9 @@ impl EyeMotion {
             p.spin *= look.spin_scale;
         }
         let since = match self.last {
-            Some(last) if now > last => now - last,
+            // Reversing the shutter can redraw at the same instant. Don't
+            // advance the eye a whole frame under a stationary shutter.
+            Some(last) if now >= last => now - last,
             _ => 1.0 / 60.0,
         };
         let dt = since.min(0.05);
@@ -538,6 +542,7 @@ impl EyeMotion {
             s.gaze[1].land(p.gaze[1]);
             (s.think, s.last_gaze) = (None, p.gaze);
             s.search.land(0.0);
+            s.tools.park(inputs.tools);
             s.lock.land(if p.lock { 1.0 } else { 0.0 });
             (s.level, s.spin, s.rotation, s.breath) = (0.0, 0.0, 0.35, 0.0);
             (s.search_t, s.fast, s.slow, s.onset_was) = (0.0, 0.0, 0.0, 0.0);
@@ -557,6 +562,13 @@ impl EyeMotion {
             return (u, true);
         }
 
+        let speaking = inputs.phase == Phase::Speaking;
+        let mut lock = None;
+        if inputs.audio_enabled && (p.search || speaking) {
+            lock = s.tools.step(inputs.tools, s.search_t, at, dt, speaking);
+        } else {
+            s.tools.park(inputs.tools);
+        }
         // A change of phase or of the mic switch starts the moves it drives.
         if !fresh && (s.phase != inputs.phase || s.audio != inputs.audio_enabled) {
             let was = s.phase;
@@ -593,25 +605,31 @@ impl EyeMotion {
                         fall: (0.40, EASE_IN_OUT_SINE),
                     });
                 }
-                // The search hands off to the speaking lock with one flash.
-                if inputs.phase == Phase::Speaking
+                // The ordinary search locks on speech. A tool search locks
+                // on its last result instead, never again on speech.
+                if speaking
                     && was == Phase::Thinking
                     && s.search.value(at) > 0.5
-                    && at - s.flash_last >= reticle::FLASH_GAP_S
+                    && !s.tools.active()
                 {
-                    s.flash_last = at;
-                    s.flash = Some(Shot {
-                        start: at,
-                        hold: 0.0,
-                        lead: (0.0, 0.0),
-                        from: shot_value(&s.flash, at),
-                        peak: 1.0,
-                        rise: (reticle::FLASH_RISE_S, EASE_OUT_CUBIC),
-                        fall: (reticle::FLASH_FALL_S, EASE_IN_OUT_SINE),
-                    });
+                    lock = Some(1.);
                 }
             }
             (s.phase, s.audio) = (inputs.phase, inputs.audio_enabled);
+        }
+        if let Some(peak) = lock
+            && at - s.flash_last >= reticle::FLASH_GAP_S
+        {
+            s.flash_last = at;
+            s.flash = Some(Shot {
+                start: at,
+                hold: 0.0,
+                lead: (0.0, 0.0),
+                from: shot_value(&s.flash, at),
+                peak,
+                rise: (reticle::FLASH_RISE_S, EASE_OUT_CUBIC),
+                fall: (reticle::FLASH_FALL_S, EASE_IN_OUT_SINE),
+            });
         }
         // The wake reflex: the pupil dilates in the dark (120 ms), holds wide until the last ring opens, then
         // constricts. A wake whose last ring is about open already (the shutter turned back late) needs no reflex.
@@ -830,8 +848,14 @@ fn uniforms(s: &State, small: bool, at: f64, res: [f32; 2]) -> Uniforms {
     set(
         &mut u,
         "ret_head",
-        reticle::head(s.search_t).rem_euclid(reticle::FIBRES),
+        s.tools.position(s.search_t).rem_euclid(reticle::FIBRES),
     );
+    if s.tools.light() > 0. {
+        set(&mut u, "ret_style", 1.);
+        set(&mut u, "ret_work", s.tools.light());
+        set(&mut u, "ret_range", s.tools.range());
+        set(&mut u, "ret_pull", s.tools.pull(at));
+    }
     set(&mut u, "ret_tail", reticle::tail(s.search_t));
     set(
         &mut u,

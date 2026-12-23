@@ -16,6 +16,15 @@
 
 use std::sync::{Arc, OnceLock};
 
+pub mod adapt;
+pub mod bevel;
+pub use bevel::{spiral_taps, TAPS};
+mod optics;
+pub use optics::{GlassLens, ReflectedLight};
+
+#[cfg(test)]
+mod material_tests;
+
 use gpui::{
     canvas, div, point, px, size, Bounds, Corners, Div, Hsla, IntoElement, ParentElement, Pixels,
     RenderImage, Styled, Window,

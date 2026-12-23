@@ -13,7 +13,7 @@
 //!   the caller built, the chip a `Role::Status` named "Severity", the button named by its action, the message a
 //!   `Role::Status` named "Message".
 //!
-//! Nothing here animates: a row rests at 0 frames.
+//! The row itself is static. [`InkRail`] is an optional, caller-clocked ornament for public text.
 
 use gpui::{
     div, px, App, ElementId, InteractiveElement, KeyDownEvent, ParentElement, Role, SharedString,
@@ -25,6 +25,10 @@ use crate::a11y::{labeled, Name, Node};
 use crate::control::{severity_chip, Severity};
 use crate::elements::button;
 use crate::theme::{self, ink, rgb, Tone};
+
+#[path = "entry_ink.rs"]
+mod ink_rail;
+pub use ink_rail::{InkRail, InkState};
 
 /// What one key press does to an entry row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

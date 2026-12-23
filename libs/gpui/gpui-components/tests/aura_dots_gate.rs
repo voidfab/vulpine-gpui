@@ -29,7 +29,7 @@ use vulpine_gpui_looks::aura::{dots::Halftone, Colorway, Dress};
 
 const FRAME: f64 = 1.0 / 60.0;
 const GROUND: u32 = 0x0011_1111;
-/// A composer's box (the reference's proportions), points.
+/// A composer's box, points.
 const SIZE: (f32, f32) = (440.0, 140.0);
 const SCALE: f32 = 2.0;
 

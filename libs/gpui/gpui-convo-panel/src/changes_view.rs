@@ -1,7 +1,7 @@
 //! The Changes list drawn: a row per file the model changed (its name, its folder, its added and removed counts) and a
 //! file's diff, unified (one column, a mark and both line numbers) or split (the old side beside the new). Drawn from
 //! [`crate::changes`]'s plain data and a [`Tokens`]: added lines in the look's ok colours, removed lines in its error
-//! colours, so a host's theme carries over. Nothing animates: the list draws when an edit lands and rests.
+//! colours, so a host's theme carries over. The list is static; [`line_flow`] takes a host-supplied phase.
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
@@ -12,6 +12,10 @@ use gpui::{
 use crate::a11y::labeled;
 use crate::changes::{split_rows_within, ChangeKind, DiffKind, DiffLine, FileChange, Hunk};
 use crate::look::Tokens;
+
+#[path = "change_flow.rs"]
+mod flow;
+pub use flow::line_flow;
 
 /// The most lines a diff draws for one file; the rest are counted under it (a whole generated file stays cheap).
 pub const DRAWN_LINES: usize = 800;

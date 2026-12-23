@@ -37,7 +37,7 @@ struct ShutterUniforms {
     bezel_a: f32,
     bezel_light: f32,
     square: f32,
-    plate: vec4f,
+    plate: vec4f, // rgb metal; w = Hex (1), Hush (2), Eclipse (3)
     light: vec4f,
 };
 
@@ -160,6 +160,74 @@ fn sstep_sh(e0: f32, e1: f32, x: f32) -> f32 {
     return t * t * (3.0 - 2.0 * t);
 }
 
+// A moon printed on whole device pixels, lit from ten o'clock. The ink
+// disappears across a lathe-cut arc. Unlike the live signal, no noise,
+// elapsed time, voice level or style tint survives the final impression.
+fn moon_screen(cell: vec2u) -> f32 {
+    let bit = cell & vec2u(1u);
+    let pair = (cell >> vec2u(1u)) & vec2u(1u);
+    return (f32(((bit.x ^ bit.y)*2u + bit.y)*4u
+        + (pair.x ^ pair.y)*2u + pair.y)+0.5)/16.;
+}
+
+fn sh_segment(p: vec2f, a: vec2f, b: vec2f) -> f32 {
+    let d = b-a;
+    return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));
+}
+
+fn moon_shutter(p: vec2f, fc: vec2f, m: f32, aa: f32, clip: f32) -> vec4f {
+    let eclipse = s.plate.w>2.5;
+    let pitch = max(1.,round(m/128.));
+    let cell = vec2u(floor(fc/pitch));
+    let screen = moon_screen(cell);
+    let ring = select(1.-s.progress,s.progress,s.closing>0.5);
+    let shut = 0.84*ring + 0.16*s.bezel_a;
+    let ink = sstep_sh(0.,1.,shut);
+    let q = p/s.radius;
+    let r = length(q);
+    let z = sqrt(max(0.,1.-r*r));
+    let key = dot(vec3f(q,z),vec3f(-0.55,0.48,0.68));
+    let sweep = select(q.y+q.x*0.27+0.32*r*r, q.x+0.54*z, eclipse);
+    let gate = clamp(0.51 - 0.287*sweep + 0.087*(screen-0.5),0.11,0.89);
+    let cut = ink-gate;
+    // Keep the mark whole until the pupil can take over. The central
+    // impression lifts as one piece; the rim still dissolves dot by dot.
+    let bed = 1.-sstep_sh(0.44,0.67,r);
+    let level = sstep_sh(0.11,0.31,shut);
+    let a = max(sstep_sh(-0.095,0.095,cut),level*bed) * sh_cover(clip,aa);
+    if a == 0. { return vec4f(0.); }
+    let rim = 1.-sstep_sh(-0.085,0.,clip);
+    let crescent = sstep_sh(0.88,1.04,length(q-vec2f(0.28,-0.19)));
+    let shade = clamp(0.34+0.37*key+0.055*z,0.095,0.88);
+    let amount = select(0.8*shade,0.068+0.52*crescent*shade+0.14*(1.-z),eclipse);
+    let dots = step(screen,amount);
+    let ground = vec3f(0.049,0.063,0.088);
+    let silver = mix(vec3f(0.455,0.495,0.54),vec3f(0.78,0.81,0.83),max(key,0.));
+    var c = ground + (silver-ground)*dots*(0.66+0.34*rim);
+    c += vec3f(0.22,0.245,0.28)*sh_cover(abs(clip+aa*1.13)-aa*0.37,aa);
+    let hair = aa/s.radius;
+    // Deboss the crossed microphone into a bed of finer ink. Keep the
+    // channel along the slash clear even at a 64-pixel stage.
+    c = mix(c,ground*(0.69+dots*0.39),bed);
+    let cap = sh_segment(q,vec2f(0.,0.013),vec2f(0.,0.224))-0.117;
+    let arm = abs(length(vec2f(q.x,min(0.,q.y-0.018)))-0.222);
+    let hoop = max(arm-0.025,q.y-0.108);
+    let stem = sh_segment(q,vec2f(0.,-0.207),vec2f(0.,-0.326))-0.029;
+    let foot = sh_segment(q,vec2f(-0.092,-0.33),vec2f(0.092,-0.33))-0.026;
+    let mic = min(min(cap,hoop),min(stem,foot));
+    let slash = sh_segment(q,vec2f(-0.304,0.307),vec2f(0.304,-0.301));
+    let line = max(0.033,0.98*hair);
+    let gap = max(mic,line*2.36-slash);
+    let ivory = vec3f(0.92,0.94,0.96);
+    c = mix(c,ivory,level*sh_cover(gap,hair));
+    c = mix(c,select(ivory,vec3f(0.97,0.73,0.49),eclipse),
+        level*sh_cover(slash-line,hair));
+    // One narrow line of light catches the wet boundary, then parks.
+    let edge = exp(-abs(cut)*35.)*(1.-sstep_sh(0.82,1.,shut))*(1.-bed);
+    c += mix(vec3f(0.42,0.56,0.72),s.light.rgb,0.42)*edge;
+    return vec4f(min(c,vec3f(1.))*a,a);
+}
+
 @fragment
 fn fs(v: ShutterVOut) -> @location(0) vec4f {
     let fc = vec2f(v.pos.x, s.res.y - v.pos.y);
@@ -168,6 +236,9 @@ fn fs(v: ShutterVOut) -> @location(0) vec4f {
     let aa = 2.0 / m * 1.2;
     let r = length(p);
     let clip = sh_clip(p);
+    if s.plate.w>1.5 {
+        return moon_shutter(p,fc,m,aa,clip);
+    }
     if min(clip, r - s.outer) > aa {
         return vec4f(0.0);
     }

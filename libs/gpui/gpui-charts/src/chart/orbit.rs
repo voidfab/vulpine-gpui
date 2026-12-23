@@ -7,6 +7,7 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::Chart;
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -103,7 +104,7 @@ impl Orbit {
 
     fn angle(&self, i: usize) -> f32 {
         let n = self.peers.len().max(1) as f32;
-        (i as f32 / n) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2 + 0.35
+        ((i as f32 + 0.5) / n) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2
     }
 }
 
@@ -117,7 +118,8 @@ impl Chart for Orbit {
         let hub = rim * 0.12;
         let r_of = |d: f32| hub + (rim - hub) * d;
         if look == PaintMode::Ascii {
-            let (cols, rows, col, line) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let cells = cell_grid::radial_text(w, h);
+            let (cols, rows) = (cells.cols, cells.rows);
             if cols < 3 || rows < 3 {
                 return Vec::new();
             }
@@ -130,13 +132,17 @@ impl Chart for Orbit {
                 let x = cx + r_of(d) * a.cos();
                 let y = cy + r_of(d) * a.sin();
                 let (c, r) = (
-                    ((x / col) as usize).min(cols - 1),
-                    ((y / line) as usize).min(rows - 1),
+                    cell_grid::bin(cells, x),
+                    (((y - cells.y0) / cells.cell.1) as usize).min(rows - 1),
                 );
                 grid[r][c] = if self.slow(i) { '!' } else { 'o' };
             }
             let lines = grid.into_iter().map(|r| r.into_iter().collect()).collect();
-            return fx::ascii_at(lines, 0.0, 0.0, self.color);
+            return cells.place(look::ascii_text(
+                lines,
+                cells.cell.0 / look::ASCII_ADVANCE,
+                self.color,
+            ));
         }
         let point = |a: f32, r: f32| (cx + r * a.cos(), cy + r * a.sin());
         let ring_r = r_of(self.distance(self.limit));

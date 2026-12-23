@@ -1,4 +1,4 @@
-//! One fragment program drawn inside GPUI's frame: the in-frame chart's Metal half ([`super::chart_frame`]) lifted out
+//! One fragment program drawn inside GPUI's frame: the in-frame chart's Metal half (`view3d::chart_frame`) lifted out
 //! of the chart, so any picture that is one full-screen WGSL program over a uniform block and a data buffer can sit in
 //! flow in a card the way a forecast does.
 //!
@@ -10,7 +10,7 @@
 //!   one triangle, binding 0 the uniform block, binding 1 the data (a WGSL `array<f32>`), drawn only when the
 //!   snapshot changes (`crate::gpu_view`).
 //! - **No motion of its own.** A picture at rest is never drawn again; an arrival or a move is the host's to step, a
-//!   new snapshot a frame ([`super::arrival::Arrival`]).
+//!   new snapshot a frame (`view3d::arrival::Arrival`).
 
 use std::collections::HashMap;
 use std::marker::PhantomData;
@@ -20,7 +20,7 @@ use gpui::Result as GpuResult;
 use gpui_apple::metal;
 
 use crate::gpu_view::{fail, Content, MetalTarget};
-use vulpine_gpui_surface::wgpu::naga;
+use wgpu::naga;
 
 /// A full-screen fragment program: a vertex stage that covers the view with one triangle and a fragment stage that
 /// reads a uniform block (`@group(0) @binding(0)`) and a float array (`@group(0) @binding(1)`, `var<storage, read>`).
@@ -137,6 +137,19 @@ pub(crate) fn translate(program: &Program) -> Result<Translated, String> {
         },
         buffer(DATA),
     );
+    // Post passes can read the picture and two smaller light fields.
+    for slot in 0..3u8 {
+        resources.insert(
+            naga::ResourceBinding {
+                group: 0,
+                binding: 2 + u32::from(slot),
+            },
+            msl::BindTarget {
+                texture: Some(slot),
+                ..Default::default()
+            },
+        );
+    }
     let mut map = msl::EntryPointResourceMap::default();
     for entry in &module.entry_points {
         map.insert(
@@ -230,7 +243,6 @@ pub fn draw<P: Programmed>(frame: &mut MetalTarget<'_>, picture: &P) -> GpuResul
     if let Err(why) = picture.check() {
         return fail(format!("{label}: {why}"));
     }
-    let state = pipeline(program, frame.device, frame.format)?;
     let uniforms = picture.uniforms(frame.size, frame.scale);
     let mut data = picture.data();
     let bytes = (data.len() * 4) as u32;
@@ -242,11 +254,31 @@ pub fn draw<P: Programmed>(frame: &mut MetalTarget<'_>, picture: &P) -> GpuResul
         (data.len() * 4) as u64,
         metal::MTLResourceOptions::StorageModeShared,
     );
+    encode(
+        frame,
+        program,
+        picture.clear(),
+        &uniforms,
+        Some((&buffer, bytes)),
+        &[],
+    )
+}
+
+pub(crate) fn encode(
+    frame: &MetalTarget<'_>,
+    program: &'static Program,
+    clear: [f32; 4],
+    uniforms: &[f32],
+    data: Option<(&metal::BufferRef, u32)>,
+    inputs: &[&metal::TextureRef],
+) -> GpuResult<()> {
+    let label = program.label;
+    let state = pipeline(program, frame.device, frame.format)?;
     let pass = metal::RenderPassDescriptor::new();
     let Some(attachment) = pass.color_attachments().object_at(0) else {
         return fail(format!("{label} pass: no color attachment"));
     };
-    let [r, g, b, a] = picture.clear();
+    let [r, g, b, a] = clear;
     attachment.set_texture(Some(frame.texture));
     attachment.set_load_action(metal::MTLLoadAction::Clear);
     attachment.set_clear_color(metal::MTLClearColor::new(
@@ -259,7 +291,7 @@ pub fn draw<P: Programmed>(frame: &mut MetalTarget<'_>, picture: &P) -> GpuResul
     let encoder = frame.command_buffer.new_render_command_encoder(pass);
     encoder.set_label(&format!("native-kit {label} (in frame)"));
     encoder.set_render_pipeline_state(&state);
-    let sizes = [bytes];
+    let sizes = [data.map_or(0, |(_, n)| n)];
     for stage_bytes in [
         metal::RenderCommandEncoderRef::set_vertex_bytes,
         metal::RenderCommandEncoderRef::set_fragment_bytes,
@@ -267,7 +299,7 @@ pub fn draw<P: Programmed>(frame: &mut MetalTarget<'_>, picture: &P) -> GpuResul
         stage_bytes(
             encoder,
             u64::from(UNIFORMS),
-            std::mem::size_of_val(uniforms.as_slice()) as u64,
+            std::mem::size_of_val(uniforms) as u64,
             uniforms.as_ptr().cast(),
         );
         stage_bytes(
@@ -277,8 +309,13 @@ pub fn draw<P: Programmed>(frame: &mut MetalTarget<'_>, picture: &P) -> GpuResul
             sizes.as_ptr().cast(),
         );
     }
-    encoder.set_vertex_buffer(u64::from(DATA), Some(&buffer), 0);
-    encoder.set_fragment_buffer(u64::from(DATA), Some(&buffer), 0);
+    if let Some((buffer, _)) = data {
+        encoder.set_vertex_buffer(u64::from(DATA), Some(buffer), 0);
+        encoder.set_fragment_buffer(u64::from(DATA), Some(buffer), 0);
+    }
+    for (slot, input) in inputs.iter().enumerate() {
+        encoder.set_fragment_texture(slot as u64, Some(input));
+    }
     encoder.draw_primitives(metal::MTLPrimitiveType::Triangle, 0, 3);
     encoder.end_encoding();
     Ok(())
@@ -293,17 +330,21 @@ pub fn gpu_ms<P: Programmed>(
     size: [u32; 2],
     scale: f32,
 ) -> Result<Vec<f64>, String> {
+    content_gpu_ms(&mut ProgramContent::<P>::default(), pictures, size, scale)
+}
+
+/// Like [`gpu_ms`], including any post passes encoded by the view.
+pub fn content_gpu_ms<C: Content>(
+    content: &mut C,
+    pictures: &[C::Snapshot],
+    size: [u32; 2],
+    scale: f32,
+) -> Result<Vec<f64>, String> {
     use metal::foreign_types::ForeignTypeRef;
 
     let device = metal::Device::system_default().ok_or("no Metal device")?;
     let queue = device.new_command_queue();
-    let descriptor = metal::TextureDescriptor::new();
-    descriptor.set_pixel_format(metal::MTLPixelFormat::BGRA8Unorm);
-    descriptor.set_width(u64::from(size[0]));
-    descriptor.set_height(u64::from(size[1]));
-    descriptor.set_storage_mode(metal::MTLStorageMode::Private);
-    descriptor.set_usage(metal::MTLTextureUsage::RenderTarget | metal::MTLTextureUsage::ShaderRead);
-    let texture = device.new_texture(&descriptor);
+    let texture = crate::gpu_view::render_texture(&device, size, metal::MTLPixelFormat::BGRA8Unorm);
     let mut ms = Vec::new();
     for (n, picture) in pictures.iter().enumerate() {
         let commands = queue.new_command_buffer();
@@ -315,7 +356,9 @@ pub fn gpu_ms<P: Programmed>(
             size,
             scale,
         };
-        draw(&mut frame, picture).map_err(|e| format!("{e:#}"))?;
+        content
+            .render(&mut frame, picture)
+            .map_err(|e| format!("{e:#}"))?;
         commands.commit();
         commands.wait_until_completed();
         // SAFETY: GPUStartTime and GPUEndTime are CFTimeInterval properties of a completed MTLCommandBuffer.

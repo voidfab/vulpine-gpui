@@ -286,6 +286,19 @@ pub fn render_lanes_sized(
     look: PaintMode,
     scale: f32,
 ) -> Vec<AnyElement> {
+    render_progress(id, lanes, tones, look, scale, |_| 1.)
+}
+
+/// The same strip filling on a caller's linear 0..1 clock per lane. The
+/// denominator, accessible reading and printed values never animate.
+pub fn render_progress(
+    id: &str,
+    lanes: &[Allowance],
+    tones: &Tones,
+    look: PaintMode,
+    scale: f32,
+    progress: impl Fn(usize) -> f32,
+) -> Vec<AnyElement> {
     let k = strip_scale(scale);
     let span = span(lanes);
     lanes
@@ -325,7 +338,7 @@ pub fn render_lanes_sized(
                             format!("{} lane", lane.label),
                             lane.says(),
                             look,
-                            bar,
+                            Filling(bar, progress(i).clamp(0., 1.)),
                         )
                         .size_full(),
                     ),
@@ -342,6 +355,65 @@ pub fn render_lanes_sized(
                 .into_any_element()
         })
         .collect()
+}
+
+struct Filling(LaneBar, f32);
+
+impl Chart for Filling {
+    fn shapes(&self, look: PaintMode, w: f32, h: f32) -> Vec<Figure> {
+        let Self(bar, t) = self;
+        if *t >= 1. || !bar.lane.budgeted() || !bar.lane.tail_ms.is_finite() || w <= 0. || h <= 0. {
+            return bar.shapes(look, w, h);
+        }
+        let mut current = bar.clone();
+        let fill = 1. - (1. - t).powi(3);
+        current.lane.tail_ms *= fill;
+        current.lane.typical_ms = current.lane.typical_ms.map(|v| v * fill);
+        let mut out = current.shapes(look, w, h);
+        if look != PaintMode::Flat {
+            return out;
+        }
+        let y = h * 0.5;
+        let tip = current.x(current.lane.ratio(), w);
+        let color = current.color();
+        let energy = (t * 12.).min(1.) * ((1. - t) * 4.).min(1.);
+        for (r, a) in [(10., 0.13), (6., 0.30), (2.5, 1.)] {
+            if tip >= r && tip + r <= w {
+                out.push(Figure::Dot {
+                    x: tip,
+                    y,
+                    r: r.min(y),
+                    color: Rgba {
+                        a: energy * a,
+                        ..if r < 3. { bar.tones.ceiling } else { color }
+                    },
+                });
+            }
+        }
+        if current.lane.over() {
+            let crossing = 1. - (1. - 1. / bar.lane.ratio()).cbrt();
+            let phase = ((*t - crossing) / 0.42).clamp(0., 1.);
+            let at = bar.x(CEILING, w);
+            for j in 0..12 {
+                let f = j as f32 / 12.;
+                let x = at + (w - at) * (phase - f * 0.25);
+                if x >= at && x + 2. <= w && phase < 1. {
+                    out.push(Figure::Rect {
+                        x,
+                        y: 0.,
+                        w: 2.,
+                        h,
+                        radius: 1.,
+                        color: Rgba {
+                            a: (1. - phase) * (1. - f) * energy,
+                            ..color
+                        },
+                    });
+                }
+            }
+        }
+        out
+    }
 }
 
 #[cfg(test)]

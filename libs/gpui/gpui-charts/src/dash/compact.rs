@@ -63,12 +63,7 @@ pub fn budget(
         .mark(share(b, b.p90_ms).min(1.0), ink.text)
         .ticks(48);
     let over90 = share(b, b.p90_ms) > 1.0;
-    let says = format!(
-        "{} p50 {} of a {} budget",
-        b.leg,
-        seconds(b.p50_ms),
-        seconds(b.budget_ms)
-    );
+    let says = b.compact_says();
     let body = div()
         .flex()
         .items_center()
@@ -108,7 +103,7 @@ pub fn budget(
                 .min_w_0()
                 .child(hero(
                     seconds(b.p50_ms),
-                    "p50",
+                    b.words.usual.clone(),
                     22.0,
                     ink.white,
                     Light::PHOSPHOR.rolling(phase, "sweep", &format!("{}-hero", b.title)),
@@ -117,11 +112,7 @@ pub fn budget(
                 ))
                 .child(
                     mono(
-                        format!(
-                            "p90 {} · budget {}",
-                            seconds(b.p90_ms),
-                            seconds(b.budget_ms)
-                        ),
+                        b.compact_slow_line(),
                         chrome::SMALL,
                         if over90 { ink.warn } else { ink.muted },
                     )

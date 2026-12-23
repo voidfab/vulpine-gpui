@@ -1,10 +1,7 @@
-//! The halftone hand-over ([`Kind::Halftone`]). The reference (a private reference) was a site's dark and light toggle:
-//! the page handed over through small hexagons that each stepped through a few tones as a ragged front grew out of the
-//! toggle's corner, the new page showing where it had passed. Here it is a cover like the others: flat-top hexagons in
-//! the look's ground, grown over the look left from the top-right corner (a look change) or the left edge's middle (a
-//! page change; going back is the forward pass run backwards in time, as the dissolve's), whole across
-//! [`HALFTONE_HOLD`] either side of the middle while the look swaps underneath, then withdrawn in the same order, first
-//! in first out.
+//! The halftone hand-over ([`Kind::Halftone`]). A cover like the others: flat-top hexagons in the look's ground, grown
+//! over the look left from the top-right corner (a look change) or the left edge's middle (a page change; going back is
+//! the forward pass run backwards in time, as the dissolve's), whole across [`HALFTONE_HOLD`] either side of the middle
+//! while the look swaps underneath, then withdrawn in the same order, first in first out.
 //!
 //! A cell's tone is `vulpine_gpui_motion::tone_sweep`'s: untouched, a few steps, whole. A stepping cell is a smaller hexagon
 //! (its share of the cell grows with its tone, a halftone dot) a little toward the ink at its first step, so the front

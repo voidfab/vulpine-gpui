@@ -36,6 +36,10 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::time::Instant;
 
+#[path = "aura_turn.rs"]
+mod turn;
+pub use turn::{CaptionInk, TurnLine};
+
 use gpui::{
     canvas, div, fill, point, px, size, Bounds, Context, IntoElement, ParentElement, Pixels,
     Render, Rgba, Styled, Window,

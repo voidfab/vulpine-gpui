@@ -172,7 +172,7 @@ pub struct Hotspot {
     size: [f32; 2],
     radius: f32,
     points: Vec<[f32; 2]>,
-    lum: Vec<f32>,
+    readings: Vec<(f32, [f32; 4])>,
     current: usize,
     next: usize,
     opacity: f32,
@@ -180,6 +180,7 @@ pub struct Hotspot {
     reloc: Option<Tween>,
     last_hunt: Option<f64>,
     last_ms: Option<f64>,
+    parked: Option<Glow>,
     tint: [f32; 3],
 }
 
@@ -212,7 +213,9 @@ impl Hotspot {
                 [p[0] + inset, p[1] + inset]
             })
             .collect();
-        self.lum = vec![0.0; n];
+        self.readings.resize(n, (0., [0.; 4]));
+        self.last_hunt = None;
+        self.parked = None;
         self.current = self.current.min(n - 1);
     }
 
@@ -227,7 +230,8 @@ impl Hotspot {
     }
 
     /// Advances the glow to `now_ms` on the element's clock: `sample` reads the material's premultiplied colour at a
-    /// point of the box; `dent` moves the glow with the rim.
+    /// point of the box; `dent` moves the glow with the rim. A stopped clock holds the same
+    /// material; start a fresh tracker when replacing it.
     pub fn tick(
         &mut self,
         now_ms: f64,
@@ -237,6 +241,17 @@ impl Hotspot {
         if self.points.is_empty() {
             return None;
         }
+        let displaced = |mut glow: Glow| {
+            if let Some(f) = dent {
+                glow.point = f.deform(glow.point);
+            }
+            glow
+        };
+        if self.last_ms == Some(now_ms)
+            && let Some(glow) = self.parked
+        {
+            return Some(displaced(glow));
+        }
         let cfg = self.cfg;
         let dt_ms = self
             .last_ms
@@ -244,18 +259,18 @@ impl Hotspot {
         self.last_ms = Some(now_ms);
         let rate = |per_tick: f32| 1.0 - (1.0 - per_tick).powf((dt_ms / (1000.0 / 15.0)) as f32);
 
-        if self
+        let hunting = self
             .last_hunt
-            .is_none_or(|then| now_ms - then >= 66.0 || now_ms < then)
-        {
+            .is_none_or(|then| now_ms - then >= 66.0 || now_ms < then);
+        if hunting {
             self.last_hunt = Some(now_ms);
-            for (i, p) in self.points.iter().enumerate() {
+            for (reading, p) in self.readings.iter_mut().zip(&self.points) {
                 let c = sample(*p);
-                self.lum[i] = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+                *reading = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], c);
             }
         }
         let (mut max_lum, mut max_idx) = (-1.0f32, self.current);
-        for (i, l) in self.lum.iter().enumerate() {
+        for (i, (l, _)) in self.readings.iter().enumerate() {
             if *l > max_lum {
                 max_lum = *l;
                 max_idx = i;
@@ -264,7 +279,7 @@ impl Hotspot {
         let target = |lum: f32| {
             cfg.base_op + (cfg.peak_op - cfg.base_op) * smooth(cfg.lum_lo, cfg.lum_hi, lum)
         };
-        let cur_lum = self.lum[self.current];
+        let cur_lum = self.readings[self.current].0;
         let dwelling = self
             .appeared_at
             .is_some_and(|at| now_ms - at < cfg.min_dwell_ms);
@@ -275,7 +290,7 @@ impl Hotspot {
             && t.to == 0.0
         {
             self.current = self.next;
-            self.opacity = target(self.lum[self.current]);
+            self.opacity = target(self.readings[self.current].0);
             self.fade_in(now_ms);
         }
         if self.reloc.is_none_or(|t| t.done()) {
@@ -288,15 +303,20 @@ impl Hotspot {
                 self.reloc = Some(Tween::new(1.0, 0.0, cfg.reloc_fade_out_ms, now_ms));
             }
         }
-        self.opacity += (target(self.lum[self.current]) - self.opacity) * rate(cfg.fade_rate);
+        self.opacity +=
+            (target(self.readings[self.current].0) - self.opacity) * rate(cfg.fade_rate);
         self.opacity = self.opacity.clamp(0.0, 1.0);
         let mul = match self.reloc.as_mut() {
             Some(t) => t.tick(now_ms),
             None => 1.0,
         };
 
-        let mut point = self.points[self.current];
-        let c = sample(point);
+        let point = self.points[self.current];
+        let c = if hunting {
+            self.readings[self.current].1
+        } else {
+            sample(point)
+        };
         if c[3] > 1e-3 {
             let straight = [c[0] / c[3], c[1] / c[3], c[2] / c[3]].map(|v| v.clamp(0.0, 1.0));
             let k = if self.tint == [0.0; 3] {
@@ -308,14 +328,13 @@ impl Hotspot {
                 *held += (now - *held) * k;
             }
         }
-        if let Some(f) = dent {
-            point = f.deform(point);
-        }
-        Some(Glow {
+        let glow = Glow {
             point,
             opacity: self.opacity * mul,
             tint: self.tint,
-        })
+        };
+        self.parked = Some(glow);
+        Some(displaced(glow))
     }
 
     /// Whether a relocation is under way (the glow then still moves at a frozen pointer).

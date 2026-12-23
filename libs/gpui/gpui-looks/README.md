@@ -29,14 +29,14 @@ On every target (macOS, the iOS simulator, wasm):
 - `dither_family`: the dither family side by side: Bayer 2/4/8 and blue noise as `dither` has them, a clustered-dot
   halftone on a 45° screen (an 8x8 tile ranked by the cosine, or round, spot function) and Atkinson's error diffusion,
   whose CPU twin gathers in the order the GPU's wavefront does. `passes::dither_sheet` shows them.
-- `[diorama](https://github.com/sloemo01/diorama)`: diorama's printed-sticker post (`templates/post.js`, MIT, © 2026
+- [`diorama`](https://github.com/sloemo01/diorama): diorama's printed-sticker post (`templates/post.js`, MIT, © 2026
   Nehal Kanak; the license is in `wgsl/diorama_pass.wgsl`): coverage disc, grade, ink contour, edge-gated Bayer 8, a
   weighted 64-color snap (a fox palette made here, or diorama's own) and a dissolving rim. `passes::diorama_pass` draws
   it.
 - `echo`: one-tap video feedback's rules: the soft rail (untouched under `h/2`, then `h - h*h/(4x)`, never reaching the
   headroom), the texel-to-previous map (`Affine2`), the hue turn, the gain about mid-gray past unity, the settle bound
-  behind `Echo::settled`, a voice drive (`EchoDrive`) and the loop's CPU twin (`Twin`). Technique after lightherder's
-  feedback shader, re-derived from its formulas (it has no license; no code taken). `passes::echo` draws it.
+  behind `Echo::settled`, a voice drive (`EchoDrive`) and the loop's CPU twin (`Twin`).
+  `passes::echo` draws it.
 - `exposure`: auto exposure's rules, after kajiya (MIT OR Apache-2.0, taken under MIT; the license is in
   `LICENSE-kajiya`): a histogram of log2 luminance with the darkest and brightest tenths clipped (`clipped_mean_log2`,
   kajiya's `read_back_histogram`), an exposure a share of the way to a key within a range, the eye's fast and slow
@@ -133,6 +133,11 @@ libs/gpui/gpui-gate) use the kit's puppet2d renderer.
   The table is the ramp's ten glyphs and twenty-two with a direction or a side, all 5 x 6 dots drawn in code. The modes
   answer their scene's wake like the ramp. `GlyphPass::take_matched` reads how many cells the shape matcher worked out
   (for a test).
+- **The terminal look's cell grid on the CPU** (`passes::glyphs::grid`). `ramp_grid` is the ramp mode's twin: each
+  whole cell's four taps of the source frame, its coverage and light, its step; `read_grid` reads which glyph each
+  whole cell of a drawn frame shows (the look without a backdrop, a dot's alpha its ink); `agree` holds one to the other,
+  forgiving a cell one step off only at a step's boundary, so a test can hold the pass's cells over any scene, a video
+  among them.
 - **The dither look** (`dither` and `passes::dither_pass`). The rules live in `dither`, pure and library-shaped (no
   window, no device): `Pattern` (Bayer 2, 4 and 8 by the closed form, and a 64 x 64 blue-noise tile made in code by
   Ulichney's void-and-cluster, so no noise texture ships), `InkSet` (two colors, sixteen, or Vivid P3 accents past
@@ -230,6 +235,10 @@ upstream schemes) holds the port byte for byte. CPU once per theme change; no fr
 MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`), and Apache-2.0 alone for the seed palette (`src/palette/seed/mcu`;
 `LICENSE-material-color-utilities`) and the liquid metal (`src/metal.rs`, `src/metal/`, `src/msl/metal.metal`;
 `LICENSE-metal-fx`). Code ported from other projects keeps its notice beside the crate (`LICENSE-audio-borealis`,
-`LICENSE-beamterm`, `LICENSE-bot-avatars`, `LICENSE-flaresim`, `LICENSE-gpui-kit-material`, `LICENSE-img-fx`,
-`LICENSE-kajiya`, `LICENSE-material-color-utilities`, `LICENSE-metal-fx`, `LICENSE-rough`, `LICENSE-vfx-js`,
+`LICENSE-beamterm`, `LICENSE-bot-avatars`, `LICENSE-dither-kit`, `LICENSE-echolume`,
+`LICENSE-gpui-kit-material`, `LICENSE-horizon`, `LICENSE-img-fx`, `LICENSE-kajiya`, `LICENSE-koi-no-yume`,
+`LICENSE-material-color-utilities`, `LICENSE-metal-fx`, `LICENSE-nijimi`, `LICENSE-rough`, `LICENSE-vfx-js`,
 `LICENSE-voice-glow`, `LICENSE-webgpu-spd`, `LICENSE-wickedengine`).
+
+The lens flare's `.lens` text format is FlareSim's (<https://github.com/LocalStarlight/flaresim_nuke>); no code or data
+is taken from it.

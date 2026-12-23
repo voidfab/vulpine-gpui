@@ -1,0 +1,73 @@
+[package]
+name = "vulpine-gpui-episode"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT OR Apache-2.0"
+workspace = "../gpui-library"
+description = "A native episode player for GPUI: an episode is a folder of data (a manifest, an ink story, glTF scenes), played on three-rs with on-screen captions and choices, a typed hook trait a host supplies (narrate, offer, chose, card, cue), and a stage that draws only while something moves"
+repository = "https://github.com/voidfab/vulpine-gpui"
+readme = "README.md"
+
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
+# gpui-fast pin and the one [patch]. The components layer: on the engine (vulpine-gpui-surface) and GPUI, with
+# three-rs for the stage. No vulpine type: a host supplies `EpisodeHooks` from outside.
+
+[lib]
+name = "vulpine_gpui_episode"
+path = "src/lib.rs"
+
+[features]
+# The data half (the manifest, the story, the hooks, the player's clock) is always built and depends on no GPU.
+default = ["three", "view"]
+# The stage: the episode's glTF scenes on three-rs, its shots, lamps, wakes and looks, as a surface3d scene, and its
+# boards (a live GPUI card on a mesh in the world, picked through the scene: vulpine-gpui-scene3d-three's `panel`).
+three = [
+  "dep:three-rs",
+  "dep:vulpine-gpui-surface",
+  "dep:pollster",
+  "dep:serde_json",
+  "dep:vulpine-gpui-scene3d-three",
+  "dep:gpui",
+]
+# The GPUI view: the stage's surface (or a film's frame) under the captions, the choices, the card and the frame count.
+view = ["three", "dep:gpui", "dep:image"]
+# The live window's boards: [`EpisodeView::open_live`] opens a board's card in a window of its own (never shown), draws
+# it into the world whenever it notifies, and routes the window's pointer back through the scene into it, hover and
+# click (vulpine-gpui-scene3d-three's `PanelWindow`, feature `panel-live`). Off by default; a host turns it on with
+# gpui-fast-macos's `offscreen-image` (the Mac window's read-back), as the episodes' play window does.
+live-board = ["view", "vulpine-gpui-scene3d-three/panel-live", "dep:async-channel"]
+# Stories as ink source: the manifest may name a `.ink` file, compiled at load by bladeink's compiler. Off by default
+# (a package ships `.ink.json`, which the runtime alone reads). The compiler turns on serde_json's preserve_order for
+# the build it is in, so a host enables it where that cannot change another crate's output (a test, an example).
+ink-source = ["dep:bladeink-compiler"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+# inkle's ink runtime, ported to Rust (Rafael Garcia, Apache-2.0): the story graph (picked over Yarn
+# Spinner's Rust port and a hand-rolled graph; README "Why ink").
+bladeink = "=2.1.0"
+bladeink-compiler = { version = "=2.1.0", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"], optional = true }
+# three-rs (Tom O'Neill, MIT; its repository carries three.js's MIT notice), the revision gpui-scene3d-three pins.
+three-rs = { git = "https://github.com/voidfab/three-rs", rev = "8c0c28e550e84d008d0deb093032491aabfa9d88", optional = true }
+pollster = { version = "=0.4.0", optional = true }
+# The node names as the file writes them (three's loader drops the `.` of `shot.meadow`, see stage.rs `file_nodes`).
+serde_json = { version = "1", optional = true }
+gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+# A board's card on a mesh: the panel's texture, the raycast to its point and the pointer's route into its window.
+vulpine-gpui-scene3d-three = { path = "../gpui-scene3d-three", default-features = false, features = ["panel"], optional = true }
+image = { version = "=0.25.10", default-features = false, optional = true }
+# The live board's wake from the producer into GPUI's foreground.
+async-channel = { version = "2.5", optional = true }
+
+[[test]]
+name = "story"
+required-features = ["ink-source"]
+
+[[test]]
+name = "player"
+required-features = ["ink-source"]

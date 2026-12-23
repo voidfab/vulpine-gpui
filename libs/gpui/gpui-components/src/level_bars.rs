@@ -20,6 +20,9 @@ use gpui::{
 };
 use vulpine_gpui_motion::ballistics::{Ballistics, Ramp};
 
+#[path = "level_phosphor.rs"]
+mod phosphor;
+
 /// The unlit backdrop's strength, of the ramp's colour.
 pub const UNLIT: f32 = 0.16;
 /// A step longer than this is read as this (a stall resumes calmly).
@@ -43,6 +46,7 @@ pub struct LevelBars {
     meter: Ballistics,
     levels: Vec<f32>,
     ramp: Ramp,
+    phosphor: bool,
     cells: usize,
     /// How many times the default meter's pixel lengths (the gaps, the cap's line) this one draws.
     scale: f32,
@@ -62,6 +66,7 @@ impl LevelBars {
             meter: Ballistics::new(falloff, peak_falloff),
             levels: vec![0.0; bins],
             ramp: default_ramp(),
+            phosphor: false,
             cells: 12,
             scale: 1.0,
             reduced: false,
@@ -86,6 +91,13 @@ impl LevelBars {
 
     pub fn with_cells(mut self, cells: usize) -> Self {
         self.cells = cells.max(1);
+        self
+    }
+
+    /// Light each segment like a recessed diode. The afterimage spans only
+    /// the gap between a falling bar and its peak, with no independent clock.
+    pub fn with_phosphor(mut self) -> Self {
+        self.phosphor = true;
         self
     }
 
@@ -186,11 +198,12 @@ impl Render for LevelBars {
         let ramp = self.ramp.clone();
         let cells = self.cells;
         let scale = self.scale;
+        let phosphor = self.phosphor;
         div().size_full().child(
             canvas(
                 |_, _, _| (),
                 move |bounds, (), window, _| {
-                    paint_scaled(window, bounds, &bars, &caps, &ramp, cells, scale)
+                    paint_meter(window, bounds, &bars, &caps, &ramp, cells, scale, phosphor)
                 },
             )
             .size_full(),
@@ -237,14 +250,31 @@ pub fn paint_scaled(
     cells: usize,
     scale: f32,
 ) {
+    paint_meter(window, bounds, bars, caps, ramp, cells, scale, false);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_meter(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    bars: &[f32],
+    caps: &[f32],
+    ramp: &Ramp,
+    cells: usize,
+    scale: f32,
+    phosphor: bool,
+) {
     let n = bars.len().max(1);
     let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-    if w <= 0.0 || h <= 0.0 {
+    if w <= 0.0 || h <= 0.0 || cells == 0 {
         return;
     }
     let (gap, cell_gap, cap_h) = lengths(w, h, n, cells, scale);
     let bar_w = (w - gap * (n as f32 - 1.0)) / n as f32;
     let cell_h = (h - cell_gap * (cells as f32 - 1.0)) / cells as f32;
+    if phosphor && (bar_w <= 0. || cell_h <= 0.) {
+        return;
+    }
     let (left, bottom) = (f32::from(bounds.left()), f32::from(bounds.bottom()));
     for (i, &bar) in bars.iter().enumerate() {
         let x = left + i as f32 * (bar_w + gap);
@@ -258,12 +288,19 @@ pub fn paint_scaled(
             } else {
                 rgba(ramp.unlit(at, UNLIT), 1.0)
             };
-            window.paint_quad(gpui::fill(
-                Bounds::new(point(px(x), px(y)), size(px(bar_w), px(cell_h))),
-                colour,
-            ));
+            let rect = Bounds::new(point(px(x), px(y)), size(px(bar_w), px(cell_h)));
+            if phosphor {
+                phosphor::cell(window, rect, colour, lit, scale);
+            } else {
+                window.paint_quad(gpui::fill(rect, colour));
+            }
         }
         if let Some(&cap) = caps.get(i).filter(|c| **c > 0.0) {
+            if phosphor {
+                let column = Bounds::new(point(px(x), bounds.top()), size(px(bar_w), px(h)));
+                phosphor::peak(window, column, bar, cap, rgba(ramp.at(cap), 1.), scale);
+                continue;
+            }
             let y = bottom - cap * h;
             window.paint_quad(gpui::fill(
                 Bounds::new(point(px(x), px(y - cap_h)), size(px(bar_w), px(cap_h))),

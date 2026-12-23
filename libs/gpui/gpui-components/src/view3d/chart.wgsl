@@ -15,7 +15,7 @@ fn vs_full(@builtin(vertex_index) i: u32) -> FullOut {
 
 struct U {
     a: vec4f,      // picture px (w, h), the wipe 0..1, days or columns
-    b: vec4f,      // rows, the tiles' gap px, the axis bottom and top (°C)
+    b: vec4f,      // rows (spectrum flag for plots), the tiles' gap px, the axis bottom and top (°C)
     c: vec4f,      // mode (0 forecast, 1 heatmap, 2 plot), the peak's index (-1 none), px per point, the radius px
     ground: vec4f,
     grid: vec4f,
@@ -25,7 +25,7 @@ struct U {
     mild: vec4f,
     warm: vec4f,
     empty: vec4f,
-    heat: vec4f,
+    heat: vec4f,   // alpha 4: packed RGB inks in series[0..4].a
     e: vec4f,      // a plot's series, mark (0 bar, 1 line, 2 area, 3 step), stacked, ticks
     f: vec4f,      // the highlighted value (-1 none), the first forecast value (-1 none), the bars' share, threshold
     g: vec4f,      // the band's low and high, whether there is a band, whether there is a threshold
@@ -168,6 +168,12 @@ fn forecast_px(p: vec2f) -> vec3f {
     return col;
 }
 
+// The four card scale colors fit exactly in the unused series alpha lanes.
+fn scale_ink(index: i32) -> vec3f {
+    let rgb = u32(u.series[index].a);
+    return vec3f(vec3u(rgb >> 16u, (rgb >> 8u) & 255u, rgb & 255u)) / 255.0;
+}
+
 fn heat_px(p: vec2f) -> vec3f {
     let res = u.a.xy;
     let s = u.c.z;
@@ -195,7 +201,10 @@ fn heat_px(p: vec2f) -> vec3f {
     let fill = 1.0 - smoothstep(-0.5, 0.5, sd);
     let wave = clamp(u.a.z * 2.2 - (cx / cols + cy / rows * 0.6), 0.0, 1.0);
     var cell = u.empty.rgb;
-    if (v > 0.0) {
+    if (v > 0.0 && u.heat.a == 4.0) {
+        // The card's positive-value bins, including the lower bin on a tie.
+        cell = scale_ink(i32(clamp(v, 0.0, 1.0) * 3.999));
+    } else if (v > 0.0) {
         cell = mix(u.ground.rgb, u.heat.rgb, 0.28 + 0.72 * clamp(v, 0.0, 1.0));
         // a little light along the tile's top edge
         cell = mix(cell, u.heat.rgb, 0.18 * (1.0 - smoothstep(0.0, ch * 0.45, local.y)));
@@ -205,7 +214,7 @@ fn heat_px(p: vec2f) -> vec3f {
         cell = u.ink.rgb;
     }
     col = mix(col, cell, fill * wave);
-    if (peak || v > 0.85) {
+    if (peak || (v > 0.85 && u.heat.a != 4.0)) {
         col = mix(col, u.heat.rgb, line(abs(sd), s) * wave * 0.85);
     }
     return col;
@@ -351,7 +360,10 @@ fn bars_px(p: vec2f, ground: vec3f) -> vec3f {
         var cell: vec3f;
         let hatched = forecast || (ns > 1 && (k == 1 || k == 5));
         if (hatched) {
-            let hink = select(series_ink(1), u.mark.rgb, forecast || k == 5);
+            var hink = select(series_ink(1), u.mark.rgb, forecast || k == 5);
+            if (u.b.x > 0.5 && !forecast) {
+                hink = spectrum(hink, 1.0 - depth, 1.0 - depth, g);
+            }
             // Preserve pitch, phase, duty, hatch ink and mark-coloured outline.
             cell = mix(u.ground.rgb, hink * (body + emission), hatch(p, s) * 0.9);
             cell = mix(cell, u.mark.rgb * 1.10, line(abs(sd), s));
@@ -363,7 +375,15 @@ fn bars_px(p: vec2f, ground: vec3f) -> vec3f {
                 cell = series_ink(k);
             }
             let ink = cell;
-            cell = ink * (body + emission);
+            if (u.b.x > 0.5) {
+                let lane = clamp(q.x / max(half.x, 1.0), -1.0, 1.0);
+                let rise = 1.0 - depth;
+                let sweep = rise * 0.9 + 0.05 * (lane + 1.0);
+                let light = spectrum(ink, rise + 0.10 * lane, sweep, g);
+                cell = light * (body + emission + 0.12 * focus + 0.07 * bands * detail);
+            } else {
+                cell = ink * (body + emission);
+            }
             cell = mix(cell, mix(ink, u.ink.rgb, key) * 1.10, trace * 0.65);
         }
         col = mix(col, clamp(cell, vec3f(0.0), vec3f(1.0)), fill * show);
@@ -387,7 +407,10 @@ fn lines_px(p: vec2f, ground: vec3f) -> vec3f {
     // the last series first, so series 0 lies on top
     for (var back = 0; back < ns; back++) {
         let si = ns - 1 - back;
-        let ink = series_ink(si);
+        var ink = series_ink(si);
+        if (u.b.x > 0.5) {
+            ink = spectrum(ink, 1.0 - uv.y, uv.x, intro);
+        }
         // Signal bands stay inside the exact piecewise top/floor polygon.
         if (mark == 2 && nv > 1 && p.x >= cx(0) && p.x <= cx(nv - 1)) {
             let t = clamp(uv.x * n - 0.5, 0.0, n - 1.0);
@@ -411,7 +434,12 @@ fn lines_px(p: vec2f, ground: vec3f) -> vec3f {
                 let contour_dist = min(contour_phase, 1.0 - contour_phase) * thickness * 0.25;
                 let contours = line(contour_dist, 0.5 * s) * detail;
                 let density = 0.15 + 0.10 * (1.0 - depth) + 0.025 * bands * detail;
-                col = mix(col, ink, density * reveal);
+                if (u.b.x > 0.5) {
+                    let layer = spectrum(series_ink(si), 1.0 - depth, uv.x, intro);
+                    col = mix(col, layer, (density + 0.12 * (1.0 - depth) + 0.05 * contours) * reveal);
+                } else {
+                    col = mix(col, ink, density * reveal);
+                }
                 // Both traces stay inside the layer; the quantitative baseline never moves.
                 let top_light = 1.0 - smoothstep(0.0, 7.0 * s, from_top);
                 let floor_light = 1.0 - smoothstep(0.0, 2.0 * s, from_floor);
@@ -466,6 +494,9 @@ fn lines_px(p: vec2f, ground: vec3f) -> vec3f {
             let nose = (1.0 - smoothstep(0.0, 10.0 * s, abs(p.x - intro * res.x)))
                 * (1.0 - step(1.0, intro));
             col += ink * (0.10 * halo * halo + 0.14 * near + 0.18 * nose * near) * cadence * reveal;
+            if (u.b.x > 0.5) {
+                col += ink * halo * halo * 0.19 * cadence * reveal;
+            }
             let drawn = max(line(solid, w), line(dashed, w) * dash(p.x, s));
             col = mix(col, ink * 1.12, drawn * reveal);
             let filament = line(distance, w * 0.4) * drawn * reveal;
@@ -604,6 +635,14 @@ fn fs_chart(i: FullOut) -> @location(0) vec4f {
     let lit = ground + d * (level / max(mag, 1e-4));
     let q = floor(p) + 0.5 - cell * pitch - pitch * 0.5;
     let on = select(0.0, 1.0, length(q) <= u.h.w * 0.5);
+    // The card already quantized these LEDs. Re-quantizing the positive
+    // channel delta would erase every dark ink on a light ground.
+    if (u.heat.a == 4.0) {
+        if (u.c.x == 1.0) { return vec4f(ground + d * on, 1.0); }
+        let contrast = max(abs(d.r), max(abs(d.g), abs(d.b)));
+        let ink = scale_ink(i32(clamp(contrast, 0.0, 1.0) * 3.999));
+        return vec4f(mix(ground, ink, on * step(0.02, contrast)), 1.0);
+    }
     let dark = mix(ground * 0.55, ground + vec3f(0.035), on);
     return vec4f(select(dark, lit, on > 0.5 && mag > 0.02), 1.0);
 }

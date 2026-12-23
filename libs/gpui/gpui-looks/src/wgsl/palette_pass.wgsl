@@ -22,6 +22,25 @@ struct U {
 @group(0) @binding(2) var noise: texture_2d<f32>;
 @group(0) @binding(3) var luts: texture_3d<f32>;
 
+// side == 0: one 256-texel row per panel, indexed *after* the cube root.
+@group(0) @binding(4) var ramps: texture_2d<f32>;
+
+fn ramp_lookup(rgb: vec3f, row: i32, bands: f32) -> vec3f {
+    let c = clamp(rgb, vec3f(0.0), vec3f(1.0));
+    let lin = select(pow((c + 0.055) / 1.055, vec3f(2.4)), c / 12.92, c <= vec3f(0.04045));
+    let lms = vec3f(dot(lin, vec3f(0.41222146, 0.53633255, 0.051445995)),
+                    dot(lin, vec3f(0.2119035, 0.6806995, 0.10739696)),
+                    dot(lin, vec3f(0.08830246, 0.28171885, 0.6299787)));
+    let t = clamp(dot(pow(lms, vec3f(1.0 / 3.0)), vec3f(0.21045426, 0.7936178, -0.004072047)), 0.0, 1.0);
+    if (bands >= 2.0) {
+        return textureLoad(ramps, vec2i(i32(min(t * bands, bands - 1.0)), row), 0).rgb;
+    }
+    let x = t * 255.0;
+    let a = min(i32(x), 254);
+    return mix(textureLoad(ramps, vec2i(a, row), 0).rgb,
+               textureLoad(ramps, vec2i(a+1, row), 0).rgb, x - f32(a));
+}
+
 fn threshold(p: vec2u) -> f32 {
     let k = u32(u.head.y + 0.5);
     if (k == 0u) {
@@ -37,6 +56,7 @@ fn entry(i: vec3u, side: u32, z0: u32) -> vec3f {
 
 // crate::lut::Lut::sample.
 fn lookup(rgb: vec3f, l: vec4f) -> vec3f {
+    if (l.x == 0.0) { return ramp_lookup(rgb, i32(l.y), l.z); }
     let side = u32(l.x + 0.5);
     let z0 = u32(l.y + 0.5);
     let x = clamp(rgb, vec3f(0.0), vec3f(1.0)) * f32(side - 1u);

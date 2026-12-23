@@ -47,6 +47,12 @@ mod place;
 #[cfg(feature = "view")]
 pub mod scroll_anchor;
 pub mod seam;
+// How a list of rows changed, as the fewest splices a virtual list can take while keeping its scroll.
+pub mod splice;
+// The agent's queued steer and follow-up messages and the running turn's clock (data), and their chips (view).
+pub mod steer_queue;
+#[cfg(feature = "view")]
+pub mod steer_queue_view;
 #[cfg(feature = "view")]
 pub mod view;
 

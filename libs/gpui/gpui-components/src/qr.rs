@@ -16,6 +16,9 @@ use crate::a11y::{labeled, Name, Node};
 use crate::theme::{contrast, hex, Theme};
 
 pub mod encode;
+#[path = "qr_optics.rs"]
+mod optics;
+pub use optics::Registration;
 
 pub use encode::{Ecc, Grid, TooLong};
 

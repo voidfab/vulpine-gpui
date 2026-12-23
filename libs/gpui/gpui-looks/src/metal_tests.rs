@@ -161,6 +161,18 @@ fn a_rim_covers_its_edge_and_leaves_its_inside_clear() {
 }
 
 #[test]
+fn compact_rims_hold_a_continuous_mid_tone_under_the_specular() {
+    for alloy in Alloy::ALL {
+        let ring = Ring::new([96., 20.], 10., 1.5, MetalLook::preset(alloy, Ground::Dark));
+        for x in 10..86 {
+            let [r, g, b, a] = ring.pixel([x as f32, 0.75], 2.);
+            let luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / a;
+            assert!((0.14..=0.89).contains(&luma), "{alloy:?} {x}: {luma}");
+        }
+    }
+}
+
+#[test]
 fn the_sheet_window_is_metal_fxs_mapping() {
     let s = Sheet::new([140.0, 40.0], 1.0);
     assert_eq!(s.uv([0.0, 0.0]), [0.0, 0.0]);
@@ -227,6 +239,29 @@ fn the_boundary_point_is_on_the_pills_outline() {
     assert!(
         (q[0] - 96.0).abs() < 1e-4 && (q[1] - 12.0).abs() < 1e-4,
         "{q:?}"
+    );
+}
+
+#[test]
+fn a_frozen_glow_reuses_its_samples_until_the_rim_changes() {
+    let calls = std::cell::Cell::new(0);
+    let sample = |_: [f32; 2]| {
+        calls.set(calls.get() + 1);
+        [0.6, 0.4, 0.2, 1.]
+    };
+    let mut rim = Hotspot::default();
+    rim.configure([96., 24.], 12.);
+    let first = rim.tick(250., &sample, None).unwrap();
+    calls.set(0);
+    rim.configure([96., 24.], 12.);
+    assert_eq!(rim.tick(250., &sample, None), Some(first));
+    assert_eq!(calls.get(), 0, "a parked rim must not resample the shader");
+    rim.configure([56., 22.], 11.);
+    rim.tick(250., &sample, None);
+    assert_eq!(
+        calls.get(),
+        rim.points().len(),
+        "fresh perimeter, one read per point"
     );
 }
 

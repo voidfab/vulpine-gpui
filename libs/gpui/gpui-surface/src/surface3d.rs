@@ -61,9 +61,35 @@ pub struct Frame<'a> {
     pub now: f64,
 }
 
+/// A frame a scene draws into a colour target of its own ([`Scene3d::draw_own`]): a [`Frame`] with no drawable.
+pub struct OwnFrame<'a> {
+    pub gpu: &'a Gpu,
+    pub encoder: &'a mut wgpu::CommandEncoder,
+    pub size: (u32, u32),
+    pub scale: f32,
+    pub now: f64,
+}
+
+/// What [`Scene3d::draw_own`] drew: a view of the scene's own colour target, and the scene's wake.
+pub struct OwnTarget {
+    /// Single-sampled, bindable as a filterable float texture, `size` pixels, holding the values [`Scene3d::draw`]
+    /// would write to a drawable (never an `-srgb` view that encodes them again).
+    pub view: wgpu::TextureView,
+    pub wake: Wake,
+}
+
 /// A scene is owned by its producer. Producer-local scenes need not be Send.
 pub trait Scene3d: 'static {
     fn draw(&mut self, frame: &mut Frame<'_>) -> Wake;
+
+    /// For a pass that samples the scene (a look over it): a scene that renders into a colour target of its own first
+    /// and then copies it into the drawable (three-rs's canvas) renders the frame there and hands out that target, so
+    /// the pass samples it in place instead of drawing the scene into a texture of the pass's own. `None` (every other
+    /// scene) without drawing anything; the pass then draws the scene through [`Scene3d::draw`] into a texture of its own.
+    fn draw_own(&mut self, frame: &mut OwnFrame<'_>) -> Option<OwnTarget> {
+        let _ = frame;
+        None
+    }
 
     fn rebuild(&mut self, gpu: &Gpu, format: wgpu::TextureFormat) -> bool {
         let _ = (gpu, format);

@@ -144,7 +144,10 @@ fn a_worn_labs_choice_says_so_and_the_fox_ink_is_the_gateway_apps() {
         &"body".into(),
         &Choice::new("island", "Island").tag("LABS").worn(true),
         true,
-        40.0,
+        controls::PictureGrid {
+            side: 40.,
+            tags: false,
+        },
         ink,
         on_set,
     ))

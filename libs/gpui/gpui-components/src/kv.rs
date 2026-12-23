@@ -3,8 +3,8 @@
 //!
 //! A row's value takes options, so no page draws them by hand: the mono face for a tool's or the gateway's own word
 //! ([`KvRow::mono`]), a tone's ink ([`KvRow::ink`]), smaller lines under it ([`KvRow::under`], a [`KvLine`] each) and
-//! the fox glow of something that just changed ([`KvRow::lit`], the kit's [`crate::changed::shadow`] on the value's
-//! box, which is there at any strength so the row never moves). [`KvWords`] is a row in words only, as a page's model
+//! the fox glow of something that just changed ([`KvRow::lit`], a small light beside the value, inside padding
+//! reserved at every strength so the row never moves). [`KvWords`] is a row in words only, as a page's model
 //! keeps it; `KvRow::from(&words)` draws it. [`KvRow::says`] gives a row's words when the caller says them its own way
 //! (its lines added nothing then), and [`kv_small`] sets facts that sit under a line of their own at the small size, a
 //! long key wrapping in its column.
@@ -133,7 +133,10 @@ impl KvRow {
     /// A row whose value is its words.
     pub fn text(key: impl Into<SharedString>, value: impl Into<SharedString>) -> KvRow {
         let says: SharedString = value.into();
-        KvRow::element(key, says.clone(), says.into_any_element())
+        // The words in a box that takes the row's width and may shrink, so a long value wraps inside its
+        // row (bare words in the row's flex box keep their whole width and run past the card's edge).
+        let words = gpui::div().flex_1().min_w_0().child(says.clone());
+        KvRow::element(key, says, words.into_any_element())
     }
 
     /// A row drawing `value`, saying `says`.
@@ -238,7 +241,24 @@ impl KvRow {
             return stack.flex_1().into_any_element();
         }
         let lit = stack.px(px(theme::space::S)).py(px(2.0)).rounded(px(4.0));
-        changed::glowing(lit, plan.glow).into_any_element()
+        // GPUI shadows fill transparent boxes. Light only the leading inset, never the text.
+        if plan.glow == 0 {
+            return lit.into_any_element();
+        }
+        let rail = div()
+            .absolute()
+            .left_0()
+            .top(px(2.))
+            .bottom(px(2.))
+            .w(px(3.))
+            .rounded(px(1.5))
+            .bg(gpui::Rgba {
+                a: f32::from(plan.glow) / 100.,
+                ..gpui::rgb(changed::FOX)
+            });
+        lit.relative()
+            .child(changed::glowing(rail, plan.glow / 3))
+            .into_any_element()
     }
 }
 

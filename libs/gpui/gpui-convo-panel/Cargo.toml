@@ -14,7 +14,7 @@ readme = "README.md"
 # A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the one
 # gpui-fast pin and the one [patch]. The components layer, shared by the macOS
 # conversation window and the phone app: it names no vulpine type and no protocol; each app maps its own events into the
-# view-model. GPUI alone, not the kit: the kit's graph carries packages under other licenses (the baseline), and the
+# view-model. GPUI alone, not the kit: the kit's graph carries packages under other licenses, and the
 # panel draws with its own tokens (`Look`), which an app fills from its theme.
 
 [lib]
@@ -25,7 +25,7 @@ path = "src/lib.rs"
 # The view (`view`, `panel`, `look`, `a11y`) is the GPUI half, on by default. With it off the crate is the view-model
 # alone (`model`, `blocks`) and depends on nothing, as the web view-model does without React: a host with
 # another toolkit (a terminal, a test, a web view) reduces the same events. It builds that way
-# with `--no-default-features`. The view was one feature and, carried the header's Lottie mark with it:
+# with `--no-default-features`. The view was one feature and carried the header's Lottie mark with it:
 # vulpine-gpui-surface's vector player, three vendored crates and five `i_*` crates in every lock that took the panel's
 # GPUI half. It is three now, each a superset of the one before:
 # - `inline`: the GPUI half of the inline Markdown alone (`inline::runs`, `inline::styled`, `InlineLook`): GPUI and

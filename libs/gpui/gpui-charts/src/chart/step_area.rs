@@ -7,6 +7,7 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::{share, Chart};
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -110,47 +111,47 @@ impl Chart for StepArea {
                 h,
             ));
         }
+        if pts.len() < 2 {
+            return out;
+        }
+        // Keep the buckets fixed throughout a reveal. Pad unseen data with the last known
+        // reading so an extremum in the hidden part of a bucket cannot leak into the prefix.
+        let end = pts.last().map_or(0.0, |p| p.0);
+        let n = self.values.len();
+        let last = ((end / w * n as f32 - 1e-4).ceil() as usize)
+            .saturating_sub(1)
+            .min(n - 1);
+        let levels =
+            |cols| cell_grid::envelope(n, cols, |i| share(self.values[i.min(last)], self.range));
         if look == PaintMode::Ascii {
-            let (cols, rows, _, _) = look::ascii_grid(w, h, look::ASCII_SIZE);
-            if cols == 0 || rows == 0 || pts.is_empty() {
+            let grid = look::Cells::floor(look::AsciiTune::DEFAULT.cell, w, h);
+            let (cols, rows) = (grid.cols, grid.rows);
+            if cols == 0 || rows == 0 {
                 return out;
             }
-            let shown = pts.last().map_or(0.0, |p| p.0) / w;
-            let shares: Vec<f32> = (0..cols)
-                .map(|c| {
-                    let t = (c as f32 + 0.5) / cols as f32;
-                    if t > shown {
-                        return 0.0;
-                    }
-                    let i = ((t * self.values.len() as f32) as usize).min(self.values.len() - 1);
-                    share(self.values[i], self.range)
-                })
-                .collect();
+            let mut shares = levels(cols);
+            for (c, share) in shares.iter_mut().enumerate() {
+                if grid.t(c) > end / w {
+                    *share = 0.0;
+                }
+            }
             out.extend(fx::ascii_at(
                 look::ascii_columns(&shares, rows),
-                0.0,
-                0.0,
+                grid.x0,
+                grid.y0,
                 self.line,
             ));
             return out;
         }
-        if pts.len() < 2 {
-            return out;
-        }
         let dither_fill = |color: Rgba, out: &mut Vec<Figure>| {
-            let cell = look::DITHER_CELL;
-            let cols = (pts.last().map_or(0.0, |p| p.0) / cell).floor() as u32;
-            // The area's columns as one grid (Atkinson diffuses across them).
-            let tops: Vec<f32> = (0..cols)
-                .map(|cx| {
-                    let x = cx as f32 * cell + cell / 2.0;
-                    pts.windows(2)
-                        .find(|p| p[0].0 <= x && x <= p[1].0)
-                        .map_or(h, |p| p[0].1)
-                        + 1.0
-                })
-                .collect();
-            out.extend(look::dither_span(0, 0.0, &tops, h, 0.85, color));
+            let grid = look::Cells::square_floor(look::DITHER_CELL, w, h);
+            let cols = grid.columns_inside(0.0, end).1;
+            let tops = levels(grid.cols)
+                .into_iter()
+                .take(cols)
+                .map(|level| (h * (1.0 - level) - grid.y0 + 1.0).max(0.0))
+                .collect::<Vec<_>>();
+            out.extend(grid.place(look::dither_span(0, 0.0, &tops, grid.size().1, 0.85, color)));
         };
         match (look, self.fill) {
             (PaintMode::Flat, Fill::Wash(color)) | (PaintMode::Crt, Fill::Wash(color)) => {
@@ -176,45 +177,46 @@ impl Chart for StepArea {
                 });
             }
             (PaintMode::DotMatrix, _) => {
-                let p = look::DOT_PITCH;
-                let rows = (h / p) as u32;
-                let cols = (pts.last().map_or(0.0, |q| q.0) / p).floor() as u32;
-                for c in 0..cols {
-                    let x = c as f32 * p + p / 2.0;
-                    let top = pts
-                        .windows(2)
-                        .find(|q| q[0].0 <= x && x <= q[1].0)
-                        .map_or(h, |q| q[0].1);
-                    let lit = (((h - top) / h) * rows as f32).round() as u32;
-                    out.extend(look::led_column(x, h, rows, lit, self.line));
+                let grid = look::Cells::square_floor(look::DOT_PITCH, w, h);
+                for (c, level) in levels(grid.cols)
+                    .into_iter()
+                    .take(grid.columns_inside(0.0, end).1)
+                    .enumerate()
+                {
+                    let lit = (level * grid.rows as f32).round() as u32;
+                    out.extend(look::led_column(
+                        grid.centre(c, 0).0,
+                        h,
+                        grid.rows as u32,
+                        lit,
+                        self.line,
+                    ));
                 }
                 return out;
             }
             (PaintMode::Pixel, _) => {
                 let q = look::PIXEL;
-                let cols = (pts.last().map_or(0.0, |p| p.0) / q).floor() as u32;
-                for c in 0..cols {
-                    let x = c as f32 * q + q / 2.0;
-                    let top = pts
-                        .windows(2)
-                        .find(|p| p[0].0 <= x && x <= p[1].0)
-                        .map_or(h, |p| p[0].1);
-                    let y = look::snap(top);
-                    if y < h {
+                let grid = look::Cells::square_floor(q, w, h);
+                for (c, level) in levels(grid.cols)
+                    .into_iter()
+                    .take(grid.columns_inside(0.0, end).1)
+                    .enumerate()
+                {
+                    let rows = (level * grid.rows as f32).round() as usize;
+                    for depth in 0..rows {
+                        // A bright leading tile, the body falling away toward the baseline in three terraces.
+                        let alpha = match depth {
+                            0 => 1.0,
+                            1 => 0.54,
+                            _ if depth * 2 < rows => 0.34,
+                            _ => 0.19,
+                        };
                         out.push(Figure::Rect {
-                            x: c as f32 * q,
-                            y,
-                            w: q - 1.0,
-                            h: (h - y - 1.0).max(1.0),
-                            color: with_alpha(self.line, 0.35),
-                            radius: 0.0,
-                        });
-                        out.push(Figure::Rect {
-                            x: c as f32 * q,
-                            y,
+                            x: grid.x(c) + 0.5,
+                            y: grid.y(grid.rows - rows + depth) + 0.5,
                             w: q - 1.0,
                             h: q - 1.0,
-                            color: self.line,
+                            color: with_alpha(self.line, self.line.a * alpha),
                             radius: 0.0,
                         });
                     }

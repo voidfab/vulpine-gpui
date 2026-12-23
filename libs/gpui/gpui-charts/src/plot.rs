@@ -61,6 +61,16 @@ impl Plot {
     /// Where the data point `at` falls in a `w` x `h` box (px from its top-left corner): x grows right, y grows up;
     /// a point outside the ranges sits on the edge it passed, and an empty range maps to the box's middle.
     pub fn to_px(&self, at: (f32, f32), w: f32, h: f32) -> (f32, f32) {
+        Self::project(self.x, self.y, at, w, h)
+    }
+
+    pub(crate) fn project(
+        x: (f32, f32),
+        y: (f32, f32),
+        at: (f32, f32),
+        w: f32,
+        h: f32,
+    ) -> (f32, f32) {
         let share = |v: f32, (lo, hi): (f32, f32)| {
             let span = hi - lo;
             if !(span.is_finite() && span != 0.0 && v.is_finite()) {
@@ -68,7 +78,7 @@ impl Plot {
             }
             ((v - lo) / span).clamp(0.0, 1.0)
         };
-        (share(at.0, self.x) * w, (1.0 - share(at.1, self.y)) * h)
+        (share(at.0, x) * w, (1.0 - share(at.1, y)) * h)
     }
 
     /// Paints the plot into `bounds`: guides, then lines, then marks.

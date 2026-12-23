@@ -15,6 +15,81 @@ use crate::{
 /// a level a pixel (0.00 measured); the ordered dither swapped whole tone steps, 16.5 to 17.6 on average.
 const PLAIN: f64 = 3.0;
 
+#[test]
+fn mic_off_rest_resolves_stipple_at_a_small_size_and_retina() {
+    let gpu = gpu();
+    let pass = ShutterPass::new(&gpu.device, PICTURE_FORMAT);
+    for side in [64, 128, 260] {
+        let mut shutter = HexShutter::for_style(IRIS, false);
+        let bare = shutter.frame(0., [side as f32; 2]);
+        let hex = shutter_picture(&gpu.device, &gpu.queue, &pass, &bare.uniforms, (side, side));
+        shutter.set_finish(crate::shutter::MicOffFinish::Hush);
+        let frame = shutter.frame(0., [side as f32; 2]);
+        let image = shutter_picture(
+            &gpu.device,
+            &gpu.queue,
+            &pass,
+            &frame.uniforms,
+            (side, side),
+        );
+        let changed = image
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(hex.as_chunks::<4>().0)
+            .filter(|(p, q)| p[1].abs_diff(q[1]) > 25)
+            .count();
+        assert!(
+            changed > (side * side / 5) as usize,
+            "the mic-off choice still draws hex"
+        );
+        let step = grain(&image, side, (side * 3 / 10, side * 3 / 10), side / 13);
+        assert!(
+            step > 9.,
+            "the stippled moon is missing at {side}px: grain {step}"
+        );
+    }
+}
+
+#[test]
+fn mic_off_rest_mark_has_landed_by_the_first_quarter_second() {
+    use crate::shutter::MicOffFinish;
+    let gpu = gpu();
+    let pass = ShutterPass::new(&gpu.device, PICTURE_FORMAT);
+    for finish in [MicOffFinish::Eclipse, MicOffFinish::Hush] {
+        let mut shutter = HexShutter::for_style(IRIS, true);
+        shutter.set_finish(finish);
+        shutter.set_awake(false, 0., false);
+        let mut draw = |t| {
+            let frame = shutter.frame(t, [64.; 2]);
+            shutter_picture(&gpu.device, &gpu.queue, &pass, &frame.uniforms, (64, 64))
+        };
+        let closing = draw(7. / 30.);
+        let landed = draw(1.);
+        for y in 23..41 {
+            for x in 23..41 {
+                let p = (y * 64 + x) * 4;
+                assert_eq!(closing[p..p + 4], landed[p..p + 4], "{finish:?} at {x},{y}");
+            }
+        }
+    }
+}
+
+#[test]
+fn mic_off_rest_reduced_mid_close_matches_a_muted_relaunch() {
+    let mut live = HexShutter::for_style(IRIS, true);
+    live.set_awake(false, 0., false);
+    assert!(!live.frame(0.2, [64.; 2]).settled);
+    live.set_awake(false, 0.2, true);
+    let stopped = live.frame(0.2, [64.; 2]);
+    assert!(
+        stopped.settled,
+        "Reduce Motion did not park the in-flight close"
+    );
+    let launch = HexShutter::for_style(IRIS, false).frame(0., [64.; 2]);
+    assert_eq!(stopped.uniforms, launch.uniforms);
+}
+
 /// The mean step between horizontal and vertical neighbours, in levels of 255 per channel, over the `2 * half + 1`
 /// pixel square centred at `(cx, cy)` of a `side`-pixel square picture.
 fn grain(rgba: &[u8], side: u32, (cx, cy): (u32, u32), half: u32) -> f64 {

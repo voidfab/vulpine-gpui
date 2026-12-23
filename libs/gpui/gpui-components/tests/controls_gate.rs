@@ -7,9 +7,12 @@
 //! - `controls_stills` (ignored, run by name): the knob row; today's confirm cards beside the risk cards (High, Low and the
 //!   folded "allowed for 14 min" line). No golden frames: nothing here is blessed.
 //! - `controls_reel` (ignored, run by name): a drag, a Shift fine drag and the cards, 60 fps at 2x on the capture kit.
+//! - `settings_reels` (ignored): real pointer input, cancel and commit, one 30 fps film per control.
 //!
 //! The captures land in `.t/native-gate/controls` under the test target's temp folder, or under `VULPINE_NATIVE_GATE_OUT`.
 
+#[path = "support/precision.rs"]
+mod precision;
 #[path = "support/headless.rs"]
 mod support;
 
@@ -28,6 +31,9 @@ use vulpine_gpui_components::gpui::{
 };
 use vulpine_gpui_components::gpui_component::Root;
 use vulpine_gpui_components::knob::{knob, KnobState, Range};
+use vulpine_gpui_components::settings_group::{
+    control_element, Control, Press, Row, Set, SettingsInk,
+};
 use vulpine_gpui_components::theme;
 use vulpine_gpui_gate::capture::{
     save_png, side_by_side, Flow, LabelStyle, Options, Reel, Timeline, Track,
@@ -213,12 +219,16 @@ fn send(gate: &mut Headless, window: AnyWindowHandle, input: PlatformInput) {
 }
 
 fn down(gate: &mut Headless, window: AnyWindowHandle, y: f32) {
+    press_at(gate, window, DIAL.0, y);
+}
+
+fn press_at(gate: &mut Headless, window: AnyWindowHandle, x: f32, y: f32) {
     send(
         gate,
         window,
         PlatformInput::MouseDown(MouseDownEvent {
             button: MouseButton::Left,
-            position: point(px(DIAL.0), px(y)),
+            position: point(px(x), px(y)),
             modifiers: Modifiers::default(),
             click_count: 1,
             first_mouse: false,
@@ -227,12 +237,16 @@ fn down(gate: &mut Headless, window: AnyWindowHandle, y: f32) {
 }
 
 fn drag_to(gate: &mut Headless, window: AnyWindowHandle, y: f32, shift: bool) {
+    move_to(gate, window, DIAL.0, y, shift, true);
+}
+
+fn move_to(gate: &mut Headless, window: AnyWindowHandle, x: f32, y: f32, shift: bool, held: bool) {
     send(
         gate,
         window,
         PlatformInput::MouseMove(MouseMoveEvent {
-            position: point(px(DIAL.0), px(y)),
-            pressed_button: Some(MouseButton::Left),
+            position: point(px(x), px(y)),
+            pressed_button: held.then_some(MouseButton::Left),
             modifiers: Modifiers {
                 shift,
                 ..Modifiers::default()
@@ -242,12 +256,16 @@ fn drag_to(gate: &mut Headless, window: AnyWindowHandle, y: f32, shift: bool) {
 }
 
 fn up(gate: &mut Headless, window: AnyWindowHandle, y: f32) {
+    release_at(gate, window, DIAL.0, y);
+}
+
+fn release_at(gate: &mut Headless, window: AnyWindowHandle, x: f32, y: f32) {
     send(
         gate,
         window,
         PlatformInput::MouseUp(MouseUpEvent {
             button: MouseButton::Left,
-            position: point(px(DIAL.0), px(y)),
+            position: point(px(x), px(y)),
             modifiers: Modifiers::default(),
             click_count: 1,
         }),
@@ -262,6 +280,326 @@ fn frames_asked(gate: &mut Headless, window: AnyWindowHandle) -> usize {
 
 fn commits(gate: &mut Headless, board: &Entity<Board>) -> Vec<Edit<f64>> {
     gate.app().update(|cx| board.read(cx).commits.clone())
+}
+
+#[derive(Clone, Copy)]
+enum Sample {
+    Switch,
+    Button,
+}
+
+struct SampleBoard {
+    sample: Sample,
+    actions: Vec<Set>,
+    filming: bool,
+    palette: Option<(theme::TokenSet, bool)>,
+}
+
+impl Render for SampleBoard {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let this = cx.entity().downgrade();
+        let row = match self.sample {
+            Sample::Switch => {
+                let on = self.actions.last() == Some(&Set::Toggle(true));
+                Row::new("wake", "Wake", Control::Switch { on })
+            }
+            Sample::Button => {
+                let reset = Press::new("reset", "Reset")
+                    .not_now((!self.actions.is_empty()).then_some("Already at defaults"));
+                Row::new(
+                    "defaults",
+                    "Defaults",
+                    Control::Buttons {
+                        presses: vec![reset],
+                    },
+                )
+            }
+        };
+        let palette = self.palette.map(|(set, dark)| set.theme(dark));
+        let mut ink = SettingsInk::of(palette.as_ref().unwrap_or(&theme::Theme::fox()));
+        if palette.is_some() {
+            ink.ring = Some(ink.plain);
+        }
+        let mut body = vulpine_gpui_components::focus_ring::tab_scope("sample", window, cx)
+            .size_full()
+            .bg(palette
+                .as_ref()
+                .map_or(rgb(GROUND), |t| theme::hex(&t.ui.ground)))
+            .flex()
+            .font_family(theme::SANS)
+            .items_center()
+            .justify_center()
+            .child(control_element(
+                &row.key,
+                &row,
+                ink,
+                std::rc::Rc::new(move |_, change, _, app| {
+                    this.update(app, |board, cx| {
+                        board.actions.push(change);
+                        cx.notify();
+                    })
+                    .expect("sample board");
+                }),
+            ));
+        if self.filming {
+            // A headless window has no OS cursor. Mark the actual pointer just below its tip.
+            let tip = window.mouse_position();
+            body = body.child(
+                div()
+                    .absolute()
+                    .left(tip.x - px(4.0))
+                    .top(tip.y + px(2.0))
+                    .size(px(8.0))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(rgb(0xffffff))
+                    .bg(gpui::rgba(0x020617aa)),
+            );
+        }
+        body
+    }
+}
+
+fn sample_window(
+    gate: &mut Headless,
+    sample: Sample,
+    filming: bool,
+) -> (AnyWindowHandle, Entity<SampleBoard>) {
+    let mut board = None;
+    // Centre the target on the same vertical pointer path as the knob.
+    let handle: WindowHandle<Root> = gate
+        .open("settings", DIAL.0 * 2.0, 80.0, |window, cx| {
+            let b = cx.new(|_| SampleBoard {
+                sample,
+                actions: Vec::new(),
+                filming,
+                palette: None,
+            });
+            board = Some(b.clone());
+            cx.new(|cx| Root::new(b, window, cx))
+        })
+        .expect("settings open");
+    (handle.into(), board.unwrap())
+}
+
+fn hover_at(gate: &mut Headless, window: AnyWindowHandle, y: f32) {
+    move_to(gate, window, DIAL.0, y, false, false);
+}
+
+#[test]
+fn pressed_thumb_and_button_across_themes_and_scene_scales() {
+    let mut gate = support::headless();
+    for set in theme::TokenSet::ALL {
+        for dark in [false, true] {
+            let _palette = theme::scoped_active(Some(&set.theme(dark)));
+            for scale in [1., 2.] {
+                for (sample, role, label, actions) in [
+                    (Sample::Switch, "Switch", "Wake", 2),
+                    (Sample::Button, "Button", "Reset", 1),
+                ] {
+                    let (window, board) = sample_window(&mut gate, sample, false);
+                    gate.app()
+                        .update_window(window, |_, w, cx| {
+                            w.set_scale_factor(scale);
+                            board.update(cx, |b, cx| {
+                                b.palette = Some((set, dark));
+                                cx.notify();
+                            });
+                        })
+                        .unwrap();
+                    gate.draw(window).unwrap();
+                    // focus_next alone does not enter GPUI's keyboard modality.
+                    let target = gate
+                        .tree(window)
+                        .unwrap()
+                        .one(role, label)
+                        .unwrap()
+                        .id
+                        .clone();
+                    assert_eq!(gate.key(window, "tab").unwrap().node.unwrap().id, target);
+                    let [x, y, w, h] = gate.ring(window).unwrap().bounds.unwrap_or_else(|| {
+                        panic!("no {role} ring at {scale}x, {set:?}, dark={dark}")
+                    });
+                    let cx = (x + w / 2) as f32 / scale;
+                    let cy = (y + h / 2) as f32 / scale;
+                    assert!(
+                        (cx - DIAL.0).abs() < 4. && (cy - 40.).abs() < 4.,
+                        "{role} at {scale}x: {cx},{cy}"
+                    );
+                    hover_at(&mut gate, window, 40.);
+                    let hover = gate.capture(window).unwrap();
+                    down(&mut gate, window, 40.);
+                    assert!(
+                        hover != gate.capture(window).unwrap(),
+                        "{role} {set:?} {dark} {scale}x"
+                    );
+                    move_to(&mut gate, window, 1., 1., false, true);
+                    release_at(&mut gate, window, 1., 1.);
+                    assert!(gate.app().update(|cx| board.read(cx).actions.is_empty()));
+                    gate.reach(window, role, label).unwrap();
+                    gate.key(window, "enter").unwrap();
+                    gate.key(window, "space").unwrap();
+                    assert_eq!(
+                        gate.app().update(|cx| board.read(cx).actions.len()),
+                        actions
+                    );
+                    frames_asked(&mut gate, window);
+                    gate.draw(window).unwrap();
+                    assert_eq!(frames_asked(&mut gate, window), 0);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn pressed_thumb_previews_both_directions_and_commits_only_on_release_inside() {
+    let mut gate = support::headless();
+    let (window, board) = sample_window(&mut gate, Sample::Switch, false);
+    let dir = out_dir(Path::new(env!("CARGO_TARGET_TMPDIR")), "switch");
+    let at = |gate: &mut Headless, y| {
+        hover_at(gate, window, y);
+        gate.capture(window).unwrap()
+    };
+    for (index, value) in ["off", "on"].into_iter().enumerate() {
+        let rest = at(&mut gate, 74.0);
+        let hover = at(&mut gate, 40.0);
+        down(&mut gate, window, 40.0);
+        let held = gate.capture(window).unwrap();
+        let tree = gate.tree(window).unwrap();
+        assert_eq!(
+            tree.one("Switch", "Wake").unwrap().value.as_deref(),
+            Some(value)
+        );
+        drag_to(&mut gate, window, 74.0, false);
+        up(&mut gate, window, 74.0);
+        assert_eq!(gate.app().update(|cx| board.read(cx).actions.len()), index);
+        assert!(
+            rest == gate.capture(window).unwrap(),
+            "cancel must restore the thumb"
+        );
+        let sheet = side_by_side(
+            &[("rest", &rest), ("hover", &hover), ("held", &held)],
+            8,
+            SHEET,
+            LabelStyle::default(),
+        );
+        save_png(&dir, &format!("{value}.png"), &sheet).unwrap();
+        down(&mut gate, window, 40.0);
+        up(&mut gate, window, 40.0);
+        assert_eq!(
+            gate.app().update(|cx| board.read(cx).actions.len()),
+            index + 1
+        );
+        assert!(hover != held, "press must differ from hover ({value})");
+    }
+    assert_eq!(
+        gate.app().update(|cx| board.read(cx).actions.clone()),
+        [Set::Toggle(true), Set::Toggle(false)]
+    );
+    frames_asked(&mut gate, window);
+    gate.draw(window).unwrap();
+    assert_eq!(frames_asked(&mut gate, window), 0);
+}
+
+#[test]
+fn tactile_button_sinks_then_cancels_or_commits_once() {
+    let mut gate = support::headless();
+    let (window, board) = sample_window(&mut gate, Sample::Button, false);
+    hover_at(&mut gate, window, 74.0);
+    let rest = gate.capture(window).unwrap();
+    hover_at(&mut gate, window, 40.0);
+    let hover = gate.capture(window).unwrap();
+    down(&mut gate, window, 40.0);
+    let held = gate.capture(window).unwrap();
+    drag_to(&mut gate, window, 74.0, false);
+    up(&mut gate, window, 74.0);
+    assert!(gate.app().update(|cx| board.read(cx).actions.is_empty()));
+    assert!(gate.capture(window).unwrap() == rest);
+    down(&mut gate, window, 40.0);
+    up(&mut gate, window, 40.0);
+    let disabled = gate.capture(window).unwrap();
+    let tree = gate.tree(window).unwrap();
+    assert_eq!(
+        tree.one("Button", "Reset").unwrap().value.as_deref(),
+        Some("unavailable")
+    );
+    down(&mut gate, window, 40.0);
+    assert!(gate.capture(window).unwrap() == disabled);
+    up(&mut gate, window, 40.0);
+    assert_eq!(
+        gate.app().update(|cx| board.read(cx).actions.clone()),
+        [Set::Pick("reset".into())]
+    );
+    let dir = out_dir(Path::new(env!("CARGO_TARGET_TMPDIR")), "button");
+    let sheet = side_by_side(
+        &[
+            ("rest", &rest),
+            ("hover", &hover),
+            ("held", &held),
+            ("off", &disabled),
+        ],
+        8,
+        SHEET,
+        LabelStyle::default(),
+    );
+    save_png(&dir, "reset.png", &sheet).unwrap();
+    assert!(hover != held, "press must differ from hover");
+    frames_asked(&mut gate, window);
+    gate.draw(window).unwrap();
+    assert_eq!(frames_asked(&mut gate, window), 0);
+}
+
+#[test]
+#[ignore = "records the settings switch and button reels on Metal"]
+fn settings_reels() {
+    let mut gate = support::headless();
+    for (sample, name, result) in [
+        (Sample::Switch, "spark-switch", "On"),
+        (Sample::Button, "spark-button", "Reset complete"),
+    ] {
+        let (window, board) = sample_window(&mut gate, sample, true);
+        let dir = out_dir(Path::new(env!("CARGO_TARGET_TMPDIR")), name);
+        let mut reel = Reel::create(
+            dir,
+            Options {
+                canvas: Some((384, 216)),
+                ground: [2, 6, 23, 255],
+                labels: true,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        let timeline = Timeline::new(30)
+            .frames("Rest", 18, Track::Rest)
+            .frames("Hover", 24, Track::Rest)
+            .frames("Hold", 24, Track::Rest)
+            .frames("Drag out", 15, Track::Rest)
+            .frames("Cancel", 24, Track::Rest)
+            .frames("Return", 18, Track::Rest)
+            .frames("Press", 21, Track::Rest)
+            .frames("Release", 36, Track::Rest)
+            .labeled(result);
+        let (outside, inside) = (68.0, 48.0);
+        reel.record_view(&mut gate, window, &timeline, |gate, step| {
+            let t = (step.t * 2.5).min(1.0);
+            let travel = (outside - inside) * t * t * (3.0 - 2.0 * t);
+            match step.segment {
+                "Rest" if step.local == 0 => hover_at(gate, window, outside),
+                "Hover" | "Return" => hover_at(gate, window, outside - travel),
+                "Hold" | "Press" if step.local == 0 => down(gate, window, inside),
+                "Drag out" => drag_to(gate, window, inside + travel, false),
+                "Cancel" if step.local == 0 => up(gate, window, outside),
+                "Release" if step.local == 0 => up(gate, window, inside),
+                "Release" => hover_at(gate, window, inside + travel),
+                _ => {}
+            }
+            Flow::Go
+        })
+        .unwrap();
+        assert_eq!(gate.app().update(|cx| board.read(cx).actions.len()), 1);
+        reel.finish().unwrap();
+    }
 }
 
 #[test]

@@ -15,7 +15,7 @@ A member depends only on its own layer or the ones below it:
 | engine | `gpui-surface` |
 | renderers | `gpui-scene3d`, `gpui-scene3d-gltf-vrm`, `gpui-scene3d-live2d`, `gpui-scene3d-three` |
 | looks | `gpui-looks`, `gpui-orb-styles` |
-| components | `gpui-components`, `gpui-charts`, `gpui-cards`, `gpui-convo-panel`, `gpui-panel-kit` |
+| components | `gpui-components`, `gpui-charts`, `gpui-cards`, `gpui-convo-panel`, `gpui-panel-kit`, `gpui-episode` |
 | components, on the kit | `gpui-scene3d-scenes`, `gpui-mac-shell`, `gpui-gate` (dev-only) |
 
 ## Build and test

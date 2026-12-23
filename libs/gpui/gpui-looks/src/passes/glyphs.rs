@@ -16,6 +16,9 @@
 //! - **Transparent or not.** [`GlyphStyle::backdrop`] fills the view with the ink's terminal ground (an opaque screen);
 //!   off, only the cells draw (premultiplied, over what is behind a transparent view, such as the fox window's card).
 //! - **Counted.** [`GlyphControl::counts`]: frames drawn through the pass and frames drawn plain, from any thread.
+//! - **In place.** A scene that renders into a colour target of its own (three-rs's canvas) hands it to the pass
+//!   ([`Scene3d::draw_own`]), and the pass samples it there: no copy of the frame into the pass's texture
+//!   ([`GlyphControl::copies`] stays 0). Any other scene draws into the pass's texture as above.
 //! - **Modes** ([`GlyphMethod`], the look's `mode`): the ramp (the cheap mode, above), **shape** (each cell's 8 x 8
 //!   samples matched against the glyphs' 8 x 8 masks, a compute pass with an exact temporal skip), **braille** (2 x 4
 //!   dithered dots, gap-filled) and **edges** (the ramp with `-`, `\`, `|`, `/` along strong edges); `modes` is how,
@@ -25,17 +28,25 @@
 //!   down its own columns for [`styles::FLOW_S`], then lands back on the still ramp and rests). The block styles draw
 //!   in the look's palette, not its ink; [`GlyphStyle::auto_levels`] stretches the frame's darkest to lightest covered
 //!   light over the palette first.
+//! - **Its twin** ([`grid`]): which glyph each cell of the ramp mode should show over a source frame, and which each
+//!   cell of a drawn frame does show, so a test holds the pass's cells over any scene.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 
 use super::profile::{self, Profiled};
 use super::shaders::TimedShaders;
-use super::{wgpu, Frame, Gpu, Scene3d, Wake};
+use super::{wgpu, Frame, Gpu, OwnFrame, Scene3d, Wake};
 
+// The ramp's cell grid on the CPU (the pass's twin and a drawn frame's reader), for tests and receipts.
+pub mod grid;
+#[cfg(test)]
+mod grid_tests;
 pub mod modes;
 #[cfg(test)]
 mod modes_tests;
+#[cfg(test)]
+mod own_tests;
 pub mod styles;
 #[cfg(test)]
 mod styles_tests;
@@ -366,6 +377,8 @@ struct Shared {
     look: Mutex<Option<GlyphStyle>>,
     passes: AtomicU64,
     plain: AtomicU64,
+    /// Frames whose scene drew into the pass's own source texture rather than handing the pass its own colour target.
+    copies: AtomicU64,
     /// The flow keeps streaming while held ([`GlyphControl::hold_flow`]).
     hold: AtomicBool,
 }
@@ -414,6 +427,13 @@ impl GlyphControl {
     /// Whether the flow is held.
     pub fn flow_held(&self) -> bool {
         self.0.hold.load(Relaxed)
+    }
+
+    /// Frames drawn through the pass whose scene drew into the pass's own source texture for the pass to sample (any
+    /// thread). A scene that hands the pass its own colour target ([`Scene3d::draw_own`]) is sampled in place and
+    /// leaves this at 0; for any other scene it counts every look frame.
+    pub fn copies(&self) -> u64 {
+        self.0.copies.load(Relaxed)
     }
 
     pub fn counts(&self) -> GlyphCounts {
@@ -520,6 +540,13 @@ struct Source {
     bind: wgpu::BindGroup,
 }
 
+/// The scene's own colour target ([`Scene3d::draw_own`]) and its bind group, kept while the scene hands out the same
+/// texture: the view the modes read stays the same view, so they keep their bind groups too.
+struct Own {
+    view: wgpu::TextureView,
+    bind: wgpu::BindGroup,
+}
+
 /// Where the pass's next frame writes its GPU time (a receipt's timer, `vulpine_gpui_surface::gpu_timer::GpuTimer`):
 /// the query set, the index the first glyph pass stamps at its start and the one the last stamps at its end. The
 /// scene's own passes are not timed.
@@ -537,6 +564,7 @@ pub struct GlyphPass<S> {
     format: wgpu::TextureFormat,
     gpus: Gpus,
     source: Option<Source>,
+    own: Option<Own>,
     stamps: Option<PassStamps>,
     /// The modes past the ramp (their pipelines built the first frame each draws).
     modes: modes::Modes,
@@ -559,6 +587,7 @@ impl<S: Scene3d> GlyphPass<S> {
             format,
             gpus: resources(gpu, format),
             source: None,
+            own: None,
             stamps: None,
             modes: modes::Modes::new(gpu, format),
             drawn: None,
@@ -636,28 +665,51 @@ impl<S: Scene3d> GlyphPass<S> {
                 view_formats: &[],
             });
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("glyphs"),
-                layout: &self.gpus.pipeline.get_bind_group_layout(0),
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: self.gpus.uniforms.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&view),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::Sampler(&self.gpus.sampler),
-                    },
-                ],
-            });
+            let bind = self.bind(device, &view);
             self.source = Some(Source { size, view, bind });
         }
         let s = self.source.as_ref().expect("made above");
         (s.view.clone(), s.bind.clone())
+    }
+
+    /// The scene's own colour target `view` and its bind group, both kept until the scene hands out another texture
+    /// (three-rs rebuilds its canvas on a resize).
+    fn own(
+        &mut self,
+        device: &wgpu::Device,
+        view: wgpu::TextureView,
+    ) -> (wgpu::TextureView, wgpu::BindGroup) {
+        if self
+            .own
+            .as_ref()
+            .is_none_or(|o| o.view.texture() != view.texture())
+        {
+            let bind = self.bind(device, &view);
+            self.own = Some(Own { view, bind });
+        }
+        let o = self.own.as_ref().expect("made above");
+        (o.view.clone(), o.bind.clone())
+    }
+
+    fn bind(&self, device: &wgpu::Device, view: &wgpu::TextureView) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("glyphs"),
+            layout: &self.gpus.pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: self.gpus.uniforms.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(&self.gpus.sampler),
+                },
+            ],
+        })
     }
 }
 
@@ -666,6 +718,7 @@ impl<S: Scene3d> Scene3d for GlyphPass<S> {
         let Some(look) = self.control.look() else {
             // Off: the scene as itself, and the source texture (and the modes' buffers) let go.
             self.source = None;
+            self.own = None;
             self.modes.release();
             self.drawn = None;
             self.control.0.plain.fetch_add(1, Relaxed);
@@ -675,18 +728,34 @@ impl<S: Scene3d> Scene3d for GlyphPass<S> {
         let divisor = look.divisor(f.scale);
         let size = source_size(f.size, divisor);
         let device = f.gpu.device.clone();
-        let (view, bind) = self.source(&device, size);
-        let wake = profile::group(f.encoder, "scene", |encoder| {
-            let mut inner = Frame {
+        let scale = f.scale / divisor as f32;
+        let (view, bind, wake) = profile::group(f.encoder, "scene", |encoder| {
+            // the scene's own colour target, sampled in place, when it hands one out
+            let mut own_frame = OwnFrame {
                 gpu: f.gpu,
                 encoder,
+                size,
+                scale,
+                now: f.now,
+            };
+            if let Some(own) = self.inner.draw_own(&mut own_frame) {
+                self.source = None;
+                let (view, bind) = self.own(&device, own.view);
+                return (view, bind, own.wake);
+            }
+            self.own = None;
+            let (view, bind) = self.source(&device, size);
+            let wake = self.inner.draw(&mut Frame {
+                gpu: f.gpu,
+                encoder: own_frame.encoder,
                 target: &view,
                 format: f.format,
                 size,
-                scale: f.scale / divisor as f32,
+                scale,
                 now: f.now,
-            };
-            self.inner.draw(&mut inner)
+            });
+            self.control.0.copies.fetch_add(1, Relaxed);
+            (view, bind, wake)
         });
         let stamps = self.stamps.take();
         if look.mode == GlyphMethod::Ramp {
@@ -751,6 +820,7 @@ impl<S: Scene3d> Scene3d for GlyphPass<S> {
         self.format = format;
         self.gpus = resources(gpu, format);
         self.source = None;
+        self.own = None;
         self.modes = modes::Modes::new(gpu, format);
         self.drawn = None;
         true

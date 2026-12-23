@@ -8,6 +8,10 @@ use gpui::SharedString;
 use super::*;
 use crate::a11y::read_back;
 
+#[cfg(all(feature = "gate-capture", target_os = "macos"))]
+#[path = "frame_inlay_tests.rs"]
+mod inlay;
+
 fn chrome(frame: Housing, full: bool, shown: bool) -> Chrome {
     let (width, height) = frame.size(full);
     Chrome {

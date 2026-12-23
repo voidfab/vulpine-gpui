@@ -9,7 +9,7 @@ description = "The Live2D loader of the GPUI library's renderers layer: a Live2D
 repository = "https://github.com/voidfab/vulpine-gpui"
 readme = "README.md"
 
-# A member of the GPUI library workspace (amended): libs/gpui/gpui-library is its root, holding the one Cargo.lock, the
+# A member of the GPUI library workspace: libs/gpui/gpui-library is its root, holding the one Cargo.lock, the
 # one gpui-fast pin and the one [patch]. The renderers layer's Live2D loader, on the engine (libs/gpui/gpui-surface),
 # the core (libs/gpui/gpui-scene3d) and the glTF/VRM loader's avatar puppeting contract
 # (libs/gpui/gpui-scene3d-gltf-vrm's `avatar`, the same layer). It was the kit's `surface3d::{live2d, puppet2d}`

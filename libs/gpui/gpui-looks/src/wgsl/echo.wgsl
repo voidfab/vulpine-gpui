@@ -20,7 +20,7 @@ fn vs_full(@builtin(vertex_index) i: u32) -> FullOut {
 struct U {
     map: vec4f,    // the texel-to-previous map's 2x2 (uv): m00, m01, m10, m11
     shift: vec4f,  // its translation, the gain, the pivot's offset (pivot x (gain - 1) past unity)
-    hue0: vec4f,   // the hue turn's rows
+    hue0: vec4f,   // the hue turn's rows; hue0.w selects a round display aperture
     hue1: vec4f,
     hue2: vec4f,
     size: vec4f,   // width, height (px), the headroom, how far the echo shows through the seed's dark (0 or 1)
@@ -82,6 +82,13 @@ fn fs_echo(i: FullOut) -> Out {
     let kept = select(seen(fed, e, through), over, through <= 0.0);
     var o: Out;
     o.next = kept;
-    o.shown = out;
+    // Feather only the feedback, not the seed or the texture being fed
+    // back. Repeated attenuation would eat the rings near the rim.
+    var display = 1.0;
+    if u.hue0.w > 0.0 {
+        let r = length((2.0 * i.uv - 1.0) * u.size.xy) / min(u.size.x, u.size.y);
+        display = 1.0 - smoothstep(0.86, 1.0, r);
+    }
+    o.shown = mix(s, out, display);
     return o;
 }

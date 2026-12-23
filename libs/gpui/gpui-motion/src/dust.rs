@@ -12,10 +12,7 @@
 //! - [`Leaving`]: rows on their way out and gone, keyed by the host's own id, on a clock in seconds the host gives (a
 //!   still window lets a row go at once, with no run).
 //!
-//! The reference was a short screen recording of a dark list card (a private reference): a row's trash button turned
-//! it to specks that blew off to the right, the rows below closed up, and the header counted the rows to restore.
-//! Re-derived here from watching it; nothing of it is copied. Plain data, no toolkit: the host draws the grains
-//! (vulpine-gpui-components' `dust`).
+//! Plain data, no toolkit: the host draws the grains (vulpine-gpui-components' `dust`).
 
 use crate::cellfx::mix;
 use crate::easing::smoothstep;
@@ -71,7 +68,7 @@ pub struct Speck {
 }
 
 impl Dust {
-    /// The reference's dust: the front crosses in 40 % of the run, a grain lives 32 %, the space closes over the last
+    /// A list row's dust: the front crosses in 40 % of the run, a grain lives 32 %, the space closes over the last
     /// quarter; grains every 3 px, a little under half of them shed, drifting up to 120 px right.
     pub const ROW: Dust = Dust {
         sweep: 0.4,

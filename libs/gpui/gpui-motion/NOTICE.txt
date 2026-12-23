@@ -1,0 +1,17 @@
+Three ports in this crate stay under the Apache License 2.0 (LICENSE-APACHE).
+
+Ghost pointer timing and target selection in src/pointer.rs are adapted
+from realtime-voice-component (https://github.com/openai/realtime-voice-component,
+src/useGhostCursor.ts at commit 332285bf41f321353b63ad6d79ac2cab0059a13a),
+Copyright 2026 OpenAI. The Rust port replaces DOM and React callbacks with a
+non-interactive, host-clock route and a curved tip path.
+
+The character-cell water in src/wave.rs is ported from ascii-pond 0.1.1
+(https://github.com/i098/ascii-pond, src/pond.ts), Copyright 2026 Jerry Xiao.
+Changed: bounded allocations, a fixed-size queue, an explicit sleep, no
+browser or animation callback.
+
+The koi in src/swim.rs and src/swim/raster.rs are adapted from ascii-koi 0.1.1
+(https://github.com/i098/ascii-koi, src/koi.ts), Copyright 2026 Jerry Xiao.
+Changed: an explicit seed, water that can sleep, and a pure two-row raster in
+place of the original's mutable paint step.

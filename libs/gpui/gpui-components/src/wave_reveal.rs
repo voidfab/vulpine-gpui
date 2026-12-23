@@ -32,6 +32,10 @@ use vulpine_gpui_motion::wavefront::{sparks, Front, Rect, Spark, Style};
 
 use crate::wave_stage::{layer_of, Empty, Shot, FADE};
 
+#[path = "beacon_flight.rs"]
+mod beacon_flight;
+pub use beacon_flight::BeaconFlight;
+
 /// Which way a run goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Toward {
@@ -39,6 +43,45 @@ pub enum Toward {
     Open,
     /// Back into the source: the pane goes.
     Close,
+}
+
+/// Window choreography on the reveal's own reversible clock. The halo hands
+/// off to a widening shell, then the shell hands off to the live pane. No
+/// second timer and no separate close path to get out of sync on a reversal.
+#[derive(Clone, Copy, Debug)]
+pub struct WindowHandoff {
+    pub shell: Rect,
+    pub beacon: f32,
+    pub bridge: f32,
+    pub content: f32,
+}
+
+impl WindowHandoff {
+    pub fn at(source: Rect, pane: Rect, progress: f64, reduced: bool) -> Self {
+        use vulpine_gpui_motion::wavefront::smooth;
+        if reduced {
+            return Self {
+                shell: pane,
+                beacon: 1. - progress as f32,
+                bridge: 0.,
+                content: 1.,
+            };
+        }
+        let width = smooth(0.04, 0.69, progress);
+        let height = smooth(0.14, 0.73, progress);
+        let blend = |a, b, k| a + (b - a) * k;
+        Self {
+            shell: Rect::new(
+                blend(source.x, pane.x, width),
+                blend(source.y, pane.y, height),
+                blend(source.w, pane.w, width),
+                blend(source.h, pane.h, height),
+            ),
+            beacon: 1. - smooth(0.04, 0.48, progress) as f32,
+            bridge: (smooth(0., 0.23, progress) * (1. - smooth(0.48, 0.82, progress))) as f32,
+            content: smooth(0.11, 0.52, progress) as f32,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

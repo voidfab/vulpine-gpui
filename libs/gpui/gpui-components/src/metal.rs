@@ -31,8 +31,8 @@ use gpui_apple::metal;
 use gpui_apple::{MetalDrawContext, MetalSharedPainter};
 
 use vulpine_gpui_looks::metal::dent::{Dent, DentConfig, Field};
-use vulpine_gpui_looks::metal::hotspot::{GlowConfig, Hotspot};
-use vulpine_gpui_looks::metal::{Light, MetalLook, Params, Ring, MSL};
+use vulpine_gpui_looks::metal::hotspot::Hotspot;
+use vulpine_gpui_looks::metal::{Coverage, Light, MetalLook, Params, Ring, MSL};
 
 /// How long the material keeps flowing after the pointer's last move within reach, s.
 pub const HOLD: f64 = 2.0;
@@ -230,9 +230,12 @@ struct State {
     pointer: Option<[f32; 2]>,
     settle_until: f64,
     content: Option<u64>,
+    inlay: f32,
+    high_contrast: bool,
     dent: Dent,
     field: Option<Field>,
     hotspot: Hotspot,
+    alloy: Option<MetalLook>,
     drawn: f64,
 }
 
@@ -245,9 +248,12 @@ impl State {
             pointer: None,
             settle_until: f64::NEG_INFINITY,
             content: None,
+            inlay: 0.,
+            high_contrast: false,
             dent: Dent::default(),
             field: None,
-            hotspot: Hotspot::new(GlowConfig::default()),
+            hotspot: Hotspot::default(),
+            alloy: None,
             drawn: now,
         }
     }
@@ -282,8 +288,28 @@ pub fn step(
     pointer: Option<[f32; 2]>,
     reduced: bool,
 ) -> Step {
-    let origin = [f32::from(bounds.origin.x), f32::from(bounds.origin.y)];
     let size = [f32::from(bounds.size.width), f32::from(bounds.size.height)];
+    advance(
+        window,
+        bounds,
+        Ring::new(size, radius, width, look),
+        Some(content),
+        pointer,
+        reduced,
+    )
+}
+
+fn advance(
+    window: WindowId,
+    bounds: Bounds<Pixels>,
+    ring: Ring,
+    // An inlay has no rest material: it responds only to a direct hover.
+    content: Option<u64>,
+    pointer: Option<[f32; 2]>,
+    reduced: bool,
+) -> Step {
+    let origin = [f32::from(bounds.origin.x), f32::from(bounds.origin.y)];
+    let size = ring.size;
     let key = (
         window,
         (origin[0] * 2.0).round() as i32,
@@ -308,10 +334,10 @@ pub fn step(
         let dt = (now - st.last).clamp(0.0, 0.05);
         st.last = now;
         st.drawn = now;
-        if st.content.is_some_and(|c| c != content) && !reduced {
+        if st.content.zip(content).is_some_and(|(a, b)| a != b) && !reduced {
             st.settle_until = now + SETTLE;
         }
-        st.content = Some(content);
+        st.content = content;
 
         // The pointer, px in the box, while it is within the rim's reach.
         let local = pointer
@@ -322,6 +348,30 @@ pub fn step(
                     && p[0] <= size[0] + cfg.reach
                     && p[1] <= size[1] + cfg.reach
             });
+        if content.is_none() {
+            // Read the system preference on entry, not on every frame.
+            if local.is_some() && st.pointer.is_none() && !reduced {
+                st.high_contrast = crate::contrast::system_increase_contrast();
+            }
+            // Reverse from the current exposure, even on a rapid re-entry.
+            let rate = if local.is_some() { 10. } else { -5.5 };
+            st.inlay = (st.inlay + rate * dt as f32).clamp(0., 1.);
+            if reduced || st.high_contrast || (local.is_none() && st.inlay == 0.) {
+                st.pointer = if reduced { None } else { local };
+                st.moved = None;
+                st.inlay = 0.;
+                st.dent.reset();
+                st.field = None;
+                return Step {
+                    ring: Ring {
+                        strength: 0.,
+                        ..ring
+                    },
+                    animating: false,
+                    pointer: local,
+                };
+            }
+        }
         if local != st.pointer {
             if local.is_some() {
                 st.moved = Some(now);
@@ -331,9 +381,11 @@ pub fn step(
         let held = st.moved.is_some_and(|m| now - m <= HOLD);
 
         let mut animating = false;
-        if reduced {
+        if reduced || ring.mode == Coverage::Text {
+            // Glyphs only catch the cursor light; they never deform or emit a halo.
             st.dent.reset();
             st.field = None;
+            animating = !reduced && held;
         } else if local.is_none() || held {
             // Within reach and moving (or just stopped), or springing back after it left.
             st.field = st.dent.step(
@@ -341,7 +393,7 @@ pub fn step(
                 if held { local } else { None },
                 false,
                 size,
-                radius,
+                ring.radius,
                 &cfg,
             );
             animating = held || st.field.is_some();
@@ -352,17 +404,32 @@ pub fn step(
         if animating {
             st.time += dt;
         }
-        let ring = Ring::new(size, radius, width, look)
-            .at(st.time)
-            .dented(st.field);
-        st.hotspot.configure(size, ring.corner());
-        let glow = st.hotspot.tick(
-            st.time * 1000.0,
-            &|p| ring.look.sample(ring.sheet.uv(p), ring.time),
-            st.field,
-        );
+        let mut ring = ring.at(st.time).dented(st.field);
+        if ring.mode != Coverage::Text {
+            if st.alloy != Some(ring.look) {
+                st.hotspot = Hotspot::default();
+                st.alloy = Some(ring.look);
+            }
+            st.hotspot.configure(size, ring.corner());
+            ring.glow = st.hotspot.tick(
+                st.time * 1000.0,
+                &|p| ring.look.sample(ring.sheet.uv(p), ring.time),
+                st.field,
+            );
+        }
+        if content.is_none() {
+            ring.strength = st.inlay * st.inlay * (3. - 2. * st.inlay);
+            if let Some(glow) = &mut ring.glow {
+                glow.opacity *= 0.35 * ring.strength;
+            }
+            animating = if local.is_some() {
+                animating || st.inlay < 1.
+            } else {
+                st.inlay > 0.
+            };
+        }
         Step {
-            ring: ring.glowing(glow),
+            ring,
             animating,
             pointer: st.pointer,
         }
@@ -397,6 +464,18 @@ pub fn wake(
     });
 }
 
+// On a thin edge the full sheet's red and blue bands resolve as separate
+// pinpricks. Widen the transition and bring the reflections back together.
+fn rim_finish(mut look: MetalLook, height: f32) -> MetalLook {
+    let fine = vulpine_gpui_looks::metal::compactness(height);
+    let dispersion = 1. - 0.78 * fine;
+    look.shift_red *= dispersion;
+    look.shift_blue *= dispersion;
+    look.softness += (1. - look.softness) * 0.24 * fine;
+    look.opacity *= 1. - 0.19 * fine;
+    look
+}
+
 /// A metal rim over its parent's box (the parent `relative()`, this `absolute().inset_0()`): `look`'s material
 /// `width` px wide round corners of `radius` (a pill: half its height), `content` a key of what the parent shows.
 pub fn rim(look: MetalLook, radius: f32, width: f32, content: u64) -> impl IntoElement + Styled {
@@ -412,14 +491,39 @@ pub fn source_rim(
     content: u64,
     source: Option<&'static str>,
 ) -> impl IntoElement + Styled {
+    edge(look, radius, width, Some(content), source)
+}
+
+/// A hairline that catches light only under the cursor. No idle GPU draw.
+pub(crate) fn inlay(look: MetalLook, radius: f32) -> impl IntoElement + Styled {
+    edge(look, radius, 1.15, None, None)
+}
+
+fn edge(
+    look: MetalLook,
+    radius: f32,
+    width: f32,
+    content: Option<u64>,
+    source: Option<&'static str>,
+) -> impl IntoElement + Styled {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
             let id = window.window_handle().window_id();
             let reduced = REDUCED.with(Cell::get) || cx.reduce_motion();
             let mouse = window.mouse_position();
-            let pointer = Some([f32::from(mouse.x), f32::from(mouse.y)]);
-            let step = step(id, bounds, radius, width, look, content, pointer, reduced);
+            let pointer = (content.is_some() || bounds.contains(&mouse))
+                .then_some([f32::from(mouse.x), f32::from(mouse.y)]);
+            let look = rim_finish(look, f32::from(bounds.size.height));
+            let size = [f32::from(bounds.size.width), f32::from(bounds.size.height)];
+            let step = advance(
+                id,
+                bounds,
+                Ring::new(size, radius, width, look),
+                content,
+                pointer,
+                reduced,
+            );
             let mut ring = step.ring;
             if let Some(key) = source {
                 record(key, bounds, f64::from(ring.time), look);
@@ -432,14 +536,17 @@ pub fn source_rim(
                         amount: 0.7,
                     }));
             }
-            paint(window, bounds, ring);
-            if step.animating {
-                ASKED.fetch_add(1, Relaxed);
-                window.request_animation_frame();
+            if ring.strength > 0. {
+                paint(window, bounds, ring);
             }
-            let reach =
-                DentConfig::for_size([f32::from(bounds.size.width), f32::from(bounds.size.height)])
-                    .reach;
+            if step.animating {
+                ask(window);
+            }
+            let reach = if content.is_none() {
+                0.
+            } else {
+                DentConfig::for_size(size).reach
+            };
             wake(window, bounds, reach, step.animating, reduced);
         },
     )

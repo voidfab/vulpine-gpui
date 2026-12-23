@@ -91,6 +91,28 @@ impl Folds for ThreadFolds {
     }
 }
 
+/// The host's way to another of its pages, for a panel's read-only jump (a machine's "Open in Fleet"): the host
+/// names the pages it can open and opens one with a row on it chosen. It only moves the person's view; it never
+/// writes. A host with no pages of its own ([`NoLinks`]: a test, a gallery) offers none, and the panel draws no jump.
+pub trait Links {
+    /// Whether the host can open its page `page` (its id).
+    fn offers(&self, page: &str) -> bool;
+    /// Opens page `page` with row `row` on it chosen (a machine's name on the Fleet page), if it can.
+    fn open(&self, page: &str, row: Option<&str>, cx: &mut App);
+}
+
+/// The links of a host with no pages of its own: none offered.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoLinks;
+
+impl Links for NoLinks {
+    fn offers(&self, _page: &str) -> bool {
+        false
+    }
+
+    fn open(&self, _page: &str, _row: Option<&str>, _cx: &mut App) {}
+}
+
 /// A feed as the panel sees it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FeedState<'a> {
@@ -185,10 +207,14 @@ impl Fonts {
 pub struct Input<'a> {
     feeds: &'a dyn Feeds,
     folds: Rc<dyn Folds>,
+    links: Rc<dyn Links>,
     pub tones: Tones,
     pub fonts: Fonts,
     /// The host's clock at its last answer, ms since the epoch (0: none yet).
     pub now_ms: u64,
+    /// Monotonic presentation time, not the time of the last read.
+    /// Hosts without a frame clock get the settled plot.
+    pub animation_secs: Option<f64>,
     /// The person asked for reduced motion: draw still.
     pub reduced_motion: bool,
     /// The host's local time as minutes east of UTC at [`Input::now_ms`] (0: UTC, or a host that brings none), so a
@@ -203,9 +229,11 @@ impl<'a> Input<'a> {
         Input {
             feeds,
             folds: Rc::new(ThreadFolds),
+            links: Rc::new(NoLinks),
             tones: Tones::slate(),
             fonts: Fonts::system(),
             now_ms: 0,
+            animation_secs: None,
             reduced_motion: false,
             utc_offset_minutes: 0,
         }
@@ -238,6 +266,19 @@ impl<'a> Input<'a> {
         Input { now_ms, ..self }
     }
 
+    pub fn with_animation_secs(self, seconds: f64) -> Input<'a> {
+        Input {
+            animation_secs: Some(seconds),
+            ..self
+        }
+    }
+
+    /// A stale answer is a still, never a fresh event.
+    pub fn plot_time(&self, stale: bool) -> Option<f64> {
+        self.animation_secs
+            .filter(|t| t.is_finite() && !self.reduced_motion && !stale)
+    }
+
     pub fn with_reduced_motion(self, reduced_motion: bool) -> Input<'a> {
         Input {
             reduced_motion,
@@ -248,6 +289,16 @@ impl<'a> Input<'a> {
     /// The host's memory of this panel's folds.
     pub fn with_folds(self, folds: Rc<dyn Folds>) -> Input<'a> {
         Input { folds, ..self }
+    }
+
+    /// The host's other pages, for a read-only jump ([`Links`]).
+    pub fn with_links(self, links: Rc<dyn Links>) -> Input<'a> {
+        Input { links, ..self }
+    }
+
+    /// The host's other pages (a jump's press keeps a handle).
+    pub fn links(&self) -> Rc<dyn Links> {
+        self.links.clone()
     }
 
     /// The host's memory of this panel's folds (a fold's press keeps a handle).
@@ -312,6 +363,22 @@ pub fn named(id: impl Into<ElementId>, role: Role, name: impl Into<SharedString>
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_host_with_no_pages_offers_no_jump_and_a_hosts_links_reach_the_panel() {
+        struct Fleet;
+        impl Links for Fleet {
+            fn offers(&self, page: &str) -> bool {
+                page == "fleet"
+            }
+            fn open(&self, _: &str, _: Option<&str>, _: &mut App) {}
+        }
+        let feeds = serde_json::Map::new();
+        let input = Input::new(&feeds);
+        assert!(!input.links().offers("fleet"), "a gallery offers no page");
+        let input = input.with_links(Rc::new(Fleet));
+        assert!(input.links().offers("fleet") && !input.links().offers("reach"));
+    }
 
     #[test]
     fn a_feed_is_waiting_fresh_or_stale() {

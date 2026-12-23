@@ -298,7 +298,13 @@ impl Link {
         }
     }
 
-    /// The instant of the scene's clock zero (after its first draw): `epoch + now` is a frame's wall-clock time.
+    /// Start a track at this frame's scene time. Bind the same epoch the renderer uses
+    /// even if shader compilation separates the first cue from the first draw.
+    pub fn speak_on_frame(&self, speech: Speech, now: f64) {
+        self.voice.speak_at(speech, self.at(now));
+    }
+
+    /// The instant of the scene's clock zero after its first draw or scripted cue.
     pub fn epoch(&self) -> Option<Instant> {
         self.epoch.lock().ok().and_then(|e| *e)
     }

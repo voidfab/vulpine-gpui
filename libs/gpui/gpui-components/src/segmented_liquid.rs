@@ -148,6 +148,15 @@ pub(super) fn segments(key: &SharedString) -> Vec<Option<Bounds<Pixels>>> {
         .unwrap_or_default()
 }
 
+pub(super) fn segment_in(
+    key: &SharedString,
+    index: usize,
+    window: &Window,
+) -> Option<Bounds<Pixels>> {
+    let id = copy_in(key, window, |_| true)?;
+    with_copy(key, id, |c| c.segments.get(index).copied().flatten()).flatten()
+}
+
 /// The strip's key: its id and its keys (a strip of other choices under the same id is another strip).
 pub(super) fn key(id: &ElementId, items: &[(SharedString, SharedString)]) -> SharedString {
     let keys: Vec<&str> = items.iter().map(|(k, _)| k.as_ref()).collect();
@@ -561,30 +570,6 @@ fn paint(
     }
 }
 
-#[cfg(test)]
-mod line_tests {
-    use gpui::{point, size};
-
-    use super::*;
-
-    fn at(x: f32, y: f32) -> Option<Bounds<Pixels>> {
-        Some(Bounds::new(point(px(x), px(y)), size(px(100.0), px(20.0))))
-    }
-
-    /// A strip wrapped onto two lines (three segments over one): a drag along the second line reaches its own segment
-    /// however far it runs, and one along the first never reaches the second line.
-    #[test]
-    fn a_drag_keeps_to_the_line_it_was_pressed_on() {
-        let segments = [at(0.0, 0.0), at(102.0, 0.0), at(204.0, 0.0), at(0.0, 22.0)];
-        assert_eq!(nearest(&segments, 20.0, 30.0), Some(3));
-        assert_eq!(nearest(&segments, 250.0, 30.0), Some(3));
-        assert_eq!(nearest(&segments, 20.0, 10.0), Some(0));
-        assert_eq!(nearest(&segments, 250.0, 10.0), Some(2));
-        // Off every line (a drag that strays below the strip): the nearest of all, as an unwrapped strip.
-        assert_eq!(nearest(&segments, 250.0, 60.0), Some(2));
-    }
-}
-
 enum Paint {
     /// At rest: the chosen segment's plain fill.
     Plain(Bounds<Pixels>),
@@ -692,4 +677,28 @@ pub(super) fn wire(
         })
         .on_mouse_up(MouseButton::Left, move |_, window, cx| end(window, cx))
         .on_mouse_up_out(MouseButton::Left, move |_, window, cx| end_out(window, cx))
+}
+
+#[cfg(test)]
+mod line_tests {
+    use gpui::{point, size};
+
+    use super::*;
+
+    fn at(x: f32, y: f32) -> Option<Bounds<Pixels>> {
+        Some(Bounds::new(point(px(x), px(y)), size(px(100.0), px(20.0))))
+    }
+
+    /// A strip wrapped onto two lines (three segments over one): a drag along the second line reaches its own segment
+    /// however far it runs, and one along the first never reaches the second line.
+    #[test]
+    fn a_drag_keeps_to_the_line_it_was_pressed_on() {
+        let segments = [at(0.0, 0.0), at(102.0, 0.0), at(204.0, 0.0), at(0.0, 22.0)];
+        assert_eq!(nearest(&segments, 20.0, 30.0), Some(3));
+        assert_eq!(nearest(&segments, 250.0, 30.0), Some(3));
+        assert_eq!(nearest(&segments, 20.0, 10.0), Some(0));
+        assert_eq!(nearest(&segments, 250.0, 10.0), Some(2));
+        // Off every line (a drag that strays below the strip): the nearest of all, as an unwrapped strip.
+        assert_eq!(nearest(&segments, 250.0, 60.0), Some(2));
+    }
 }

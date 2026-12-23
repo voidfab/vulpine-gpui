@@ -90,17 +90,40 @@ pub(crate) fn level(
             cx.stop_propagation();
         }
     });
+    let accent = ink.accent;
+    let glint = accent.blend(gpui::rgba(0xffffff88));
+    let dim = accent.blend(gpui::rgba(0x0000004d));
     for cell in 0..cells {
         let at = min + cell as f32 * step;
+        let crest = cell + 1 == lit;
+        let mut bar = div()
+            .id(ElementId::Name(format!("{row_id}-cell-{cell}").into()))
+            .flex_1()
+            .rounded(px(2.0))
+            .cursor_pointer()
+            .on_click(set(at));
+        if cell < lit {
+            bar = bar.h(px(14.0)).bg(gpui::linear_gradient(
+                180.0,
+                gpui::linear_color_stop(if crest { glint } else { accent }, 0.0),
+                gpui::linear_color_stop(if crest { accent } else { dim }, 1.0),
+            ));
+        } else {
+            bar = bar.h(px(10.0)).bg(ink.line);
+        }
+        // Only the current step casts light. Its taller silhouette survives monochrome looks.
+        if crest {
+            bar = bar.h(px(18.0)).shadow(vec![gpui::BoxShadow {
+                color: gpui::Rgba { a: 0.45, ..accent }.into(),
+                offset: gpui::point(px(0.0), px(0.0)),
+                blur_radius: px(5.0),
+                spread_radius: px(0.0),
+                inset: false,
+            }]);
+        }
         track = track.child(
-            div()
-                .id(ElementId::Name(format!("{row_id}-cell-{cell}").into()))
-                .flex_1()
-                .h(px(if cell < lit { 14.0 } else { 10.0 }))
-                .rounded(px(2.0))
-                .bg(if cell < lit { ink.accent } else { ink.line })
-                .cursor_pointer()
-                .on_click(set(at)),
+            bar.hover(move |s| s.bg(if cell < lit { glint } else { ink.edge }))
+                .active(move |s| s.bg(accent.blend(gpui::rgba(0xffffffbb)))),
         );
     }
     div()

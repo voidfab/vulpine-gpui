@@ -7,9 +7,10 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::{share, Chart};
-use vulpine_gpui_components::look::{self, with_alpha, Figure};
+use vulpine_gpui_components::look::{with_alpha, Figure};
 use vulpine_gpui_looks::paint::PaintMode;
 
 /// One lane: its spans (start, end, in the timeline's units) and its color; a muted lane draws grey.
@@ -84,6 +85,17 @@ impl Swimlanes {
     }
 }
 
+/// The fill inside a groove. Effects on a span use the same inset as its ink.
+pub(crate) fn span_box(x: f32, width: f32, y: f32, height: f32) -> (f32, f32, f32, f32) {
+    let inset = 2.0;
+    (
+        x + inset * 0.5,
+        y + inset,
+        (width - inset).max(1.0),
+        height - 2.0 * inset,
+    )
+}
+
 /// A stroke's height (0.2..1) at stroke `k` of a span seeded by `seed`: a fixed rhythm per span.
 fn stroke(seed: f32, k: u32) -> f32 {
     let v = ((seed * 12.9898 + k as f32 * 78.233).sin() * 43_758.547)
@@ -98,23 +110,28 @@ impl Chart for Swimlanes {
             return Vec::new();
         }
         if look == PaintMode::Ascii {
-            let (cols, rows, advance, line) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let grid = cell_grid::text(w, h);
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols == 0 || rows == 0 {
                 return Vec::new();
             }
+            let line = grid.cell.1;
             let head = self
                 .playhead
-                .map(|(t, _)| ((self.x(t, w) / advance) as usize).min(cols - 1));
+                .map(|(t, _)| cell_grid::bin(grid, self.x(t, w)));
             let mut out = Vec::new();
             for (i, lane) in self.lanes.iter().enumerate() {
                 let mut cells = vec!['·'; cols];
                 for (x, sw) in self.cut(lane, w) {
-                    let (c0, c1) = ((x / advance) as usize, ((x + sw) / advance).ceil() as usize);
+                    let c0 = cell_grid::bin(grid, x);
+                    let c1 = cell_grid::bin(grid, x + sw) + 1;
                     for (k, cell) in cells.iter_mut().enumerate().take(c1.min(cols)).skip(c0) {
                         *cell = if lane.muted {
                             '░'
-                        } else if k == c0 {
+                        } else if k == c0 && c1 > c0 + 1 {
                             '▐'
+                        } else if k + 1 == c1 && c1 > c0 + 1 {
+                            '▌'
                         } else {
                             '█'
                         };
@@ -123,13 +140,13 @@ impl Chart for Swimlanes {
                 if let Some(c) = head {
                     cells[c] = '│';
                 }
-                let (y, lh) = self.lane_box(i, h);
-                let ty = ((y + lh / 2.0) / line - 0.5).floor().max(0.0) * line;
+                let ty =
+                    grid.y(((i as f32 + 0.5) * rows as f32 / self.lanes.len() as f32) as usize);
                 if ty + line <= h + 0.5 {
                     let color = if lane.muted { self.quiet } else { lane.color };
                     out.extend(fx::ascii_at(
                         vec![cells.into_iter().collect()],
-                        0.0,
+                        grid.x0,
                         ty,
                         color,
                     ));
@@ -151,10 +168,8 @@ impl Chart for Swimlanes {
             });
             let color = if lane.muted { self.quiet } else { lane.color };
             for (j, (x, sw)) in self.cut(lane, w).into_iter().enumerate() {
-                let inset = 2.0;
                 let under = head_x.is_some_and(|hx| hx >= x && hx <= x + sw);
-                let (sx, sy, sh) = (x + inset * 0.5, y + inset, lh - 2.0 * inset);
-                let sw = (sw - inset).max(1.0);
+                let (sx, sy, sw, sh) = span_box(x, sw, y, lh);
                 spans.push(Figure::Rect {
                     x: sx,
                     y: sy,
@@ -183,9 +198,14 @@ impl Chart for Swimlanes {
                 let seed = i as f32 * 7.0 + j as f32 * 3.1 + x * 0.01;
                 let count = ((sw - 6.0) / 4.0).floor().max(0.0) as u32;
                 for k in 0..count {
-                    let sh2 = (sh - 6.0).max(1.0) * stroke(seed, k);
+                    let sh2 = (sh - 6.0).max(1.0)
+                        * if look == PaintMode::Pixel {
+                            stroke(i as f32, k.min(count - 1 - k))
+                        } else {
+                            stroke(seed, k)
+                        };
                     strokes.push(Figure::Rect {
-                        x: sx + 4.0 + k as f32 * 4.0,
+                        x: sx + (sw - 1.6) / 2.0 + (k as f32 - (count - 1) as f32 / 2.0) * 4.0,
                         y: sy + (sh - sh2) / 2.0,
                         w: 1.6,
                         h: sh2,

@@ -65,7 +65,7 @@ impl Counters {
         }
     }
 
-    fn drew(&self, ns: u64) {
+    pub(crate) fn drew(&self, ns: u64) {
         if self.draws.fetch_add(1, Relaxed) == 0 {
             self.first_draw_ns.store(ns, Relaxed);
         }
@@ -300,6 +300,17 @@ mod three {
         }
     }
 
+    /// The page's box (red flat-shaded Phong over the two morph targets), turned by `rotation.set( 0.5, 0.6, 0 )` so
+    /// its faces catch the light. A direct write to `rotation`: three-rs runs three's `Euler.onChange` at the next
+    /// `updateMatrix()`.
+    fn morph_mesh() -> ObjectRef {
+        let mut material = MeshPhongNodeMaterial::phong(Color::from_hex(0xff0000));
+        material.flat_shading = true;
+        let mesh = Mesh::new(Rc::new(morph_geometry()), material);
+        mesh.borrow_mut().rotation.set(0.5, 0.6, 0.0);
+        mesh
+    }
+
     /// three.js's `webgpu_morphtargets`: `createGeometry()` as three-rs's port writes it.
     fn morph_geometry() -> three_rs::BufferGeometry {
         let mut geometry = box_geometry(2.0, 2.0, 2.0, 32, 32, 32);
@@ -360,13 +371,7 @@ mod three {
             camera
                 .node
                 .add(&PointLight::new(Color::from_hex(0xffffff), 200.0, 0.0));
-            let mut material = MeshPhongNodeMaterial::phong(Color::from_hex(0xff0000));
-            material.flat_shading = true;
-            let mesh = Mesh::new(Rc::new(morph_geometry()), material);
-            {
-                let mut m = mesh.borrow_mut();
-                m.rotation.set(0.5, 0.6, 0.0);
-            }
+            let mesh = morph_mesh();
             scene.add(&mesh);
             let renderer = renderer(gpu);
             counters.note(format!("adapter: {:?}", renderer.adapter_info().backend));
@@ -691,6 +696,32 @@ mod three {
             } else {
                 self.ease.wake(moving)
             }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use three_rs::{Euler, Matrix4};
+
+        /// `mesh.rotation.set( 0.5, 0.6, 0 )` turns the box: its world matrix is the rotation three composes from that
+        /// Euler.
+        #[test]
+        fn the_morph_box_is_turned_by_its_rotation_write() {
+            let mesh = super::morph_mesh();
+            mesh.update_matrix_world(false);
+            let mut expected = Matrix4::identity();
+            expected.make_rotation_from_euler(&Euler::new(0.5, 0.6, 0.0));
+            let got = mesh.borrow().matrix_world.elements;
+            let worst = got
+                .iter()
+                .zip(expected.elements)
+                .map(|(g, w)| (g - w).abs())
+                .fold(0.0_f64, f64::max);
+            assert!(
+                worst < 1e-12,
+                "the box's world matrix is off by {worst:e}\n  got      {got:?}\n  expected {:?}",
+                expected.elements
+            );
         }
     }
 }

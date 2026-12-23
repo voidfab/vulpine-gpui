@@ -173,6 +173,74 @@ fn rect_of(tiles: &[Parcel], key: &str) -> Option<Rect> {
     tiles.iter().find(|t| t.item.key == key).map(|t| t.rect)
 }
 
+fn map(pairs: &[(&str, f32)]) -> Treemap {
+    Treemap::new(items(pairs), rgb(0xffffff))
+}
+
+#[test]
+fn tide_signature_follows_the_key_not_the_slot() {
+    let draw = |key| Tide::new(map(&[(key, 5.)]).labels(false)).shapes(PaintMode::Flat, 240., 180.);
+    let a = draw("voice");
+    assert!(a.iter().any(|f| matches!(f, Figure::Line { .. })));
+    assert_eq!(a, draw("voice"));
+    assert_ne!(a, draw("ears"));
+    let pairs = [("voice", 3.), ("ears", 2.)];
+    let reversed = [pairs[1], pairs[0]];
+    for mode in PaintMode::ALL {
+        assert_eq!(
+            Tide::new(map(&pairs)).shapes(mode, 320., 160.),
+            Tide::new(map(&reversed)).shapes(mode, 320., 160.)
+        );
+    }
+}
+
+#[test]
+fn tide_crossing_opens_space_and_lands_on_the_exact_data() {
+    let a = Tide::new(map(&[("a", 3.), ("b", 1.)]));
+    let b = map(&[("b", 3.), ("a", 1.)]);
+    let draw = |t| Tide::new(b.clone()).from(a.sample(400., 160.), t);
+    let mid = draw(0.5).shapes(PaintMode::Flat, 400., 160.);
+    // The two very different sizes would both occupy the same 200pt rectangle
+    // if they simply interpolated. Keep their centres distinct during the pass.
+    let centres: Vec<_> = mid
+        .iter()
+        .filter_map(|f| match f {
+            Figure::Rect { x, y, w, h, .. } if *w > 100. && *h > 80. => {
+                Some((x + w / 2., y + h / 2.))
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(centres
+        .iter()
+        .any(|a| centres.iter().any(|b| (a.1 - b.1).abs() > 24.)));
+    assert_eq!(
+        draw(1.).shapes(PaintMode::Flat, 400., 160.),
+        Tide::new(b.clone()).shapes(PaintMode::Flat, 400., 160.)
+    );
+}
+
+#[test]
+fn tide_redirect_keeps_the_visible_frame_even_when_an_exit_reverses() {
+    let a = map(&[("a", 3.), ("b", 2.)]);
+    let b = map(&[("a", 1.), ("c", 5.)]);
+    let mut current = Tide::new(a.clone());
+    for next in [b.clone(), a.clone(), b, a] {
+        let start = current.sample(400., 200.);
+        let draw = |t| Tide::new(next.clone()).from(start.clone(), t);
+        assert_eq!(
+            draw(0.).shapes(PaintMode::Flat, 400., 200.),
+            current.shapes(PaintMode::Flat, 400., 200.)
+        );
+        current = draw(0.37);
+        for f in current.shapes(PaintMode::Flat, 400., 200.) {
+            for (x, y) in corners(&f) {
+                assert!((0.0..=400.).contains(&x) && (0.0..=200.).contains(&y));
+            }
+        }
+    }
+}
+
 #[test]
 fn a_keys_tile_does_not_depend_on_the_order_the_items_arrive_in() {
     let a = items(&[

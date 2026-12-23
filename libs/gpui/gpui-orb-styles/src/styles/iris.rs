@@ -19,7 +19,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "iris",
     label: "Iris",
     name: "Iris",
-    note: "a lens aperture lit from within: nine blades around a banked ember, a machined bezel, its fire walking the blades and running the fibres",
+    note: "a lens aperture lit from within: nine blades around a banked ember, a machined bezel, its fire walking the blades and running the fibers",
     provenance: Provenance::Vulpine,
     labs: false,
     frag: include_str!("iris.wgsl"),
@@ -78,6 +78,9 @@ pub static STYLE: OrbStyle = OrbStyle {
         // wraps it, and a voice only quickens it).
         ParamDef::new("fire", "Ember", 0.0, 1.0, 0.01, 0.0),
         ParamDef::rate("fire_t", "Ember drift", 0.0, 3.0, 0.01, 0.0),
+        ParamDef::new("ret_work", "Tool search", 0.0, 1.0, 0.01, 0.0),
+        ParamDef::new("ret_range", "Result lamps", 0.0, 3.0, 1.0, 0.0),
+        ParamDef::new("ret_pull", "Result sweep", 0.0, 1.0, 0.01, 0.0),
     ],
     colors: &[
         // The Glyph's `steady` mood: the light and the ember. The field (the bezel and the blades' dark) is the ember

@@ -227,7 +227,7 @@ impl Params {
             opacity: (super::finite(opacity) * l.opacity * ring.strength).clamp(0.0, 1.0),
             clips,
             radius: ring.corner(),
-            ring: [ring.width, ring.time, 0.0, 0.0],
+            ring: [ring.width, ring.time, ring.substrate(), 0.0],
             sheet: [
                 ring.sheet.origin[0],
                 ring.sheet.origin[1],

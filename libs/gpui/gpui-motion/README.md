@@ -12,8 +12,16 @@ repeating `with_animation` asks for a frame every frame, moving or not:
 animation frame unconditionally. This crate keeps the maths and drops that defect: the stepper asks for a frame only
 while something moves.
 
+`pointer::GhostPointer` is a visual guide, not an input device. Resolve a measured box with
+`TargetKind::aim`, then `go` or `batch` on the host's monotonic clock. `sample` returns the tip, wake,
+destination index, pulse and phase. Retargeting starts at the current tip; `fail` stops the tour there.
+Only `Wake::Frame` needs continuous frames. `Wake::At` schedules one redraw at the absolute expiry time.
+Reduced motion skips travel and pulse. See `NOTICE.txt` for the Apache-2.0 timing source.
+
 | module | what |
 |---|---|
+| `text_fx::Karaoke<T>` | A seekable word track. `at(position)` locates one filling word, a gap or the end. `T` can be byte ranges, so the window keeps its shaped text and links. The GPUI side lives in `vulpine_gpui_components::aura::CaptionInk`. |
+| `rated::frame_is_due` | A deadline cap for sampled clocks. It carries a small overrun into the next interval and drops missed frames rather than catching up in a burst. |
 | `Spring`, `SpringConfig` | the damped spring `m x'' + c x' + k x = 0` in closed form: under-damped (a decaying cosine), critically damped (within 1e-6 of ζ = 1), over-damped (two decaying exponentials). A value at any time is one evaluation: no Euler steps, no substeps, the same curve at 60 Hz, at 120 Hz or after a stall. `retarget` starts a new segment at the current value with the current velocity, so neither jumps. Presets `DEFAULT` (170/26), `GENTLE`, `WOBBLY`, `STIFF` and `SNAPPY` (900/36), or `from_response(period, damping_ratio)` |
 | `Easing` | the CSS set: `linear`, `ease`, `ease-in`, `ease-out`, `ease-in-out`, `cubic-bezier(x1, y1, x2, y2)` (WebKit's Newton-then-bisection solver), `steps(n, jump-start / jump-end / jump-none / jump-both)`, `step-start`, `step-end`; `css()` gives the text back. `easing::smoothstep(e0, e1, x)` (and `smoothstep_f64`) is GLSL's smoothstep written as its formula, reversed edges kept: the one copy every library's Rust calls |
 | `Tween`, `Keyframes`, `Stop`, `Repeat` | time-based motion: one eased segment, or stops over a duration with a per-segment easing, a delay and a repeat count (`Forever` for a spinner, which moves the whole time by design) |
@@ -29,6 +37,7 @@ while something moves.
 | `trace::Trace` | a motion as a golden time/value table (after ginga, MIT, `LICENSE-ginga`): `Trace::of(&motion, from, step)` rows to the first settled one (at most 2,000), printed as `ms value ... settled`; `Traceable` is open (Spring, Tween, Keyframes, Presence, Glide and Throw implement it) |
 | `coast::Coast` | throw-to-glide (after ginga): `QUICK` (0.1 s) and `SLOW` (0.5 s); `rest(from, v)` in closed form; `release` glides free, `release_to_nearest` and `release_within` hand over to a `Spring` with the same speed, so the release never jolts |
 | `flight::Flight` | a shared element's flight (after fibo, MIT, `LICENSE-fibo`): from the seat it was drawn in to its new one (exact at both ends), its chrome only in the air, the landing seat coming up as it lands and one glow; `turn` mid-flight starts from where it is; Reduce Motion lands at once; `needs_frame` false once landed. `vulpine_gpui_charts::seats` records the seats |
+| `feed_overlay::FeedOverlay` | marks over a video feed from a sidecar of tracks. `TrackSheet::parse` reads `feed-tracks 1` (plain lines, documented in the module); `marks(at, fit, area, reveal)` answers boxes with closing brackets, trails, dashed last-known boxes and callout's tags at the shown frame's own `pts`, so nothing drifts off the picture; `FeedFit` maps the clip into a tile and back; `pick` finds the thing under a press; `needs_frame` is false while paused and once a lost track has faded; `ruler` and `odometer` are the telemetry strip. It detects nothing |
 | `no_alloc` (the test) | a counting global allocator over every per-frame read above (after ginga): 10,000 frames, 0 allocations |
 | `wgsl` | the WGSL every library's shaders share, text a shader puts in front of its own since WGSL has no include: `NOISE` is the integer hash (`pcg`, `hash_word`, `hash_unit`, `hash_u2`, `hash`, `hash1`, `hash3`, `hash22`, the same bits on every GPU, the CPU twin `vulpine_gpui_orb_styles::hash`) and `EASE` is `sstep`, the WGSL smoothstep as its formula. Neither binds anything. Here because every crate with a shader already depends on vulpine-gpui-motion, the orb styles' browser build included |
 | `system_prefers_reduced_motion()` | feature `macos`: NSWorkspace's `accessibilityDisplayShouldReduceMotion`, read through the Objective-C runtime (no crate added) |
@@ -67,7 +76,7 @@ match stepper.next_wake() {
 ```
 
 In GPUI that is one `window.request_animation_frame()` per frame while `needs_frame()` is true, and none after. Wiring
-it into a GPUI view, and measuring the idle footprint of one animated card, belongs to, which build on the kit.
+it into a GPUI view is the job of the crates that build on this one, such as vulpine-gpui-components.
 
 ## The idle proof
 
@@ -78,8 +87,8 @@ ticks it asked for **0 frames and 0 timers**, so the run passed.
 
 ## Build and test
 
-A detached crate (an empty `[workspace]` table, its own `Cargo.lock`, edition 2024, no dependencies; the root
-workspace excludes it). It is not `no_std`. The closed forms need `exp`, `sin` and `cos`,
+A member of the library workspace, whose root (`libs/gpui/gpui-library`) holds the one `Cargo.lock`; edition 2024, no
+dependencies. It is not `no_std`. The closed forms need `exp`, `sin` and `cos`,
 which `core` lacks without a libm dependency.
 
 ```
@@ -102,7 +111,8 @@ cargo run --release --manifest-path libs/gpui/gpui-motion/Cargo.toml --example i
 
 ## License
 
-MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`). Code ported from other projects keeps its notice beside the crate
+MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`), and Apache-2.0 alone for the water, the koi and the ghost pointer
+(`NOTICE.txt` names the files and their sources). Code ported from other projects keeps its notice beside the crate
 (`LICENSE-audio-borealis`, `LICENSE-audio-viz`, `LICENSE-distortion-waves`, `LICENSE-earwig`, `LICENSE-fibo`,
-`LICENSE-ginga`, `LICENSE-liquid-gooey`, `LICENSE-takumi-motion`, `LICENSE-tellur`, `LICENSE-voice-glow`,
-`LICENSE-voice-ring`).
+`LICENSE-ginga`, `LICENSE-koi-no-yume`, `LICENSE-liquid-gooey`, `LICENSE-siriwave`, `LICENSE-takumi-motion`,
+`LICENSE-tellur`, `LICENSE-voice-glow`, `LICENSE-voice-ring`).

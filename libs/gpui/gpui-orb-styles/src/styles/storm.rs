@@ -1,4 +1,4 @@
-//! SHDR-17 (orbkit, MIT): a grainy many-coloured storm with band shear and lightning. Ported from orbkit's `orbs/orbs/shdr-17.tsx` (GLSL ES 1.0 to WGSL); the
+//! SHDR-17 (orbkit, MIT): a grainy many-colored storm with band shear and lightning. Ported from orbkit's `orbs/orbs/shdr-17.tsx` (GLSL ES 1.0 to WGSL); the
 //! MIT notice is `libs/gpui/gpui-orb-styles/LICENSE-orbkit`.
 
 use crate::OrbState::{Idle, Listening, Speaking, Thinking};
@@ -8,7 +8,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "storm",
     label: "Storm",
     name: "Storm",
-    note: "a grainy many-coloured storm with band shear and lightning",
+    note: "a grainy many-colored storm with band shear and lightning",
     provenance: Provenance::Orbkit("shdr-17"),
     labs: false,
     frag: include_str!("storm.wgsl"),

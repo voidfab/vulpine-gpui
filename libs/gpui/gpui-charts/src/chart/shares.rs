@@ -1,8 +1,6 @@
-//! Parts of a whole as one bar of small square cells, after a disk scanner's capacity bar in a design video in a
-//! private inspiration folder (re-derived from watching it; nothing copied). Each part fills its share of the bar in
-//! its own hue, its cells lit at a few levels a fixed hash picks, so the texture reads as grain and holds still at
-//! rest; the space no part holds is the bar's faint empty grid. Three motions, each a share the caller eases (a card's
-//! cue):
+//! Parts of a whole as one bar of small square cells. Each part fills its share of the bar in its own hue, its cells
+//! lit at a few levels a fixed hash picks, so the texture reads as grain and holds still at rest; the space no part
+//! holds is the bar's faint empty grid. Three motions, each a share the caller eases (a card's cue):
 //!
 //! - [`Shares::reveal`]: the scan. The parts appear from the left behind a front of bright cells.
 //! - [`Shares::focus`]: one part keeps its light, the others dim to [`DIM`].
@@ -431,6 +429,7 @@ impl Chart for Shares {
         }
         let mut lit = Vec::new();
         let mut bright = Vec::new();
+        let mut reflections = Vec::new();
         for c in grid(w, h) {
             let (cx, cy) = (c.x + c.side / 2.0, c.y + c.side / 2.0);
             let mark = |color: Rgba| {
@@ -467,6 +466,16 @@ impl Chart for Shares {
                     }
                     let column = ((cx - s.x0) / PITCH).floor().max(0.0) as u32;
                     let v = level(seed(&s.key), column, c.row as u32) * self.light_of(&s.key);
+                    if look == PaintMode::Flat {
+                        reflections.push(Figure::Rect {
+                            x: c.x + 0.5,
+                            y: c.y + 0.5,
+                            w: c.side - 1.,
+                            h: 1.,
+                            color: with_alpha(mix(s.color, self.edge, 0.74), v * 0.85),
+                            radius: 0.5,
+                        });
+                    }
                     if look == PaintMode::Dither {
                         // One bit: the hue at full light, or the empty grid.
                         if v > bayer(c.column, c.row) {
@@ -506,6 +515,7 @@ impl Chart for Shares {
             }
         }
         out.extend(lit);
+        out.extend(reflections);
         // The front: a soft band of light behind its bright columns.
         if let Some(f) = front
             && f > 0.0
@@ -520,6 +530,18 @@ impl Chart for Shares {
                 color: with_alpha(self.edge, 0.16),
                 radius: 2.0,
             });
+            if look == PaintMode::Flat && bar_h > 2. {
+                for (width, opacity) in [(7., 0.16), (3., 0.46), (1., 0.95)] {
+                    if f >= width * 0.5 && f + width * 0.5 <= w {
+                        out.push(Figure::Line {
+                            points: vec![(f, top + 1.), (f, top + bar_h - 1.)],
+                            color: with_alpha(self.edge, opacity),
+                            width,
+                            dashed: false,
+                        });
+                    }
+                }
+            }
         }
         out.extend(bright);
         for s in self.sparks(w, h) {

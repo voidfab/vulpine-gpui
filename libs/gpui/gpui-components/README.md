@@ -19,8 +19,8 @@ pop-out windows build on this crate.
 | `elements` | the kit's labeled elements: `button` (gpui-kit's Button, named), `toolbar`, `list`, `list_row`, `card` (a `Region` panel shell for a card), `card_row` (styled, role and name still to give) and `status` (a stable name, the reading as its value) |
 | `gallery` | the kit gallery's view; its Gateway status reads a `gallery::Link` the app wires in (`None` reads "offline"); `examples/kit-gallery.rs` puts it in a window and the native gate draws it headless |
 | `checklist`, `steps` | the setup widgets: a checklist row (a state chip, a name, plain words, one fix button, a closed detail) and a grouped list under a "9 of 12 ready" summary (a note counts as ready); a step rail (done, current, waiting, blocked; only reached steps take a press or the keyboard) and a progress bar (bytes in words, a still pattern while the size is unknown, a resumed mark), eased only while its reading changes, snapped under reduced motion, 0 frames at rest. `checklist::gallery` is `kit-gallery --setup`; `libs/gpui/gpui-components/tests/setup_kit_gate.rs` holds it against `libs/gpui/gpui-components/tests/visual/kit-setup/metal-darwin` |
-| `settings_group` | a settings page's rows: a `Group` of `Row`s in the caller's order, every row a `Role::Group` named by its label holding its control: tiles with pictures (a `Role::RadioGroup`, each choice a `Role::RadioButton`), color swatches, a strip (`segmented`), a stepped level of lit cells (`Role::Slider` with Less and More buttons), a switch, a reading (`Role::Label`) and a row of buttons (`Role::Toolbar`; one not offered says why); a Labs choice carries a tag and a worn one a dashed edge (`dashed`). `check` refuses an unlabelled row or a repeated key, `outline` is what the group publishes. Keys, words, colors and the caller's `RenderImage`s in, one `OnSet` callback out; 0 frames at rest.
-| `hex_transition`, `hex_grit` | the two-layer hex transition: `Transition` (one clock run either way, so a reveal and a hide are one machine, reversible mid-flight; named `Ease`s; Reduce Motion as a 120 ms crossfade), `Plan` (any `vulpine_gpui_surface::hex_disperse` order over a pane's cells), `CellCover` (per-cell `Stage`s lattice, hatch, lock, in; the incoming content's row bricks) and `paint` (two `Layer`s, clipped to the pane); `hex_grit` the plain and grit looks, the ember and industrial palettes, the triangle batch and every boundary and bezel effect.
+| `settings_group` | a settings page's rows: a `Group` of `Row`s in the caller's order, every row a `Role::Group` named by its label holding its control: tiles with pictures (a `Role::RadioGroup`, each choice a `Role::RadioButton`), color swatches, a strip (`segmented`), a stepped level of lit cells (`Role::Slider` with Less and More buttons), a switch, a reading (`Role::Label`) and a row of buttons (`Role::Toolbar`; one not offered says why); a Labs choice carries a tag and a worn one a dashed edge (`dashed`). `check` refuses an unlabelled row or a repeated key, `outline` is what the group publishes. Keys, words, colors and the caller's `RenderImage`s in, one `OnSet` callback out; 0 frames at rest. |
+| `hex_transition`, `hex_grit` | the two-layer hex transition: `Transition` (one clock run either way, so a reveal and a hide are one machine, reversible mid-flight; named `Ease`s; Reduce Motion as a 120 ms crossfade), `Plan` (any `vulpine_gpui_surface::hex_disperse` order over a pane's cells), `CellCover` (per-cell `Stage`s lattice, hatch, lock, in; the incoming content's row bricks) and `paint` (two `Layer`s, clipped to the pane); `hex_grit` the plain and grit looks, the ember and industrial palettes, the triangle batch and every boundary and bezel effect. |
 | `dashed` | a dashed border that shows at card sizes: `dashed::frame(radius, ink, Dash::CSS)`, a canvas over its `relative()` parent that strokes the rounded outline 3 px on, 3 px off, the gap evened so a whole number of dashes goes round. GPUI's own `border_dashed` is 2 px on, 1 px off for a 1 px border and reads as a solid line on a 32 px tile. `dashed::probe` is the gate's pixel check that a border is dashed |
 | `view3d` (behind its own Cargo feature; `surface3d` is the engine's name) | a 3D view in one call: wgpu on GPUI's own device, presented into a CAMetalLayer on gpui-fast's composition surface, top-anchored, frames woken by the scene; clipped to a scrolled region and `view3d::chart`, a forecast, heatmap or plot drawn by one fragment shader, one pipeline per device; `surface3d::glyphs`, the terminal look as a post-pass on any scene; `surface3d::lattice`, the model's work as a lattice at half resolution; `surface3d::input`, the pointer straight to a scene with no GPUI redraw, and `view3d::labels`, words drawn into a scene's own frame; `surface3d::dotmatrix`, dot-matrix and LED boards (LED cells with a halo, grids snapped to whole device pixels so they never twinkle, the boards' builders: sparkline, bars, heat, level history, a shuffled gauge, a 5 x 7 dot font, identity glyphs, and a one-bit menu-bar readout) and vulpine-gpui-charts' `chart::Dots`, a chart drawn as round LEDs (see below) |
 | `gpu_view` | Metal content inside GPUI's frame: `GpuView::register(window, content)` once, then `gpu_view(&view, Arc::new(snapshot))` as an element. The content draws once per change into the view's own texture; every frame the window draws composites it where the element sits, clipped, scrolled and covered like any element. `view3d::chart_frame::ChartContent` is the chart's program as such a content (see below) |
@@ -48,6 +48,42 @@ own. Each of those crates' READMEs describes its modules: the thinking lattice a
 vulpine-gpui-scene3d-scenes', the terminal, dither, palette, HDR and pixel looks vulpine-gpui-looks', touch input and
 the profile mode vulpine-gpui-surface's.
 
+## Sourced figures
+
+`figure::render(&spec, width)` validates an inline `FigureSpec` and returns one `TextFigure` for both a terminal and a
+native view. For example:
+
+```json
+{"kind":"forecast","title":"Orders","source":"Sample data","data":[{"label":"Mon","measured":12},{"label":"Tue","measured":9,"projected":4}],"options":{"width":20}}
+```
+
+Every figure has a nonblank `source`. It is an attribution, not an authenticity check. An `Illustrative` or `Sample`
+prefix (case insensitive) keeps **SAMPLE DATA** on the figure from the first frame. Optional `title`, `intent` and
+`label` introduce the reading; they cannot replace its values or source. `validate(&spec)` checks the full-size case.
+
+- `funnel`: rows of `label` and integer `value` (also accepted under `steps`), starting positive and never growing.
+  Bars use eighths of a cell and `options.width` defaults to 30. A zero denominator reads `n/a`.
+- `forecast`: nonnegative `measured` and optional additional `projected` per `label`, on one scale (`options.max`
+  or the largest total; width defaults to 36). A row's optional `text` is its caption, not the accessible amounts.
+- `sparkline`: one `label` and `values` array. Interior `null` means a gap. The two endpoints are printed.
+- `heatmap`: rectangular rows of numbers in 0..=1. `options.rowLabels` names every row, `colLabels` is a heading
+  string, `cellWidth` is 1 or 2 (default 2). Zero is blank. All the numbers remain in the accessible reading.
+
+This subset accepts up to 16 data rows, 24 cells per row label and 80 columns. It accepts printable ASCII, visible
+Latin-1 and a few common punctuation marks, not controls, combining marks or wide text. A narrower host gets shorter
+bars or `FigureError::Width`, never clipped values. `lines()` returns the settled rows with implicit trailing blanks,
+`body()` joins them, `text()` adds title and source outside the grid. Use `label()` as the accessible value of a
+stably named image, and show `source()` alongside a view that draws only the rows.
+
+Cache the grid until input or width changes. `frame(elapsed_ms, reduced)` returns rows and `next_ms`, an absolute
+millisecond offset from the same start. At `None`, stop scheduling. `delays_ms()` borrows one start delay per cell
+in row-major order; `arrive(&grid)` copies it. The quadratic ease-out uses 40 ms ticks, with `░` and `▒` previews
+before solid blocks land. `duration_ms()` includes those steps, at most 600 ms. Reduced motion settles immediately.
+For a moving mark, build one `CellLight` per sample and call `packet(route, fractional_index)` for each path.
+Read `glyph` for block shading or `spark` for ASCII marks beside data. Crossings keep the strongest light.
+The host supplies time (`LIVE_STEP_MS` is 120 ms) and owns the wake. Showcase samples the title packet
+on existing arrival ticks only. No window, file loader, exporter, live diagram loop or font is part of the module.
+
 ## The labeled-node rule
 
 GPUI publishes an accessibility node for an element with an `.id(...)` and a `.role(...)`; `.aria_label(...)` names it.
@@ -69,7 +105,7 @@ announcing a control also makes it reachable by keyboard.
 ## The pins
 
 gpui-kit's component crate, `gpui-component` 0.10.0 (Longbridge; `libs/gpui/gpui-components/Cargo.toml`), on its
-`gpui-fast` feature, with `gpui-fast` `0.1.17` (`vulpine-0.1.17-6`) as `gpui` and `gpui-fast-platform` `0.1.17` for the
+`gpui-fast` feature, with `gpui-fast` `0.1.17` (`vulpine-0.1.17-9`) as `gpui` and `gpui-fast-platform` `0.1.17` for the
 window, both from the voidfab/gpui-fast fork (below). All Apache-2.0. A crate literally named `gpui-kit` also exists:
 the facade that re-exports GPUI, gpui-base, gpui-component and the assets behind one dependency. The kit depends on
 gpui-component directly, because the facade also links gpui-pre-platform and turns on the platform's
@@ -235,6 +271,13 @@ their notifies are drawn.
 
 ## Paths that move and the focus trail
 
+- `pen` (feature `path-motion`) fits an illustration to speech. Build a `DrawingScore` from ordered
+  `SpokenBeat { say, marks }` values. Feed `advance` the known line timings and **played** seconds,
+  not elapsed time since synthesis. Replace an open line with its measured bounds as they arrive.
+  `paint` clips the result to the canvas; `paint_scaled` fits a fixed design without changing its pace.
+  `interrupt` parks the contour without its tip; `settle` gives the complete still. The host owns
+  caption layout, accessible text and any wakeups. See Showcase → Paths → By phrase for a scripted clock.
+  Scheduler adapted from OpenClicky, MIT (see `LICENSE-openclicky.txt`).
 - `path_motion` (feature `path-motion`): vulpine-gpui-motion's morphs (`thinking_mark`, `wavy_bar`) and write-on
   (`written`) painted as GPUI paths. Each canvas asks for the next frame only while its host says it moves (thinking, a
   write under way, a busy bar) and never under Reduce Motion. `libs/gpui/gpui-components/tests/path_motion_gate.rs`
@@ -498,6 +541,21 @@ does):
 
 The macOS graph is unchanged: the same packages and features, and the library's `Cargo.lock` still checks `--locked`.
 
+## Interactive diagrams
+
+Feature `diagram` exposes `diagram::DiagramView::from_mermaid(source, &look)` for small application-authored
+flowcharts, agent flows, architecture maps and entity relationships. Supply presentation tokens in `DiagramLook`.
+`nodes()` yields stable scene indices and names. `with_details` binds a connection list to each index; `on_item`
+receives the role and index when the person selects or deselects a node. Put the view in a GPUI entity. Reuse it
+across `fit` calls, checking `fits` at the available width before replacing a table. Selection and theme changes
+repaint the existing layout. There is no animation clock.
+
+`item_at` takes scene coordinates, not window pixels. `text_fallback` uses limu-ascii's cell metrics, not scaled
+screen geometry. On `Unsupported`, preserve the original text or table rather than approximate the graph. Do not
+feed the parser untrusted source. Conversation builds its own source with generated ids and checked labels.
+The optional dependencies are renderer-neutral; this kit paints the scene through gpui-fast, including its
+native text system. See `LICENSE-limu.txt` for the MIT grants from Firede and kepano.
+
 ## Build and test
 
 A member of the GPUI library workspace (`libs/gpui/gpui-library`: its one `Cargo.lock` and `[patch]`), edition 2024.
@@ -524,7 +582,11 @@ variables.
 
 ## License
 
-MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`), and Apache-2.0 alone for the knob (`src/knob.rs`;
-`LICENSE-meliora`). Code ported from other projects keeps its notice beside the crate (`LICENSE-distortion-waves`,
-`LICENSE-earwig`, `LICENSE-legend-spark`, `LICENSE-liquid-gooey`, `LICENSE-meliora`, `LICENSE-neko`,
-`LICENSE-tessel-editor`, `LICENSE-elyterminal`).
+MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`), and Apache-2.0 alone for the knob and the spectrum
+(`src/knob.rs`, `src/spectrum.rs`; `LICENSE-meliora`). Code ported from other projects keeps its notice beside the crate
+(`LICENSE-distortion-waves`, `LICENSE-earwig`, `LICENSE-elyterminal`, `LICENSE-glyph-kit.txt`, `LICENSE-legend-spark`,
+`LICENSE-limu.txt`, `LICENSE-liquid-gooey`, `LICENSE-meliora`, `LICENSE-neko`, `LICENSE-openclicky.txt`,
+`LICENSE-rama-rs`, `LICENSE-tessel-editor`, and `NOTICE` for Glasswork and quickLiquid, both MIT, in
+`src/frost_lens.wgsl`). The four text figures and their examples are ported from
+[glyph-kit](https://github.com/alextraykov/glyph-kit/tree/6f48bf394ad05e91f043f5f15559330775a4178b) (MIT, Copyright (c)
+2026 Alexander Traykov).

@@ -4,8 +4,8 @@ name = "vulpine-gpui-components"
 version = "0.1.0"
 edition = "2024"
 publish = false
-# src/knob.rs is ported from meliora (Apache-2.0): it stays Apache-2.0 under its own notice (LICENSE-meliora), so the
-# expression says AND Apache-2.0.
+# src/knob.rs and src/spectrum.rs are ported from meliora (Apache-2.0): they stay Apache-2.0 under their own notice
+# (LICENSE-meliora), so the expression says AND Apache-2.0.
 license = "(MIT OR Apache-2.0) AND Apache-2.0"
 workspace = "../gpui-library"
 description = "A native component kit for GPUI: theme tokens, accessible labeled nodes as a type, controls, tables, cards and 3D views"
@@ -47,6 +47,13 @@ name = "presence_gate"
 path = "tests/presence_gate.rs"
 required-features = ["presence", "gate-capture"]
 test = false
+
+[[test]]
+# The kit's two clocks on the real wall clock, in a process of their own (a held clock in another test would
+# stand in): a 300 ms stall moves the motion clock one 50 ms step and the age clock the whole 300 ms.
+name = "clocks"
+path = "tests/clocks.rs"
+required-features = ["presence"]
 
 [[test]]
 # Paths that move headless on Metal: the thinking mark, the wavy bar, a mark written on and the focus trail ask for
@@ -140,6 +147,15 @@ harness = false
 test = false
 
 [[test]]
+# zed-industries/gpui#367's probe: how late a foreground task runs while an `Animation::repeat()` draws uncapped, with
+# a resting phase as the control. A report, not a gate. Its own main (AppKit wants the main thread); one window
+# without focus; needs a display: run by name, as the native gate's live rows are.
+name = "foreground_stall"
+path = "tests/foreground_stall.rs"
+harness = false
+test = false
+
+[[test]]
 # The gallery launched in the background is an Accessory app from its first moment and its focus check reads the
 # frontmost pid, not NSApp.isActive (main thread, like window_policy).
 name = "gallery_focus"
@@ -195,6 +211,13 @@ required-features = ["view3d"]
 # Explicit float source evidence and a bounded, profile-aware compositor capture subject.
 name = "surface3d-color"
 path = "examples/surface3d-color.rs"
+required-features = ["view3d"]
+
+[[example]]
+# An HDR test pattern (encoded 0.5 to 4.0) in EdrEncoded, ExtendedSrgb and a divided byte row of one window,
+# with the layers' EDR flags, the screen's headroom and the pattern's half floats read back. Its own window only.
+name = "surface3d-edr-encoded"
+path = "examples/surface3d-edr-encoded.rs"
 required-features = ["view3d"]
 
 [[test]]
@@ -276,6 +299,36 @@ test = false
 name = "holo_gate"
 path = "tests/holo_gate.rs"
 required-features = ["holo", "gate-capture"]
+test = false
+
+[[test]]
+# A dot switch (`dot-switch`) headless: a switch opens at rest and asks no frame; a flip asks frames (never under a held
+# clock), is neither picture midway and lands on the on picture exactly; Reduce Motion lands it at once;
+# `dot_switch_stills` and `dot_switch_reel` (ignored, by name) write the stills and the today | new films' frames.
+# Nothing blessed.
+name = "dot_switch_gate"
+path = "tests/dot_switch_gate.rs"
+required-features = ["dot-switch", "gate-capture"]
+test = false
+
+[[test]]
+# State tiles (`state-tile`) headless: a tile opens settled and asks no frame; a change of state asks frames while its
+# move plays (never under a held clock) and rests on its settled picture; a working tile stops scanning once its state
+# is old; Reduce Motion draws the settled picture at once; `state_tile_stills` and `state_tile_reel` (ignored, by name)
+# write the stills and the today | new films' frames. Nothing blessed.
+name = "state_tile_gate"
+path = "tests/state_tile_gate.rs"
+required-features = ["state-tile", "gate-capture"]
+test = false
+
+[[test]]
+# A live plan card (`plan-run`) headless: a card that opens is drawn whole and a plan of waiting and done steps asks no
+# frame; a step under way asks its next frame (never under a held clock); a new sub-step opens the card taller, a
+# finished step folds it back to its first height; Reduce Motion lands each change at once; `plan_run_stills` and
+# `plan_run_reel` (ignored, by name) write the stills and the today | new films' frames. Nothing blessed.
+name = "plan_run_gate"
+path = "tests/plan_run_gate.rs"
+required-features = ["plan-run", "gate-capture"]
 test = false
 
 [[test]]
@@ -391,6 +444,13 @@ path = "examples/sharp_vectors_bench.rs"
 required-features = ["view3d"]
 
 [dependencies]
+# The painter in limu-gpui takes gpui-pre Window/App, not gpui-fast.
+# Share only the layout, hit testing and terminal backend with it.
+limu = { version = "=0.2.1", default-features = false, features = ["agentflow", "architecture", "flowchart", "er"], optional = true }
+limu-scene = { version = "=0.2.1", optional = true }
+limu-ascii = { version = "=0.2.1", optional = true }
+realfft = { version = "=3.5.0", optional = true }
+rtrb = { version = "=0.3.5", optional = true }
 # gpui-kit (crates.io: gpui-component, Longbridge) 0.10.0 on its `gpui-fast` feature: gpui-fast replays a reused
 # cached view's accessibility nodes (src/fast/a11y.rs), which gpui-pre drops. gpui is declared through gpui-fast, the
 # package the kit's `gpui-fast` feature draws with, so Cargo builds one copy of gpui::App for the windows.
@@ -407,7 +467,7 @@ raw-window-handle = "0.6"
 # `appkit`, the NSWindow behind a GPUI window (frame_mover's moves, edr's headroom read).
 vulpine-gpui-surface = { path = "../gpui-surface", features = ["appkit"] }
 # The looks layer: colors, the dither rules, the EDR math, LUTs and palettes always; the subtree effect with `effect`,
-# the post passes with `view3d`. Callers name vulpine_gpui_looks (the kit's re-exports ended, C3).
+# the post passes with `view3d`. Callers name vulpine_gpui_looks (the kit's re-exports ended).
 vulpine-gpui-looks = { path = "../gpui-looks" }
 # `image` itself (the version GPUI links, no codec) is always on: the `atlas::rekeyed` builds a RenderImage's frames.
 # The baselines' PNG codec and their sha256 are vulpine-gpui-gate's.
@@ -454,18 +514,18 @@ core-foundation = { version = "=0.10.1", optional = true }
 # dependencies (parking_lot 0.12, thiserror 2) are already in Cargo.lock.
 wgpu-profiler = { version = "=0.28.0", optional = true }
 
-# Script visuals' sandbox is the app edge's, and the shader host that asks it too.
+# The sandbox for script visuals, and the shader host that uses it, are the host app's.
 
-# The kit's native half by target, so libs/gpui/gpui-cards builds for wasm32-unknown-unknown as the Glyph links it (the
-# blockers 2 to 4). The macOS graph is unchanged: the same packages and features, the same Cargo.lock.
+# The kit's native half by target, so libs/gpui/gpui-cards builds for wasm32-unknown-unknown as the Glyph links it.
+# The macOS graph is unchanged: the same packages and features, the same Cargo.lock.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # `font-kit`: the macOS text system (without it nothing draws text).
 gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", features = ["font-kit"] }
-# The gateway client is the app edge's; the gallery's Gateway status reads a `gallery::Link` the app wires in.
+# The gateway client is the host app's; the gallery's Gateway status reads a `gallery::Link` the app wires in.
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 # Single-threaded on wasm: the default `multithreaded` reaches only gpui-fast-web, where it wants wasm atomics and a
-# nightly build-std (the blocker 1). Declared apart from the native one, so the lock (and every window's) keeps
+# nightly build-std. Declared apart from the native one, so the lock (and every window's) keeps
 # wasm_thread and nothing changes for a native build.
 gpui_platform = { package = "gpui-fast-platform", version = "=0.1.17", default-features = false }
 
@@ -503,6 +563,7 @@ block2 = "=0.6.2"
 gpui_apple = { package = "gpui-fast-apple", version = "=0.1.17", features = ["font-kit"] }
 
 [features]
+diagram = ["dep:limu", "dep:limu-scene", "dep:limu-ascii"]
 # `vulpine_gpui_components::view3d` (`surface3d`), a 3D view in one call (wgpu on GPUI's own MTLDevice, presented into a
 # CAMetalLayer on gpui-fast's composition surface, frames woken by the scene).
 view3d = [
@@ -543,8 +604,12 @@ transition = ["dep:vulpine-gpui-motion", "vulpine-gpui-motion/macos"]
 # A dropdown's menu can be frosted glass (vulpine-gpui-surface's backdrop blur, which needs the pinned voidfab/gpui-fast
 # backdrop-blur commit, vulpine-0.1.17-3 or later: a window on an older pin leaves this off).
 frost = ["vulpine-gpui-surface/backdrop-blur"]
-# Vulpine-gpui-surface's one-physical-pixel hairlines and the system's look for glass panels. Plain forwards (after the
-# C3): the kit re-exports neither module; callers name vulpine_gpui_surface's own.
+# In-flow WGSL over a host's own image. No surface3d view, producer or second device.
+frost-lens = ["frost", "program-frame"]
+program-frame = ["wgpu/naga-ir"]
+pill-card = ["program-frame", "dep:vulpine-gpui-motion"]
+# Vulpine-gpui-surface's one-physical-pixel hairlines and the system's look for glass panels. Plain
+# forwards: the kit re-exports neither module; callers name vulpine_gpui_surface's own.
 hairline = ["vulpine-gpui-surface/hairline"]
 system-look = ["vulpine-gpui-surface/system-look"]
 # `vulpine_gpui_components::continuous` draws superellipse (continuous) corners through gpui-fast's corner smoothing
@@ -569,6 +634,7 @@ goo = ["dep:vulpine-gpui-motion"]
 path-motion = ["dep:vulpine-gpui-motion"]
 # `vulpine_gpui_components::wave_band`, the activity wave (vulpine-gpui-motion's spring, tick and ballistics).
 wave-band = ["dep:vulpine-gpui-motion"]
+spectrum = ["dep:rtrb", "dep:realfft"]
 # `vulpine_gpui_components::aura`, the listening glow (vulpine-gpui-looks' aura on the in-frame painter, driven by
 # vulpine-gpui-motion's voice_env).
 aura = ["dep:vulpine-gpui-motion"]
@@ -579,6 +645,9 @@ lattice-dots = []
 # painter's own pass from a copy of the page left and the page come to), after distortion-waves (MIT,
 # LICENSE-distortion-waves).
 wave-stage = ["dep:vulpine-gpui-motion"]
+# `vulpine_gpui_components::perspective_image`, a picture through a homography at an opacity and a softness level
+# (vulpine-gpui-motion's `layer_tilt::Homography` and `blur_mix`).
+perspective-image = ["dep:vulpine-gpui-motion"]
 # `vulpine_gpui_components::presence` animates (enter and exit of the dropdown's menu and the confirm card, the table
 # rows' 150 ms hover fade) on vulpine-gpui-motion's `presence`; without it each lands at once. The Admin turns it on.
 presence = ["dep:vulpine-gpui-motion"]
@@ -588,6 +657,15 @@ dust = ["presence"]
 # `vulpine_gpui_components::holo`, a card washed in light when its state changes (vulpine-gpui-motion's `holo`, on the
 # fades' clock, so `presence` too).
 holo = ["presence"]
+# `vulpine_gpui_components::plan_run`, a live plan card (vulpine-gpui-motion's `plan_run`, on the fades' clock, so
+# `presence` too).
+plan-run = ["presence"]
+# `vulpine_gpui_components::dot_switch`, a switch whose glyph of square dots scatters and gathers as the other state's
+# (vulpine-gpui-motion's `dot_flip`, on the fades' clock, so `presence` too).
+dot-switch = ["presence"]
+# `vulpine_gpui_components::state_tile`, a raised key whose face of dots says a state in its own ink (vulpine-gpui-motion's
+# `state_face`, on the fades' clock, so `presence` too).
+state-tile = ["presence"]
 # A script visual's 3D scene in a view, `view3d::prims` (3D primitives with an orbit camera) and the `Motion` a script
 # picture shares. The visual.v1 shader host (`shadertoy`, a model's Shadertoy-style GLSL fragment shader) is the app
 # edge's (beside vulpine's compiler); its naga module input is `view3d`'s `wgpu/naga-ir`. The kit links no compiler.
@@ -629,5 +707,10 @@ vulpine-gpui-mac-shell = { path = "../gpui-mac-shell" }
 # The chart cost test's sha256 of a capture (src/view3d/chart_cost_tests.rs), at the gate's version (no new package).
 sha2 = "=0.10.9"
 # The upscale tests wait on a validation scope; the lib itself no longer blocks on one (the shader host that did is the
-# app edge's), so the kit links pollster for its tests only.
+# host app's), so the kit links pollster for its tests only.
 pollster = "=0.4.0"
+
+# cargo-shear's triage: each entry below is intended, with its reason.
+[package.metadata.cargo-shear]
+# A trybuild case: tests/labeled_rule.rs compiles tests/ui/card_row_labeled.rs on its own.
+ignored-paths = ["tests/ui/*.rs"]

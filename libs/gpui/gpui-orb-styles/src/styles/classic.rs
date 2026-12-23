@@ -7,7 +7,7 @@
 //! (`voice`), thinking's `furl` and speaking's `say`: a voice pleats the plate and never lifts its light, and thinking
 //! ticks one ridge round the fan. The web disc's params (the petal offsets, the volumes, `listen`, `energy`, `open`)
 //! stay in the schema, pinned by the drive, for a host that reads them. The looks it had are kept in src/fixtures
-//! (classic_signal_before_quiet, classic_before_fold).
+//! (classic_signal_before_quiet, classic_before_fold, classic_before_polish).
 
 use crate::OrbState::{Idle, Listening, Speaking, Thinking};
 use crate::{ColorDef, OrbStyle, ParamDef, Provenance, StatePreset};

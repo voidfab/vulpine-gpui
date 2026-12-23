@@ -1,4 +1,5 @@
 use super::*;
+use crate::chart::fx;
 use vulpine_gpui_components::theme::rgb;
 use vulpine_gpui_surface::hex::Orientation;
 
@@ -124,12 +125,16 @@ fn ascii_writes_denser_glyphs_for_brighter_cells_and_a_grain_only_when_asked() {
 fn pixels_step_each_hexagon_on_the_pixel_grid() {
     let paint = comb(1.0).paint(PaintMode::Pixel, 160.0, 120.0);
     assert!(paint.shapes.len() > 37 * 2);
+    let grid = look::Cells::square(look::PIXEL, 160.0, 120.0);
     for s in &paint.shapes {
         let Figure::Rect { x, y, .. } = s else {
             panic!("a pixel is a rect: {s:?}")
         };
         assert_eq!(
-            ((x / look::PIXEL).fract(), (y / look::PIXEL).fract()),
+            (
+                ((x - grid.x0) / look::PIXEL).fract(),
+                ((y - grid.y0) / look::PIXEL).fract()
+            ),
             (0.0, 0.0)
         );
     }

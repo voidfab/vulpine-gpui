@@ -1,12 +1,10 @@
-//! flare: a ghost-ray lens flare baked to a sprite from a lens prescription, after flaresim_ae (MIT; Copyright (c) 2026
-//! Eamonn Nugent, Steve Watts Kennedy and ken-eizo; notices `libs/gpui/gpui-looks/LICENSE-flaresim`). Written from
-//! standard optics, not translated: the prescription format, the ghost-pair walk (forward to the second surface, back
-//! to the first, forward to the sensor) and the bilinear 2 x 2 splat are flaresim's ideas; no After Effects host code,
-//! no CUDA, no catalog picker.
+//! flare: a ghost-ray lens flare baked to a sprite from a lens prescription, written from standard optics. A ghost is
+//! light that two surfaces reflect: forward to the second, back to the first, forward to the sensor.
 //!
 //! - [`Lens`]: the plain-text `.lens` prescription (a row per surface: radius, thickness, index, Abbe number,
-//!   semi-aperture, coating; `stop` in the radius column marks the aperture stop; radius 0 is flat). Three of the
-//!   catalog's prescriptions ship with the crate ([`LENSES`]).
+//!   semi-aperture, coating; `stop` in the radius column marks the aperture stop; radius 0 is flat). The `.lens` text
+//!   format is FlareSim's (<https://github.com/LocalStarlight/flaresim_nuke>); no code or data is taken from it. Three
+//!   prescriptions typed from patents ship with the crate ([`LENSES`]).
 //! - [`trace_ghost`]: one ray of one wavelength through one ghost pair: Snell's law at every surface, the two
 //!   reflections weighted by Fresnel with a single-layer quarter-wave coating (MgF2 at 550 nm) where the row says
 //!   coated, the other surfaces' transmission, the index at the wavelength from the glass's index and Abbe number.
@@ -21,12 +19,15 @@
 
 use std::f32::consts::PI;
 
-/// The catalog prescriptions the crate carries: (file name, text). A Tessar (4 elements), a Sonnar (6) and a fast
-/// Nikkor (7), copied from flaresim's upstream catalog.
+/// The prescriptions the crate carries: (id, text). A lens of the Tessar type (4 elements; US patent
+/// 1,849,681), of the Sonnar type (6; US 1,998,704) and a fast one of the Nikkor type (7; US 4,621,909). The radii,
+/// thicknesses and glasses are the patents'; the semi-apertures, the back focus, the Sonnar's stop and the coating
+/// column are our own
+/// estimates (`flare/lenses.py` works them out and writes the files).
 pub const LENSES: [(&str, &str); 3] = [
     (
-        "tessar-100mm-f4.5",
-        include_str!("flare/tessar-100mm-f4.5.lens"),
+        "tessar-100mm-f5.6",
+        include_str!("flare/tessar-100mm-f5.6.lens"),
     ),
     (
         "sonnar-100mm-f2",

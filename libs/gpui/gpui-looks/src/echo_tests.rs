@@ -571,3 +571,43 @@ fn prism_comes_to_rest_after_the_voice_stops() {
     );
     assert!(drive.at_rest());
 }
+
+/// Two points are the same to within rounding.
+fn near(a: [f32; 2], b: [f32; 2]) -> bool {
+    (a[0] - b[0]).abs() < 1e-5 && (a[1] - b[1]).abs() < 1e-5
+}
+
+#[test]
+fn the_identity_moves_nothing_and_adds_nothing_to_a_chain() {
+    let a = Affine2::rotate(0.4).then(Affine2::translate([2.0, -1.0]));
+    assert_eq!(Affine2::IDENTITY.apply([3.0, -5.0]), [3.0, -5.0]);
+    assert_eq!(a.then(Affine2::IDENTITY), a);
+    assert_eq!(Affine2::IDENTITY.then(a), a);
+}
+
+#[test]
+fn the_order_of_translate_and_scale_matters() {
+    let (move_, grow) = (Affine2::translate([1.0, 2.0]), Affine2::scale([2.0, 3.0]));
+    assert_eq!(move_.then(grow).apply([1.0, 1.0]), [4.0, 9.0]);
+    assert_eq!(grow.then(move_).apply([1.0, 1.0]), [3.0, 5.0]);
+}
+
+#[test]
+fn a_quarter_turn_takes_x_to_y_and_y_to_minus_x() {
+    let q = Affine2::rotate(std::f32::consts::FRAC_PI_2);
+    assert!(near(q.apply([1.0, 0.0]), [0.0, 1.0]));
+    assert!(near(q.apply([0.0, 1.0]), [-1.0, 0.0]));
+}
+
+#[test]
+fn a_chain_is_one_map_after_the_other() {
+    let a = Affine2::rotate(0.7)
+        .then(Affine2::scale([2.0, 0.5]))
+        .then(Affine2::translate([-1.0, 4.0]));
+    let b = Affine2::scale([0.3, -1.5])
+        .then(Affine2::rotate(-1.9))
+        .then(Affine2::translate([5.0, 0.25]));
+    for p in [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [-2.5, 3.5]] {
+        assert!(near(a.then(b).apply(p), b.apply(a.apply(p))), "{p:?}");
+    }
+}

@@ -31,6 +31,10 @@ pub mod live;
 #[path = "webpanel/termination.rs"]
 pub mod termination;
 
+// A covered panel lowered to a still: the level of detail while an overlay sits over the page (pure, every build).
+#[path = "webpanel/lod.rs"]
+pub mod lod;
+
 // The shared native-child placement rules are the engine's (`vulpine_gpui_surface::placement`, where callers name them); its
 // default feature set is pure geometry, with no renderer linked.
 

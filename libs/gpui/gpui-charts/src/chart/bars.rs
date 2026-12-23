@@ -61,6 +61,13 @@ impl Bars {
 
 impl Chart for Bars {
     fn shapes(&self, look: PaintMode, w: f32, h: f32) -> Vec<Figure> {
+        self.shapes_from(0, look, w, h)
+    }
+}
+
+impl Bars {
+    /// Skip unrevealed slots without shifting the grid or inventing zeroes.
+    pub(crate) fn shapes_from(&self, start: usize, look: PaintMode, w: f32, h: f32) -> Vec<Figure> {
         if w <= 0.0 || h <= 0.0 || self.values.is_empty() {
             return Vec::new();
         }
@@ -68,8 +75,8 @@ impl Chart for Bars {
         let n = self.values.len();
         match look {
             PaintMode::Flat | PaintMode::Crt => {
-                let mut bars = Vec::with_capacity(n);
-                for i in 0..n {
+                let mut bars = Vec::with_capacity(n.saturating_sub(start));
+                for i in start..n {
                     let (x, y, bw, bh) = self.bar(i, w, h);
                     bars.push(Figure::Rect {
                         x,
@@ -104,7 +111,7 @@ impl Chart for Bars {
                     return out;
                 }
                 let floor = cells.size().1;
-                for i in 0..n {
+                for i in start..n {
                     let (x, y, bw, _) = self.bar(i, w, h);
                     let color = self.color_of(i);
                     let wide = ((bw / tune.cell).round() as usize).clamp(1, cells.cols);
@@ -123,7 +130,7 @@ impl Chart for Bars {
                 let rows = (h / pitch) as u32;
                 let slot = w / n as f32;
                 let cols = ((slot / pitch).floor() as u32).saturating_sub(1).max(1);
-                for i in 0..n {
+                for i in start..n {
                     let v = self.values[i];
                     let lit = (share(v, (0.0, self.top)) * rows as f32).round() as u32;
                     let left = i as f32 * slot + (slot - cols as f32 * pitch) / 2.0;
@@ -142,7 +149,7 @@ impl Chart for Bars {
                 if cells.cols == 0 {
                     return out;
                 }
-                for i in 0..n {
+                for i in start..n {
                     let (x, _, bw, bh) = self.bar(i, w, h);
                     let blocks = (bh / q).round().min((h / q).floor()) as u32;
                     let wide = ((bw / q).round() as usize).clamp(1, cells.cols);
@@ -175,7 +182,7 @@ impl Chart for Bars {
                 let cells = look::Cells::floor(tune.cell, w, h);
                 let half = tune.cell.0 / 2.0;
                 let mut blocks = Vec::new();
-                for (i, v) in self.values.iter().enumerate() {
+                for (i, v) in self.values.iter().enumerate().skip(start) {
                     let (from, to) = (cells.half_slot(i, n), cells.half_slot(i + 1, n));
                     if to <= from {
                         // More bars than half columns: this bar has no room of its own.

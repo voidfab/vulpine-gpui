@@ -7,6 +7,7 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::Chart;
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -111,14 +112,18 @@ impl Chart for Histo {
         }
         let n = self.bins.len();
         if look == PaintMode::Ascii {
-            let (cols, rows, _, _) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let grid = look::Cells::floor(look::AsciiTune::DEFAULT.cell, w, h);
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols == 0 || rows == 0 {
                 return Vec::new();
             }
-            let shares: Vec<f32> = (0..cols)
-                .map(|c| self.height((c * n / cols).min(n - 1)))
-                .collect();
-            return fx::ascii_at(look::ascii_columns(&shares, rows), 0.0, 0.0, self.color);
+            let shares = cell_grid::envelope(n, cols, |i| self.height(i));
+            return fx::ascii_at(
+                look::ascii_columns(&shares, rows),
+                grid.x0,
+                grid.y0,
+                self.color,
+            );
         }
         let base = h - 1.0;
         let slot = w / n as f32;

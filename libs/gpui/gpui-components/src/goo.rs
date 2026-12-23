@@ -187,12 +187,7 @@ impl GooLook {
 /// `2k` of each other (the shader's `goo_smin`). With it two edges nearer than `k` join with a neck, two between `k`
 /// and `2k` apart lean toward each other without touching, and two farther apart than `2k` are untouched.
 pub fn smin(a: f32, b: f32, k: f32) -> f32 {
-    if k <= 0.0 {
-        return a.min(b);
-    }
-    let reach = 2.0 * k;
-    let h = (reach - (a - b).abs()).max(0.0) / reach;
-    a.min(b) - h * h * reach * 0.25
+    vulpine_gpui_motion::morph::pill::smin(a, b, 2. * k)
 }
 
 /// A group's pieces and its look: what one paint draws.

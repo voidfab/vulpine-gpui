@@ -3,7 +3,7 @@ Satyam Vyas) is the source of:
 
 - libs/gpui/gpui-cues/src/policy.rs, its role contract: the seventeen role names (interaction.*, overlay.*,
   navigation.*, notification.*, hero.*) from components/ui/sensory-ui/config/sound-roles.ts, and celebration roles off
-  by default;.
+  by default.
 
 That code is under this licence:
 

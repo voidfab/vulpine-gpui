@@ -1,10 +1,9 @@
 //! Mercury (this repository's own, MIT): a ball of heavy liquid mercury inside a glass shell, the metal family's orb
-//! (Glass's sibling). Built up by eye on this crate's own renders; a public liquid-chrome demo with no licence was
-//! watched as a film only, and none of its code, numbers or images are used (the method is in mercury.wgsl's header).
-//! Big soft masses of mirror slowly reshape, join by a neck and part again, a slow stir shearing them, a made-up studio
-//! sliding over them; it moves while live with nobody talking, listening (teal), thinking (violet) and speaking (amber)
-//! mix faster, a voice raises a fine chop and each onset stirs it a little more; the ball never changes size and its
-//! light never swings. Labs-only until the product owner says otherwise.
+//! (Glass's sibling). Built up by eye on this crate's own renders (the method is in mercury.wgsl's header). Big soft
+//! masses of mirror slowly reshape, join by a neck and part again, a slow stir shearing them, a made-up studio sliding
+//! over them; it moves while live with nobody talking, listening (teal), thinking (violet) and speaking (amber) mix
+//! faster, a voice raises a fine chop and each onset stirs it a little more; the ball never changes size and its light
+//! never swings. A Labs look.
 
 use crate::OrbState::{Idle, Listening, Speaking, Thinking};
 use crate::{ColorDef, OrbStyle, ParamDef, Provenance, StatePreset};

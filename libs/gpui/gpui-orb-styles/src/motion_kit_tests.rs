@@ -94,3 +94,59 @@ fn mean_light_reads_inside_the_circle() {
     assert!(mean_light(&luma, side, 4.0) < 5.0);
     assert!((luma_grid(&[255, 255, 255, 255])[0] - 255.0).abs() < 1e-9);
 }
+
+/// A bright bar on a dark ground, `top` px down, as luma.
+fn bar(top: usize, light: f64) -> Vec<f64> {
+    let s = SIDE as usize;
+    (0..s * s)
+        .map(|i| {
+            if (top..top + 16).contains(&(i / s)) {
+                light
+            } else {
+                20.0
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn a_bar_that_slides_moves_its_edges_and_one_that_only_brightens_moves_none() {
+    let n = (SIDE / 4) as usize;
+    let map = |l: &[f64]| edges(&box_means(l, SIDE, 4), n, 10.0);
+    let inside = vec![true; n * n];
+    let (a, slid, lit) = (
+        map(&bar(16, 120.0)),
+        map(&bar(24, 120.0)),
+        map(&bar(16, 200.0)),
+    );
+    assert!(
+        a.iter().filter(|e| **e).count() >= 2 * (n - 1),
+        "a bar has two edges"
+    );
+    assert!(edge_travel(&a, &slid, &inside) > 0.05);
+    assert_eq!(edge_travel(&a, &lit, &inside), 0.0);
+    assert_eq!(edge_travel(&a, &a, &inside), 0.0);
+}
+
+#[test]
+fn a_flat_plane_has_no_spread_and_a_barred_one_has_the_bars() {
+    assert_eq!(
+        spread(&box_means(&vec![80.0; (SIDE * SIDE) as usize], SIDE, 4)),
+        0.0
+    );
+    assert!((spread(&box_means(&bar(16, 120.0), SIDE, 4)) - 100.0).abs() < 1e-9);
+    assert_eq!(spread(&[]), 0.0);
+}
+
+#[test]
+fn a_repeat_is_found_at_its_period_and_a_wander_has_none() {
+    // a value that flips sides every 15 samples comes round every 30
+    let flip: Vec<f64> = (0..600)
+        .map(|i| if (i / 15) % 2 == 0 { 1.0 } else { -1.0 })
+        .collect();
+    let (peak, lag) = repeat_peak(&flip, 10, 80, 2);
+    assert!(peak > 0.9 && lag == 30, "{peak} at {lag}");
+    // a steady climb never comes round
+    let climb: Vec<f64> = (0..600).map(f64::from).collect();
+    assert_eq!(repeat_peak(&climb, 10, 80, 2), (0.0, 0));
+}

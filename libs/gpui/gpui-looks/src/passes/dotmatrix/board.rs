@@ -267,12 +267,7 @@ pub fn marquee(word: &str, scale: u16, cols: u16, rows: u16, ground: f32) -> Boa
 /// The identity glyph's field (17 x 9, the drunken-bishop field).
 pub const IDENTITY: (u16, u16) = (17, 9);
 
-/// 64-bit FNV-1a of `bytes` from `basis`.
-fn fnv1a(bytes: &[u8], basis: u64) -> u64 {
-    bytes.iter().fold(basis, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
-}
+use crate::dither_field::fnv1a;
 
 /// A dot-matrix identity glyph for `id` (a session id, any string): a bishop walks the 17 x 9 field from its center,
 /// each 2 bits of the id's hash one diagonal step (walls hold it), and each cell is lit by how often the walk

@@ -34,6 +34,10 @@ use crate::elements::ItemState;
 use crate::presence::HoverFade;
 use crate::theme::{self, chip_ground, ink, rgb, Tone};
 
+#[path = "nav_relay.rs"]
+mod relay;
+pub use relay::Relay;
+
 /// What a badge counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BadgeTone {
@@ -343,16 +347,56 @@ impl Nav {
         on_toggle: Option<OnToggle>,
         scroll: Option<&ScrollHandle>,
     ) -> Node {
-        let mut list = labeled(id, Role::List, name)
+        let mut list = self.draw_list(
+            labeled(id, Role::List, name),
+            style,
+            on_select,
+            on_toggle,
+            None,
+        );
+        if let Some(scroll) = scroll {
+            list = list.track_scroll(scroll);
+        }
+        list
+    }
+
+    /// An opt-in light path from the current row to an adjacent card. Draw the returned
+    /// list and [`Relay::card`] side by side in the same view, with a clear gutter between.
+    pub fn linked_list(
+        &self,
+        id: impl Into<SharedString>,
+        name: impl Into<Name>,
+        style: NavStyle,
+        on_select: OnSelect,
+        on_toggle: Option<OnToggle>,
+    ) -> (Node, Relay) {
+        let id = id.into();
+        let relay = Relay::new(&id, self.current(), style.edge);
+        let list = self.draw_list(
+            labeled(id, Role::List, name),
+            style,
+            on_select,
+            on_toggle,
+            Some(&relay),
+        );
+        (list, relay)
+    }
+
+    fn draw_list(
+        &self,
+        list: Node,
+        style: NavStyle,
+        on_select: OnSelect,
+        on_toggle: Option<OnToggle>,
+        relay: Option<&Relay>,
+    ) -> Node {
+        let mut list = list
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
             .flex()
             .flex_col()
             .p(px(8.0));
-        if let Some(scroll) = scroll {
-            list = list.track_scroll(scroll);
-        }
         let mut n = 0usize;
         for (g, group) in self.groups.iter().enumerate() {
             let group_name = group
@@ -376,7 +420,7 @@ impl Nav {
             }
             for entry in &group.entries {
                 if !group.collapsed || entry.state == ItemState::Current {
-                    node = node.child(entry_element(n, entry, style, on_select.clone()));
+                    node = node.child(entry_element(n, entry, style, on_select.clone(), relay));
                 }
                 n += 1;
             }
@@ -515,7 +559,13 @@ fn badge_chip(badge: Badge) -> AnyElement {
         .into_any_element()
 }
 
-fn entry_element(n: usize, entry: &Entry, style: NavStyle, on_select: OnSelect) -> AnyElement {
+fn entry_element(
+    n: usize,
+    entry: &Entry,
+    style: NavStyle,
+    on_select: OnSelect,
+    relay: Option<&Relay>,
+) -> AnyElement {
     let current = entry.state == ItemState::Current;
     let (ground, label_ink) = if current {
         (style.ground, style.current_ink)
@@ -563,6 +613,9 @@ fn entry_element(n: usize, entry: &Entry, style: NavStyle, on_select: OnSelect) 
             .when_current(current)
             .child(entry.label.clone()),
     );
+    if current && let Some(relay) = relay {
+        item = item.child(relay.source());
+    }
     if let Some(badge) = entry.badge {
         item = item.child(badge_chip(badge));
     }

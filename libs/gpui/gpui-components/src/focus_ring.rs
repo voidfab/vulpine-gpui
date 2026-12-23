@@ -7,7 +7,37 @@
 //! GPUI's `focus_visible`, so a mouse press leaves no ring and a key does. It is opt-in per window (a window that
 //! gives no color draws none), so a window's stills do not change until that window asks.
 
-use gpui::{point, px, BoxShadow, InteractiveElement, Rgba, Styled};
+use gpui::{
+    div, point, px, App, BoxShadow, Div, InteractiveElement, Rgba, Stateful, Styled, Window,
+};
+
+/// A root for a standalone control surface whose host has no Tab binding.
+/// The initial focus is not a stop. Do not steal it from an existing editor,
+/// and leave modified shortcuts and keys already handled by children alone.
+pub fn tab_scope(id: &'static str, window: &mut Window, cx: &mut App) -> Stateful<Div> {
+    let root = window.use_keyed_state((id, 0usize), cx, |window, cx| {
+        let focus = cx.focus_handle();
+        if window.focused(cx).is_none() {
+            window.focus(&focus, cx);
+        }
+        focus
+    });
+    div()
+        .id(id)
+        .track_focus(root.read(cx))
+        .on_key_down(|event, window, cx| {
+            let key = &event.keystroke;
+            let m = key.modifiers;
+            if key.key == "tab" && !m.platform && !m.control && !m.alt {
+                if m.shift {
+                    window.focus_prev(cx);
+                } else {
+                    window.focus_next(cx);
+                }
+                cx.stop_propagation();
+            }
+        })
+}
 
 /// An element that can wear the ring.
 pub trait Ringed: InteractiveElement + Sized {

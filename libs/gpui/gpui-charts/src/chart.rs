@@ -15,6 +15,7 @@
 //! - [`pips::Pips`]: a row of square pips lit to a share, a warning color past a share;
 //! - [`tally::Tally`]: columns of dots by kind, each dot about a nice unit, grown in and swollen under the pointer;
 //! - [`radar::Radar`]: N axes, polygon rings, the values against a dashed baseline;
+//! - [`plexus::PlexusChart`]: a graph as a seeded 3D cloud turned to a yaw, edges faded with depth, a lit path;
 //! - [`inspo::InspoPanels`]: two design-reference panels (inspo: inspiration) drawn with them
 //!   (`examples/chart-gallery.rs --panels`);
 //! - [`Plot`] too: `chart` over a plot paints it in the look, where `plot::plot` stays flat;
@@ -58,8 +59,37 @@ pub mod orbit;
 pub mod split;
 // end: latency as lanes, each against its millisecond ceiling, red at the limit.
 pub mod budget;
+// A seeded 3D graph turning slowly, its edges faded with depth and a lit path from the hub.
+pub mod plexus;
 // Wheel zoom, a brush and a snapping crosshair with a tooltip.
 pub mod interact;
+// The chart foundations: the moving charts' one frame rule (`settle`), values that glide to new data
+// and retarget mid-flight (`glide`), bars that grow in behind a front (`reveal`), a contrast-safe series ink rule
+// (`ink`), a plot of long streams the pointer reads and zooms (`interact_plot`), the paint cost of a cell-heavy chart
+// measured before any batching (`quad_batch`) and the page that shows them (`foundations`).
+mod cell_grid;
+mod cell_paint;
+pub mod foundations;
+pub mod glide;
+pub mod ink;
+pub mod interact_plot;
+pub mod quad_batch;
+pub mod reveal;
+pub mod settle;
+// The live turn charts: a live line that glides and bursts (`live`), a binned strip and a color-free
+// trend badge (`strip`, `trend`), a level meter's ballistics, taper and LED ladder (`meter`), row diagnostics, a
+// leg waterfall and a chart lint (`diag`, `waterfall`, `lint`), a one-shot path replay with a contrast-safe fade
+// (`replay`), a live flow graph (`flow`) and the page that tells one turn with all of them (`live_turn`).
+pub mod diag;
+pub mod flow;
+pub mod lint;
+pub mod live;
+pub mod live_turn;
+pub mod meter;
+pub mod replay;
+pub mod strip;
+pub mod trend;
+pub mod waterfall;
 // Hex charts in every look: the shared honeycomb painter, the value motion, the hex meters, the hexbin and their
 // gallery (the voice backdrop is `crate::hex_voice`).
 pub mod hex_cells;
@@ -174,12 +204,12 @@ pub fn chart(
                 #[cfg(target_os = "macos")]
                 if let Some(light) = chart.light(look, w, h) {
                     let at = chart.light_after(look, w, h).min(shapes.len());
-                    vulpine_gpui_components::look::paint(&shapes[..at], origin, window, cx);
+                    cell_paint::paint(look, &shapes[..at], origin, window, cx);
                     vulpine_gpui_components::light::paint(window, bounds, light);
-                    vulpine_gpui_components::look::paint(&shapes[at..], origin, window, cx);
+                    cell_paint::paint(look, &shapes[at..], origin, window, cx);
                     return;
                 }
-                vulpine_gpui_components::look::paint(&shapes, origin, window, cx);
+                cell_paint::paint(look, &shapes, origin, window, cx);
             },
         )
         .size_full(),

@@ -5,8 +5,16 @@
 // Hexagon grid math, pure on every target, under the hex components.
 pub mod hex;
 // Non-uniform dispersion orders for hex transitions (wavefront, flow, infection, shards, ...).
+pub mod desktop;
+#[cfg(test)]
+mod desktop_tests;
 pub mod hex_disperse;
 pub mod placement;
+// A video feed: a source of frames played against the host's clock, a frame asked only when one is due (pure on every
+// target); the AVFoundation file reader behind `video-feed` on macOS.
+pub mod video_feed;
+// The feed looks (heat, night, monitor, edges) drawn on a feed's reader thread; the core needs no feature.
+pub mod feed_looks;
 
 // A Lottie's colours bound to a look's tones at load.
 #[cfg(feature = "lottie")]

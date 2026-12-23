@@ -31,6 +31,12 @@ pub const LOOP_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 /// What drives the loop: this frame's settings at `now` (seconds). [`Echo::OFF`] lets the loop unwind and rest.
 pub trait EchoSource: 'static {
     fn echo(&mut self, now: f64) -> Echo;
+
+    /// Fade the displayed trail to an inscribed circle. The scene itself and
+    /// the signal in the feedback loop keep their full rectangular extent.
+    fn round_aperture(&self) -> bool {
+        false
+    }
 }
 
 impl<F: FnMut(f64) -> Echo + 'static> EchoSource for F {
@@ -272,12 +278,11 @@ impl<S: Scene3d, E: EchoSource> Scene3d for EchoPass<S, E> {
         self.inner_moving = wake == Wake::Frame;
         self.state = self.state.advance(next, moved);
         let mut bytes = [0u8; UNIFORM_FLOATS * 4];
-        for (out, v) in bytes
-            .as_chunks_mut::<4>()
-            .0
-            .iter_mut()
-            .zip(self.state.uniforms(f.size))
-        {
+        let mut uniforms = self.state.uniforms(f.size);
+        if self.source.round_aperture() {
+            uniforms[11] = 1.; // hue0.w
+        }
+        for (out, v) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(uniforms) {
             *out = v.to_le_bytes();
         }
         f.gpu.queue.write_buffer(&self.pipes.uniforms, 0, &bytes);

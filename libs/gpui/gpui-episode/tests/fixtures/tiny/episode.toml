@@ -1,0 +1,27 @@
+# A tiny episode for the library's own tests: one scene, one choice, two endings. Ours, CC0.
+# `scenes/room.glb` was written by a Python glTF writer of ours that is not in this repository: one flat matte ground
+# and three empty nodes that mark the actor, the shot and the lamp.
+id = "tiny"
+title = "Tiny"
+version = "0.1.0"
+entry = "room"
+story = "story.ink"
+hooks = ["narrate", "offer", "chose", "card", "cue"]
+
+[scenes.room]
+file = "scenes/room.glb"
+look = "dither"
+
+[scenes.room.light]
+sky = "#9fb7d9"
+ground = "#2a2238"
+sun = "#ffd9a8"
+sun_intensity = 2.0
+sun_direction = [-0.4, -1.0, -0.3]
+
+[scenes.den]
+file = "scenes/room.glb"
+
+[actors.fox]
+file = "scenes/room.glb"
+scale = 0.5

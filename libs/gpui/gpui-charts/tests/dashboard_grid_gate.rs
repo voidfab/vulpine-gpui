@@ -9,6 +9,7 @@ mod common;
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
+use std::time::Duration;
 
 use vulpine_gpui_charts::dashboard_grid::{
     dashboard_grid, DashboardLayout, GridCard, GridInk, GridMotion, GridOptions, GridState,
@@ -19,7 +20,8 @@ use vulpine_gpui_components::gpui::{
 };
 use vulpine_gpui_components::gpui_component::Root;
 use vulpine_gpui_components::theme;
-use vulpine_gpui_gate::capture::{Flow, Options, Reel, Timeline, Track};
+use vulpine_gpui_gate::capture::{Flow, Options, Reel, RgbaImage, Timeline, Track};
+use vulpine_gpui_gate::gate::rates::{compare, differ, moment};
 use vulpine_gpui_gate::gate::{out_dir, Headless};
 use vulpine_gpui_motion::character::Character;
 
@@ -224,6 +226,58 @@ fn the_cards_enter_in_their_character_then_rest() {
     assert!(
         frames + 2 >= expected && frames < 240,
         "{frames} frames for {expected}"
+    );
+}
+
+/// The four cards' entrance played at `fps` for 1.2 s, the host's clock set to each frame's moment (no float drift)
+/// and the frame kept at every 30 fps moment (the gate's `play_at`).
+fn entrance_at(gate: &mut Headless, fps: u64) -> Vec<RgbaImage> {
+    let (window, stage) = open(gate, Character::PLAYFUL, false, false);
+    gate.app().update(|cx| {
+        let state = stage.read(cx).state.clone();
+        let now = stage.read(cx).clock.get();
+        state.update(cx, |s, _| s.enter_on(now));
+        stage.update(cx, |_, cx| cx.notify());
+    });
+    let shots = gate
+        .play_at(
+            window,
+            fps,
+            30,
+            Duration::from_millis(1200),
+            |gate, _, k| {
+                gate.app().update(|cx| {
+                    stage.update(cx, |s, cx| {
+                        s.clock.set(10. + moment(k, fps) as f64 / 1e9);
+                        cx.notify();
+                    })
+                });
+            },
+        )
+        .expect("the entrance plays");
+    gate.app()
+        .update_window(window, |_, window, _| window.remove_window())
+        .expect("closes");
+    shots
+}
+
+#[test]
+fn the_entrance_at_30_and_120_fps_draws_the_same_frames_at_equal_times() {
+    let mut gate = common::kit_headless();
+    let slow = entrance_at(&mut gate, 30);
+    let fast = entrance_at(&mut gate, 120);
+    assert_eq!(slow.len(), 37);
+    // The cards move: the first frame and one 0.2 s in differ (else equal frames would prove nothing).
+    let (moved, _) = differ(&slow[0], &slow[6]).expect("one size");
+    assert!(moved > 32, "the entrance barely moves: {moved}");
+    let gap = compare(&slow, &fast).expect("the same moments");
+    println!("{}", gap.json("dashboard_grid_entrance_30_vs_120"));
+    assert!(
+        gap.none(),
+        "frame {}: a channel {} apart over {} pixels",
+        gap.worst_frame,
+        gap.max_channel,
+        gap.pixels
     );
 }
 

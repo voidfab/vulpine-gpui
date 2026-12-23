@@ -27,6 +27,15 @@ pub const MAX_PEAK: f64 = 1.0;
 pub const MAX_Q_DB: f64 = 40.0;
 /// No frequency above the top of hearing.
 pub const MAX_FREQUENCY: f64 = 20_000.0;
+/// The most points a pitch contour may hold.
+pub const MAX_CONTOUR_POINTS: usize = 16;
+/// The most levels grain may hold a wave to (8 bits); two is the fewest (a square).
+pub const MAX_GRAIN_LEVELS: u32 = 256;
+/// The fastest a pulse may gate a layer: past about 100 a second the gating is heard as a tone of its own.
+pub const MAX_PULSE_HZ: f64 = 100.0;
+/// The most a recipe's level trim may lean a play, in dB either way (a trim is a designed level baked in, not a volume
+/// knob: past 40 dB a cue is either inaudible or far past its knee).
+pub const MAX_TRIM_DB: f64 = 40.0;
 
 /// A noise layer's filter. Web Audio's reading of Q holds: a bandpass Q is linear, a lowpass or highpass Q is in dB.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -59,6 +68,44 @@ pub enum Source {
     },
 }
 
+/// A tone's wave held to `levels` evenly spaced values before its envelope, so the grain keeps its place against the
+/// sound as it falls. Plain, the rounding adds odd harmonics (the steps of a few inks); `dither` adds a little noise
+/// before rounding, so the steps become a fine noise that rides the sound and dies with it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToneGrain {
+    /// How many values, 2 at least (fewer are taken as 2).
+    pub levels: u32,
+    pub dither: bool,
+}
+
+impl ToneGrain {
+    /// `wave` (within -1 to 1) held to the grain's levels; `noise` is two draws in [0, 1) for the dither.
+    pub(crate) fn hold(self, wave: f64, noise: (f64, f64)) -> f64 {
+        let step = 2.0 / f64::from(self.levels.max(2) - 1);
+        let dither = if self.dither {
+            (noise.0 - noise.1) * step
+        } else {
+            0.0
+        };
+        (((wave + 1.0 + dither) / step).round() * step - 1.0).clamp(-1.0, 1.0)
+    }
+}
+
+/// The level gated at `rate` times a second, `depth` deep: each gate a smooth swell and fall, starting open.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stutter {
+    pub rate: f64,
+    pub depth: f64,
+}
+
+impl Stutter {
+    /// The gain at `t` seconds into the layer.
+    pub(crate) fn gain(self, t: f64) -> f64 {
+        let open = 0.5 + 0.5 * (2.0 * std::f64::consts::PI * self.rate * t).cos();
+        1.0 - self.depth * (1.0 - open * open)
+    }
+}
+
 /// One layer of a recipe.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
@@ -81,6 +128,14 @@ pub struct Layer {
     pub stretch: bool,
     /// A pitched note: it moves with the cue's walk.
     pub note: bool,
+    /// The pitch moving through points, `(seconds, ratio to the starting pitch)`: between two points it moves
+    /// exponentially, before the first and after the last it holds. A rise then a fall is a call; one glide cannot
+    /// make it. Empty: no contour (a layer has a contour or a glide, never both).
+    pub contour: Vec<(f64, f64)>,
+    /// A tone's wave held to a few levels (see [`ToneGrain`]).
+    pub grain: Option<ToneGrain>,
+    /// The level gated at a rate (see [`Stutter`]).
+    pub pulse: Option<Stutter>,
 }
 
 impl Layer {
@@ -123,6 +178,17 @@ pub struct Recipe {
     pub release: Vec<Layer>,
     /// Semitones the cue's note layers step through on quick repeats; a single play sounds the first.
     pub walk: Vec<f64>,
+    /// The level trim per emphasis and direction, in dB (`trim_db[emphasis][back as usize]`): what bakes a usage map's
+    /// designed level into the theme, so an app that plays the samples as rendered plays them at the level they were
+    /// designed for (the `levels` example writes it). All zero: the recipe as written.
+    pub trim_db: [[f64; 2]; 3],
+}
+
+impl Recipe {
+    /// The trim's gain for one play: `10^(dB/20)` of the emphasis's (and direction's) trim.
+    pub fn trim_gain(&self, emphasis: Emphasis, back: bool) -> f64 {
+        10f64.powf(self.trim_db[emphasis as usize][usize::from(back)] / 20.0)
+    }
 }
 
 /// A finished material for the fourteen cues.
@@ -193,6 +259,15 @@ impl SoundTheme {
     /// The default palette: glass, wood and air.
     pub fn default_palette() -> SoundTheme {
         SoundTheme::builtin("default").expect("the default theme is built in")
+    }
+
+    /// Contact Call (`themes/contact-call.json`), the direction picked for vulpine's own interface sounds:
+    /// fox-call shapes on a 220 Hz root, high pips over speech and middle-register calls only when nothing
+    /// speaks, each play's usage-map level baked in (`trimDb`). Not one of [`SoundTheme::BUILTIN`]: those are cuelume's
+    /// four, held to its renderer and its palette; this one is held by `tests/contact_call.rs` and `tests/directions.rs`.
+    pub fn contact_call() -> SoundTheme {
+        SoundTheme::from_json(include_str!("../themes/contact-call.json"))
+            .expect("Contact Call parses (tests/contact_call.rs)")
     }
 
     /// Reads a theme file. Unknown fields, a missing cue and every out-of-range value are refused with the cue and
@@ -267,6 +342,9 @@ struct RecipeData {
     release: Vec<LayerData>,
     #[serde(default)]
     walk: Vec<f64>,
+    /// `{"normal": -3.5, "normalBack": -3.1, "subtle": ...}`: the level trim per emphasis, and per emphasis going back.
+    #[serde(default)]
+    trim_db: BTreeMap<String, f64>,
 }
 
 #[derive(Deserialize)]
@@ -296,6 +374,23 @@ struct LayerData {
     from: Option<String>,
     stretch: Option<bool>,
     note: Option<bool>,
+    contour: Option<Vec<[f64; 2]>>,
+    grain: Option<GrainData>,
+    pulse: Option<PulseData>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GrainData {
+    levels: u32,
+    dither: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PulseData {
+    rate: f64,
+    depth: Option<f64>,
 }
 
 fn finite(value: f64, what: &str) -> Result<f64, String> {
@@ -360,6 +455,21 @@ impl RecipeData {
         for (step, semitones) in self.walk.iter().enumerate() {
             finite(*semitones, &format!("walk[{step}]")).map_err(problem)?;
         }
+        let mut trim_db = [[0.0; 2]; 3];
+        for (key, db) in &self.trim_db {
+            let (name, back) = match key.strip_suffix("Back") {
+                Some(name) => (name, true),
+                None => (key.as_str(), false),
+            };
+            let emphasis = Emphasis::from_name(name).ok_or_else(|| {
+                problem(format!(
+                    "trimDb key {key:?} is not an emphasis (subtle, normal, strong) or one with Back"
+                ))
+            })?;
+            trim_db[emphasis as usize][usize::from(back)] =
+                within(*db, -MAX_TRIM_DB, MAX_TRIM_DB, &format!("trimDb.{key}"))
+                    .map_err(problem)?;
+        }
         if self.layers.is_empty() {
             return Err(problem("a recipe needs at least one layer".into()));
         }
@@ -386,6 +496,7 @@ impl RecipeData {
             vary,
             release: read("release", &self.release)?,
             walk: self.walk.clone(),
+            trim_db,
         })
     }
 }
@@ -474,6 +585,41 @@ impl LayerData {
                 "offset, attack and decay add to more than {MAX_LAYER_SECONDS} s"
             ));
         }
+        let contour = self.contour_points(&source)?;
+        if !contour.is_empty() && glide_to.is_some() {
+            return Err("a contour or a glide, not both".into());
+        }
+        let grain = match &self.grain {
+            None => None,
+            Some(_) if matches!(source, Source::Noise { .. }) => {
+                return Err("grain is for tone layers: noise has no wave to hold".into());
+            }
+            Some(grain) => {
+                if !(2..=MAX_GRAIN_LEVELS).contains(&grain.levels) {
+                    return Err(format!(
+                        "grain levels {} is outside 2 to {MAX_GRAIN_LEVELS}",
+                        grain.levels
+                    ));
+                }
+                Some(ToneGrain {
+                    levels: grain.levels,
+                    dither: grain.dither.unwrap_or(false),
+                })
+            }
+        };
+        let pulse = match &self.pulse {
+            None => None,
+            Some(pulse) => {
+                let rate = finite(pulse.rate, "pulse rate")?;
+                if rate <= 0.0 || rate > MAX_PULSE_HZ {
+                    return Err(format!(
+                        "pulse rate {rate} is outside 0 (excluded) to {MAX_PULSE_HZ}"
+                    ));
+                }
+                let depth = within(pulse.depth.unwrap_or(1.0), 0.0, 1.0, "pulse depth")?;
+                Some(Stutter { rate, depth })
+            }
+        };
         Ok(Layer {
             source,
             offset,
@@ -485,6 +631,61 @@ impl LayerData {
             from,
             stretch: self.stretch.unwrap_or(false),
             note: self.note.unwrap_or(false),
+            contour,
+            grain,
+            pulse,
         })
+    }
+
+    /// The contour's points, checked: at least one, at most [`MAX_CONTOUR_POINTS`], times that never go back and stay
+    /// within a layer's length, and ratios that keep the pitch audible.
+    fn contour_points(&self, source: &Source) -> Result<Vec<(f64, f64)>, String> {
+        let Some(points) = &self.contour else {
+            return Ok(Vec::new());
+        };
+        if points.is_empty() {
+            return Err("a contour needs at least one point".into());
+        }
+        if points.len() > MAX_CONTOUR_POINTS {
+            return Err(format!(
+                "a contour holds at most {MAX_CONTOUR_POINTS} points"
+            ));
+        }
+        let frequency = match *source {
+            Source::Tone { frequency, .. } | Source::Noise { frequency, .. } => frequency,
+        };
+        let mut last = 0.0;
+        let mut out = Vec::with_capacity(points.len());
+        for (i, [time, ratio]) in points.iter().copied().enumerate() {
+            let time = within(time, 0.0, MAX_LAYER_SECONDS, &format!("contour[{i}] time"))?;
+            if time < last {
+                return Err(format!(
+                    "contour times must not go back: contour[{i}] at {time} s comes after {last} s"
+                ));
+            }
+            last = time;
+            let ratio = positive(ratio, &format!("contour[{i}] ratio"))?;
+            audible(frequency * ratio, &format!("contour[{i}] pitch"))?;
+            out.push((time, ratio));
+        }
+        Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod grain_tests {
+    use super::ToneGrain;
+
+    #[test]
+    fn a_grain_built_with_fewer_than_two_levels_holds_to_two() {
+        for levels in [0, 1, 2] {
+            for (wave, want) in [(-0.9, -1.0), (0.9, 1.0)] {
+                let grain = ToneGrain {
+                    levels,
+                    dither: false,
+                };
+                assert_eq!(grain.hold(wave, (0.0, 0.0)), want, "{levels} levels");
+            }
+        }
     }
 }

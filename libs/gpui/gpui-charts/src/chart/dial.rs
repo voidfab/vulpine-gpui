@@ -7,6 +7,7 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::Chart;
 use vulpine_gpui_components::look::{self, Figure};
@@ -76,6 +77,27 @@ impl Dial {
     }
 }
 
+/// Prefer the closest occupied lattice position to the true tip. Recolour it in place: no
+/// overlapping square, stray dot or extra paint layer, and never overwrite the other anchor.
+fn reserve(band: &mut [Figure], tip: (f32, f32), ink: Rgba, avoid: Option<usize>) -> Option<usize> {
+    let distance = |shape: &Figure| {
+        let (x, y) = match shape {
+            Figure::Dot { x, y, .. } => (*x, *y),
+            Figure::Rect { x, y, w, h, .. } => (x + w / 2.0, y + h / 2.0),
+            _ => return f32::INFINITY,
+        };
+        (x - tip.0).powi(2) + (y - tip.1).powi(2)
+    };
+    let at = (0..band.len())
+        .filter(|i| Some(*i) != avoid)
+        .min_by(|&i, &j| distance(&band[i]).total_cmp(&distance(&band[j])))?;
+    match &mut band[at] {
+        Figure::Rect { color, .. } | Figure::Dot { color, .. } => *color = ink,
+        _ => return None,
+    }
+    Some(at)
+}
+
 impl Chart for Dial {
     fn shapes(&self, look: PaintMode, w: f32, h: f32) -> Vec<Figure> {
         let n = self.shares.len();
@@ -83,21 +105,90 @@ impl Chart for Dial {
             return Vec::new();
         }
         if look == PaintMode::Ascii {
-            let (cols, rows, _, _) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let grid = cell_grid::text(w, h);
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols < 2 || rows == 0 {
                 return Vec::new();
             }
-            let text: String = (0..cols.min(n))
-                .map(|c| look::block(self.length((c * n / cols.min(n)).min(n - 1))))
+            let count = cols.min(n);
+            let mut levels = cell_grid::envelope(n - 1, count - 1, |i| self.length(i));
+            levels.push(self.length(n - 1));
+            let text: String = levels
+                .into_iter()
+                .map(|value| match look::block(value) {
+                    ' ' => '·',
+                    other => other,
+                })
                 .collect();
-            // The top row: the hub's figure sits in the middle of the box.
-            return fx::ascii_at(vec![text], 0.0, 0.0, self.color);
+            // Leave the hub clear for the figure.
+            return fx::ascii_at(
+                vec![text],
+                (w - count as f32 * grid.cell.0) / 2.0,
+                grid.y0,
+                self.color,
+            );
         }
         let (cx, cy) = (w / 2.0, h / 2.0);
         let outer = (w.min(h) / 2.0 - 4.0).max(2.0);
         let inner = outer * unit(self.hub);
         let width = ((std::f32::consts::TAU * inner / n as f32) * 0.55).clamp(1.0, 9.0);
         let point = |a: f32, r: f32| (cx + r * a.cos(), cy + r * a.sin());
+        if matches!(
+            look,
+            PaintMode::Dither | PaintMode::DotMatrix | PaintMode::Pixel
+        ) {
+            // A narrow annulus may have no centre in a short spoke, or fewer cells than
+            // periods. Reserve one real band cell each for the latest and the earlier maximum.
+            let lengths: Vec<_> = (0..n).map(|i| self.length(i)).collect();
+            let peak = (0..n - 1).max_by(|&a, &b| lengths[a].total_cmp(&lengths[b]));
+            let mut now_cell = None;
+            let mut peak_cell = None;
+            let mut next = 0;
+            let mut out = cell_grid::wheel(look, (w, h), outer, outer - inner, n, |i, depth| {
+                let cell = next;
+                next += 1;
+                if lengths[i] < depth {
+                    self.track
+                } else if i + 1 == n {
+                    now_cell = Some(cell);
+                    self.now
+                } else {
+                    if peak.is_some_and(|j| lengths[i] == lengths[j]) {
+                        peak_cell = Some(cell);
+                    }
+                    self.color
+                }
+            });
+            let tip = |i: usize| point(self.angle(i), inner + (outer - inner) * lengths[i]);
+            if now_cell.is_none() && lengths[n - 1] > 0.0 {
+                now_cell = reserve(&mut out, tip(n - 1), self.now, peak_cell);
+            }
+            if let Some(i) = peak
+                && peak_cell.is_none()
+                && lengths[i] > 0.0
+            {
+                reserve(&mut out, tip(i), self.color, now_cell);
+            }
+            let flags = self
+                .flagged
+                .iter()
+                .take(n)
+                .enumerate()
+                .filter(|(i, flag)| **flag && self.length(*i) > 0.0)
+                .map(|(i, _)| {
+                    let tip = inner + (outer - inner) * self.length(i);
+                    let (x, y) = point(self.angle(i), (tip + width).min(outer + 2.0));
+                    Figure::Dot {
+                        x,
+                        y,
+                        r: (width * 0.5).clamp(1.2, 2.6),
+                        color: self.flag,
+                    }
+                })
+                .collect();
+            out.extend(fx::relook(flags, look, w, h));
+            return out;
+        }
         let mut track = Vec::new();
         let mut bars = Vec::new();
         let mut lit = Vec::new();

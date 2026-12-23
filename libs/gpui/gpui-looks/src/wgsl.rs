@@ -6,6 +6,12 @@
 /// ([`crate::dither::bayer`] its CPU twin). Binds nothing: a shader that dithers puts it before its source, as the
 /// dither, dither sheet, palette and diorama passes below do.
 pub const BAYER: &str = include_str!("wgsl/bayer.wgsl");
+/// The terminator, after the library's ordered dither.
+pub const PLANET: &str = concat!(
+    include_str!("wgsl/bayer.wgsl"),
+    "\n",
+    include_str!("wgsl/planet.wgsl")
+);
 /// `passes::dither_pass`'s shader, after [`BAYER`].
 pub const DITHER: &str = concat!(
     include_str!("wgsl/bayer.wgsl"),
@@ -30,6 +36,8 @@ pub const EDR: &str = include_str!("wgsl/edr_pass.wgsl");
 pub const BLOOM: &str = include_str!("wgsl/bloom.wgsl");
 /// `passes::foil`'s shader.
 pub const FOIL: &str = include_str!("wgsl/foil.wgsl");
+/// The spectral landscape, newest row nearest the viewer.
+pub const RIDGELINE: &str = include_str!("wgsl/ridgeline.wgsl");
 /// `passes::palette_pass`'s shader, after [`BAYER`].
 pub const PALETTE: &str = concat!(
     include_str!("wgsl/bayer.wgsl"),

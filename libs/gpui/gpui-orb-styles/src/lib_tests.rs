@@ -56,7 +56,7 @@ fn every_style_is_valid_wgsl_and_translates_to_metal() {
 
 #[test]
 fn the_registry_is_the_classic_disc_the_iris_the_fourteen_mit_originals_and_the_variants() {
-    assert_eq!(STYLES.len(), 30);
+    assert_eq!(STYLES.len(), 33);
     assert_eq!(STYLES[0].id, "classic");
     assert!(std::ptr::eq(CLASSIC, STYLES[0]));
     // The Iris is this repository's own, second.
@@ -99,7 +99,7 @@ fn the_registry_is_the_classic_disc_the_iris_the_fourteen_mit_originals_and_the_
     );
     let mut ids: Vec<&str> = ids().collect();
     ids.dedup();
-    assert_eq!(ids.len(), 30, "ids are unique");
+    assert_eq!(ids.len(), 33, "ids are unique");
     let own: Vec<&str> = STYLES
         .iter()
         .filter(|s| s.provenance == Provenance::Vulpine)
@@ -155,7 +155,10 @@ fn the_registry_is_the_classic_disc_the_iris_the_fourteen_mit_originals_and_the_
             ("aura-mono", "voice-ring"),
             ("swell", "voice-ring"),
             ("mosaic", "voice-ring"),
-            ("meridian", "voice-ring")
+            ("meridian", "voice-ring"),
+            ("petal-halo", "vanta"),
+            ("liquid", "orb"),
+            ("wave-silk", "siriwave")
         ],
         "the ports"
     );
@@ -358,7 +361,10 @@ fn only_dks_eight_everyday_styles_are_offered_with_labs_off() {
             "Mercury",
             "Swell",
             "Mosaic",
-            "Meridian"
+            "Meridian",
+            "Petal Halo",
+            "Liquid",
+            "Wave Silk"
         ]
     );
     let off: Vec<&str> = offered(false).map(|s| s.name).collect();

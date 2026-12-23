@@ -33,6 +33,9 @@ pub struct Stream {
     y: Vec<f32>,
     /// `levels[k][j]` is the extent of samples `j * (BASE << k)..(j + 1) * (BASE << k)`, sealed blocks only.
     levels: Vec<Vec<Extent>>,
+    /// First sample after each explicitly missing interval. Never infer a gap
+    /// from an irregular sampling rate or treat a missing value as zero.
+    breaks: Vec<usize>,
 }
 
 impl Stream {
@@ -46,6 +49,7 @@ impl Stream {
             x: Vec::with_capacity(n),
             y: Vec::with_capacity(n),
             levels: Vec::new(),
+            breaks: Vec::new(),
         }
     }
 
@@ -91,6 +95,24 @@ impl Stream {
             self.seal(0, block);
         }
         true
+    }
+
+    /// Append a reading without joining it to its predecessor. A rejected
+    /// reading changes neither the summaries nor the set of breaks.
+    pub fn push_after_gap(&mut self, x: f64, y: f32) -> bool {
+        let at = self.len();
+        if !self.push(x, y) {
+            return false;
+        }
+        if at > 0 {
+            self.breaks.push(at);
+        }
+        true
+    }
+
+    /// Number of interruptions between measured runs.
+    pub fn gaps(&self) -> usize {
+        self.breaks.len()
     }
 
     fn seal(&mut self, level: usize, block: Extent) {
@@ -189,6 +211,11 @@ impl Stream {
     /// same sample; none for an empty span).
     pub fn decimate(&self, x: (f64, f64), buckets: usize) -> Vec<(f64, f32)> {
         let mut out = Vec::with_capacity(buckets * 2);
+        self.visit_extrema(x, buckets, |i| out.push((self.x[i], self.y[i])));
+        out
+    }
+
+    fn visit_extrema(&self, x: (f64, f64), buckets: usize, mut visit: impl FnMut(usize)) {
         for (a, b) in self.buckets(x, buckets) {
             let Some(e) = self.extent(a, b) else {
                 continue;
@@ -198,17 +225,20 @@ impl Stream {
             } else {
                 (e.max, e.min)
             };
-            out.push((self.x[first], self.y[first]));
+            visit(first);
             if second != first {
-                out.push((self.x[second], self.y[second]));
+                visit(second);
             }
         }
-        out
     }
 
     /// [`Stream::decimate`] at one bucket per `px_per_bucket` px of a `width_px` plot (2 px keeps a min and a max a
     /// pixel each).
     pub fn decimate_px(&self, x: (f64, f64), width_px: f32, px_per_bucket: f32) -> Vec<(f64, f32)> {
+        self.decimate(x, Self::bucket_count(width_px, px_per_bucket))
+    }
+
+    fn bucket_count(width_px: f32, px_per_bucket: f32) -> usize {
         let per = if px_per_bucket.is_finite() && px_per_bucket > 0.0 {
             px_per_bucket
         } else {
@@ -219,7 +249,7 @@ impl Stream {
         } else {
             0
         };
-        self.decimate(x, buckets.max(1))
+        buckets.max(1)
     }
 
     /// The decimated range as a plot line, x relative to the range's start (f32 holds an offset where it would lose
@@ -234,6 +264,37 @@ impl Stream {
             color,
             width,
         }
+    }
+
+    /// Like [`Self::series`], but split the visible stroke at each explicit gap.
+    /// Decimate once across the viewport, not once per run: even alternating
+    /// missing samples cannot grow the output beyond two points per bucket.
+    pub fn runs(&self, x: (f64, f64), width_px: f32, color: Rgba, width: f32) -> Vec<Series> {
+        if self.breaks.is_empty() {
+            return vec![self.series(x, width_px, color, width)];
+        }
+        let mut runs = Vec::new();
+        let mut points = Vec::new();
+        let mut previous = None;
+        self.visit_extrema(x, Self::bucket_count(width_px, 2.), |i| {
+            let run = self.breaks.partition_point(|&start| start <= i);
+            if previous.replace(run).is_some_and(|p| p != run) {
+                runs.push(Series {
+                    points: std::mem::take(&mut points),
+                    color,
+                    width,
+                });
+            }
+            points.push(((self.x[i] - x.0) as f32, self.y[i]));
+        });
+        if !points.is_empty() {
+            runs.push(Series {
+                points,
+                color,
+                width,
+            });
+        }
+        runs
     }
 }
 

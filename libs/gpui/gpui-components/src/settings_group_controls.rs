@@ -55,18 +55,25 @@ pub fn control_element(
             chosen,
             side,
         } => {
+            let grid = PictureGrid {
+                side: *side,
+                tags: choices
+                    .iter()
+                    .any(|c| c.picture.is_some() && c.tag.is_some()),
+            };
             let mut group = labeled(id("choices"), Role::RadioGroup, name)
                 .value(row.control.says())
                 .flex()
                 .flex_row()
                 .flex_wrap()
-                .gap(px(8.0));
+                .gap_x(px(8.0))
+                .gap_y(px(if grid.tags { 2. } else { 8. }));
             for (i, choice) in choices.iter().enumerate() {
                 let is_chosen = chosen.as_ref() == Some(&choice.key);
                 let tid = ElementId::Name(format!("{row_id}-tile-{i}").into());
                 group = group.child(spot(
                     tid.clone(),
-                    tile(tid, &row.key, choice, is_chosen, *side, ink, on_set.clone()),
+                    tile(tid, &row.key, choice, is_chosen, grid, ink, on_set.clone()),
                 ));
             }
             group.into_any_element()
@@ -176,6 +183,25 @@ pub fn dropdown_control(
     )
 }
 
+// The key and the switch thumb catch the same overhead light.
+fn face_gradient(top: Rgba, bottom: Rgba) -> gpui::Background {
+    gpui::linear_gradient(
+        180.0,
+        gpui::linear_color_stop(top, 0.0),
+        gpui::linear_color_stop(bottom, 1.0),
+    )
+}
+
+fn contact_shadow() -> gpui::BoxShadow {
+    gpui::BoxShadow {
+        color: gpui::rgba(0x00000059).into(),
+        offset: gpui::point(px(0.0), px(1.0)),
+        blur_radius: px(2.0),
+        spread_radius: px(0.0),
+        inset: false,
+    }
+}
+
 /// One button of a [`Control::Buttons`] row.
 pub(super) fn press_button(
     id: ElementId,
@@ -209,11 +235,26 @@ pub(super) fn press_button(
             .opacity(0.55),
         None => {
             let (row_key, key) = (row_key.clone(), press.key.clone());
-            let edge = ink.edge;
+            let base = ink.raised;
+            let lit = base.blend(gpui::rgba(0xffffff12));
+            let caught = base.blend(gpui::rgba(0xffffff1f));
+            let reflected = base.blend(Rgba {
+                a: 0.16,
+                ..ink.accent
+            });
             node.border_color(ink.line)
+                .bg(face_gradient(lit, base))
+                .shadow(vec![contact_shadow()])
                 .text_color(ink.plain)
                 .cursor_pointer()
-                .hover(move |s| s.border_color(edge))
+                .hover(move |s| s.border_color(ink.edge).bg(face_gradient(caught, lit)))
+                // Reverse the light and lower the centred label by one point inside the fixed
+                // target. Leave the shadow slot alone: keyboard focus uses it for the ring.
+                .active(move |s| {
+                    s.pt(px(2.0))
+                        .border_color(ink.accent)
+                        .bg(face_gradient(base, reflected))
+                })
                 .on_click(move |_, window, cx| on_set(&row_key, Set::Pick(key.clone()), window, cx))
         }
     }
@@ -221,7 +262,7 @@ pub(super) fn press_button(
 
 /// The small tag after a name ("LABS").
 pub fn tag_chip(words: SharedString, ink: SettingsInk) -> gpui::Div {
-    div()
+    let chip = div()
         .flex_none()
         .px(px(4.0))
         .rounded(px(3.0))
@@ -230,8 +271,36 @@ pub fn tag_chip(words: SharedString, ink: SettingsInk) -> gpui::Div {
         .font_family(theme::MONO)
         .text_size(px(9.0))
         .font_weight(FontWeight::BOLD)
-        .text_color(ink.labs)
-        .child(words)
+        .text_color(ink.labs);
+    #[cfg(target_os = "macos")]
+    let chip = if words.as_ref() == "LABS" {
+        use vulpine_gpui_looks::metal::{Alloy, Ground, MetalLook};
+        let ground = if ink.raised.g > 0.5 {
+            Ground::Light
+        } else {
+            Ground::Dark
+        };
+        let look = MetalLook::preset(Alloy::Gold, ground);
+        chip.relative()
+            .child(crate::metal::inlay(look, 3.).absolute().inset(px(-1.)))
+    } else {
+        chip
+    };
+    chip.child(words)
+}
+
+/// Keep the columns aligned when some choices have a tag. A corner
+/// overlay would cover the upper half of a small circular preview.
+#[derive(Clone, Copy)]
+pub(super) struct PictureGrid {
+    pub side: f32,
+    pub tags: bool,
+}
+
+impl PictureGrid {
+    fn width(self) -> f32 {
+        self.side + if self.tags { 52. } else { PICTURE_MARGIN }
+    }
 }
 
 pub(super) fn tile(
@@ -239,7 +308,7 @@ pub(super) fn tile(
     row_key: &SharedString,
     choice: &Choice,
     is_chosen: bool,
-    side: f32,
+    grid: PictureGrid,
     ink: SettingsInk,
     on_set: OnSet,
 ) -> Node {
@@ -255,7 +324,7 @@ pub(super) fn tile(
         .flex()
         .flex_col()
         .items_center()
-        .gap(px(5.0))
+        .gap(px(if grid.tags { 1. } else { 5. }))
         .rounded(px(theme::RADIUS))
         .bg(if is_chosen { ink.active } else { ink.raised })
         .ringed(ink.ring);
@@ -275,20 +344,27 @@ pub(super) fn tile(
         FontWeight::NORMAL
     };
     let color = if is_chosen { ink.accent } else { ink.plain };
+    let side = grid.side;
     node = match &choice.picture {
-        // A picture tile: the picture, its name under it on one line (cut with an ellipsis when long), and the tag
-        // as a badge over the tile's corner, so a row of tiles keeps one width.
         Some(picture) => node
-            .w(px(side + PICTURE_MARGIN))
-            .pt(px(7.0))
-            .pb(px(5.0))
+            .w(px(grid.width()))
+            .pt(px(if grid.tags { 2. } else { 7. }))
+            .pb(px(if grid.tags { 1. } else { 5. }))
             .px(px(3.0))
             .child(
                 div()
-                    .size(px(side))
-                    .rounded(px(side / 2.0))
-                    .overflow_hidden()
-                    .child(img(picture.clone()).size_full()),
+                    .flex()
+                    .items_center()
+                    .gap(px(5.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(side))
+                            .rounded(px(side / 2.0))
+                            .overflow_hidden()
+                            .child(img(picture.clone()).size_full()),
+                    )
+                    .children(choice.tag.clone().map(|tag| tag_chip(tag, ink))),
             )
             .child(
                 div()
@@ -299,14 +375,7 @@ pub(super) fn tile(
                     .font_weight(weight)
                     .text_color(color)
                     .child(choice.label.clone()),
-            )
-            .children(choice.tag.clone().map(|tag| {
-                div()
-                    .absolute()
-                    .top(px(3.0))
-                    .right(px(3.0))
-                    .child(tag_chip(tag, ink).bg(ink.raised))
-            })),
+            ),
         None => {
             let mut words = div()
                 .flex()
@@ -401,6 +470,14 @@ fn swatch(
 /// How much wider a picture tile is than its picture (room for a name under it), points.
 pub const PICTURE_MARGIN: f32 = 30.0;
 
+fn raised_thumb<S: Styled>(thumb: S) -> S {
+    thumb.size(px(16.0)).shadow(vec![contact_shadow()])
+}
+
+fn pressed_thumb(style: gpui::StyleRefinement) -> gpui::StyleRefinement {
+    style.w(px(20.0)).h(px(14.0)).shadow_none()
+}
+
 fn switch(
     id: ElementId,
     row_key: &SharedString,
@@ -437,13 +514,60 @@ fn switch(
     } else {
         ink.edge
     };
-    node.cursor_pointer()
+    let face = ink.knob.unwrap_or(if on { ink.plain } else { ink.hint });
+    // The track owns the press. Its justification pins the outer edge of the thumb, so the
+    // extra width extends toward the other stop without changing the value or the hit box.
+    let thumb = raised_thumb(div().id("thumb"))
+        // GPUI registers group-active listeners only on children with their own hitbox.
+        .cursor_pointer()
+        .rounded(px(999.0))
+        .bg(face_gradient(
+            face.blend(gpui::rgba(0xffffff29)),
+            face.blend(gpui::rgba(0x00000014)),
+        ))
+        .group_active("settings-switch", pressed_thumb);
+    node.group("settings-switch")
+        .cursor_pointer()
         .hover(move |s| s.bg(hovered))
         .on_click(move |_, window, cx| on_set(&row_key, Set::Toggle(!on), window, cx))
-        .child(
-            div()
-                .size(px(16.0))
-                .rounded(px(999.0))
-                .bg(ink.knob.unwrap_or(if on { ink.plain } else { ink.hint })),
-        )
+        .child(thumb)
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{px, Refineable, Style, StyleRefinement};
+
+    #[test]
+    fn pressed_thumb_flattens_without_crossing_the_opposite_stop() {
+        let mut style = Style::default();
+        style.refine(&super::raised_thumb(StyleRefinement::default()));
+        assert_eq!(style.size.width, px(16.0).into());
+        assert_eq!(style.size.height, px(16.0).into());
+        assert_eq!(style.box_shadow.len(), 1);
+
+        style.refine(&super::pressed_thumb(StyleRefinement::default()));
+        // Either outer edge stays put. The centre travels only 2 of the 16 points to the other stop.
+        assert_eq!(style.size.width, px(20.0).into());
+        assert_eq!(style.size.height, px(14.0).into());
+        assert!(style.box_shadow.is_empty());
+    }
+
+    #[test]
+    fn a_tagged_preview_has_room_for_the_art_and_the_full_labs_chip() {
+        let grid = super::PictureGrid {
+            side: 30.,
+            tags: true,
+        };
+        // 32pt chip, 5pt gap, 3pt padding + 1pt border each side.
+        assert!(grid.width() >= grid.side + 32. + 5. + 8.);
+        assert!(3. * grid.width() + 2. * 8. <= 264.);
+        assert_eq!(
+            super::PictureGrid {
+                tags: false,
+                ..grid
+            }
+            .width(),
+            60.
+        );
+    }
 }

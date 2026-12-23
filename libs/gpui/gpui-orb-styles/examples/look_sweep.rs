@@ -105,32 +105,25 @@ fn measure(
             }
             let rgba = picture(&gpu.device, &gpu.queue, &renderer, &u, (side, side));
             let (mut sum, mut count) = (0.0, 0.0);
-            for (i, p) in rgba.chunks_exact(4).enumerate() {
-                let (x, y) = (
-                    (i as u32 % side) as f64 - mid,
-                    (i as u32 / side) as f64 - mid,
-                );
-                if x * x + y * y <= reach * reach {
-                    sum += 0.2126 * f64::from(p[0])
-                        + 0.7152 * f64::from(p[1])
-                        + 0.0722 * f64::from(p[2]);
-                    count += 1.0;
-                }
-            }
-            lights.push(sum / count);
             let cells = (side / 16) as usize;
             let mut grid = vec![0.0; cells * cells];
-            for (i, p) in rgba.chunks_exact(4).enumerate() {
+            for (i, p) in rgba.as_chunks::<4>().0.iter().enumerate() {
                 let (x, y) = (i % side as usize, i / side as usize);
+                let (dx, dy) = (x as f64 - mid, y as f64 - mid);
+                let luma =
+                    0.2126 * f64::from(p[0]) + 0.7152 * f64::from(p[1]) + 0.0722 * f64::from(p[2]);
+                if dx * dx + dy * dy <= reach * reach {
+                    sum += luma;
+                    count += 1.0;
+                }
                 let (cx, cy) = ((x / 16).min(cells - 1), (y / 16).min(cells - 1));
                 // the blocks inside the disc only (their centres within 48 px of the middle at 128 px)
                 let (bx, by) = (cx as f64 * 16.0 + 8.0 - 64.0, cy as f64 * 16.0 + 8.0 - 64.0);
                 if bx * bx + by * by <= 48.0 * 48.0 {
-                    grid[cy * cells + cx] += 0.2126 * f64::from(p[0])
-                        + 0.7152 * f64::from(p[1])
-                        + 0.0722 * f64::from(p[2]);
+                    grid[cy * cells + cx] += luma;
                 }
             }
+            lights.push(sum / count);
             blocks.push(grid);
         }
         let (mut tog, mut spans) = (0.0, 0.0);

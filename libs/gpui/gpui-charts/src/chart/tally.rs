@@ -10,8 +10,8 @@
 //! - **Grow.** [`Tally::grown_from`] draws a change part way: dots new since the stacks it names grow in (a small
 //!   overshoot), left to right across the columns that changed and bottom up within each, and dots that left shrink
 //!   away first. [`tally`] keeps the stacks it last showed in the window and plays a change over [`RUN_SECS`] on the
-//!   kit's fades' clock (`vulpine_gpui_components::presence`), so a gate's held clock steps it; the first draw grows every dot
-//!   in. Reduce Motion (macOS's, or a gate's land-at-once) lands it at once. The window is asked for frames only while a
+//!   kit's motion clock (`vulpine_gpui_components::presence::motion_secs`, a step clock: a stall costs the grow-in one
+//!   50 ms step), so a gate's held clock steps it; the first draw grows every dot in. Reduce Motion (macOS's, or a gate's land-at-once) lands it at once. The window is asked for frames only while a
 //!   change is under way: 0 at rest.
 //! - **Lens.** [`Tally::lens`] swells the dots near the pointer (up to [`LENS_GAIN`] more, reaching [`LENS_PITCHES`]
 //!   pitches), in place: no dot moves and no two swollen neighbours touch. [`tally`] follows the pointer over its box and
@@ -25,8 +25,7 @@
 //!   `tally` feature turns on; without it every change lands at once (as under Reduce Motion).
 //!
 //! Library-shaped: counts and colors in, nothing about what a kind means, no words of its own; the caller names the
-//! chart, says its point and draws its legend. Re-derived by watching a private reference (a spend card's "by the
-//! hour" strip of round dots, each about four attempts, colored by how each was settled); no code taken.
+//! chart, says its point and draws its legend.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -402,15 +401,53 @@ impl Chart for Tally {
             None
         };
         let (mut dots, mut lit) = (Vec::new(), Vec::new());
+        let mut glass = Vec::new();
         for (c, r, kind, scale) in self.drawn(w, h) {
             let (x, y, full) = self.dot(c, r, w, h);
             let radius = full * scale;
             if radius <= 0.05 {
                 continue;
             }
-            let color = kind
+            let mut color = kind
                 .and_then(|k| self.kinds.get(usize::from(k)).copied())
                 .unwrap_or(self.empty);
+            if kind.is_some() && look == PaintMode::Flat {
+                let shine = (scale - 1.).clamp(0., 0.5);
+                let white = Rgba {
+                    r: 1.,
+                    g: 1.,
+                    b: 1.,
+                    a: color.a,
+                };
+                color = fx::mix(color, white, shine);
+                // The glint sits inside its own bead and follows the lens.
+                // On a micro chart there is no room for a separate glint.
+                if full >= 3.6 && radius > 1.5 {
+                    glass.push(Figure::Dot {
+                        x: x - radius * 0.23,
+                        y: y - radius * 0.32,
+                        r: radius * 0.40,
+                        color: fx::mix(color, white, 0.64),
+                    });
+                    glass.push(Figure::Dot {
+                        x,
+                        y: y + radius * 0.46,
+                        r: radius * 0.28,
+                        color: fx::mix(color, self.empty, 0.28),
+                    });
+                }
+                if shine > 0. && full >= 3.6 {
+                    dots.push(Figure::Dot {
+                        x,
+                        y,
+                        r: full * 1.6,
+                        color: Rgba {
+                            a: shine * 0.54,
+                            ..color
+                        },
+                    });
+                }
+            }
             let dot = Figure::Dot {
                 x,
                 y,
@@ -428,6 +465,7 @@ impl Chart for Tally {
             out.extend(glow(&lit, across.min(up) * 0.35, 0.45, w, h));
         }
         out.extend(fx::relook(dots, look, w, h));
+        out.extend(glass);
         out
     }
 }
@@ -460,7 +498,8 @@ pub fn tally(
     let held = window.use_keyed_state(ElementId::Name(format!("{id}-tally").into()), cx, |_, _| {
         Held::default()
     });
-    let now = presence::clock_secs();
+    // The motion clock: a stall costs the grow-in one 50 ms step, not its end.
+    let now = presence::motion_secs();
     let stacks = tally.stacks();
     let (before, since, pointer, bounds) = held.update(cx, |h, _| {
         if h.shown.as_ref() != Some(&stacks) {

@@ -1,0 +1,1422 @@
+{
+  "name": "pounce",
+  "about": "Pounce: a fox mousing, the leap and the landing. Contact Call's pips carry the meaning; Underfoot's felt pad lands under them.",
+  "source": "Original interface sounds for a voice assistant: one palette (root 220 Hz; ratios 1, 3/2, 7/4), built for the usage map in examples/scores/moments.txt. MIT OR Apache-2.0",
+  "cues": {
+    "tap": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 5280.0,
+          "attack": 0.006,
+          "decay": 0.11,
+          "peak": 0.25,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 5280.0,
+          "filterQ": 1.5,
+          "attack": 0.006,
+          "decay": 0.0385,
+          "peak": 0.125,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.3,
+          "offset": 0.02
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.21,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "offset": 0.02
+        }
+      ],
+      "vary": {
+        "pitch": 0.01,
+        "level": 0.08
+      }
+    },
+    "type": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 7040.0,
+          "attack": 0.004,
+          "decay": 0.06,
+          "peak": 0.1,
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.1
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.07,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        }
+      ],
+      "vary": {
+        "pitch": 0.01,
+        "level": 0.08
+      }
+    },
+    "select": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.004,
+          "decay": 0.07,
+          "peak": 0.12,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.012,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.15
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.105,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        }
+      ]
+    },
+    "toggle": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 5280.0,
+          "attack": 0.004,
+          "decay": 0.12,
+          "peak": 0.25,
+          "contour": [
+            [
+              0,
+              1.5
+            ],
+            [
+              0.035,
+              1
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 5280.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.041999999999999996,
+          "peak": 0.125,
+          "contour": [
+            [
+              0,
+              1.5
+            ],
+            [
+              0.035,
+              1
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.35
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.245,
+          "contour": [
+            [
+              0,
+              1.5
+            ],
+            [
+              0.035,
+              1
+            ]
+          ]
+        }
+      ]
+    },
+    "open": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 5280.0,
+          "attack": 0.004,
+          "decay": 0.14,
+          "peak": 0.3,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 5280.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.049,
+          "peak": 0.15,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ]
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.004,
+          "decay": 0.09,
+          "peak": 0.14,
+          "offset": 0.07,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          },
+          "from": "normal"
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 6160.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.0315,
+          "peak": 0.07,
+          "offset": 0.07,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "from": "normal"
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.4,
+          "offset": 0.03
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.28,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "offset": 0.03
+        }
+      ]
+    },
+    "close": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 7040.0,
+          "attack": 0.004,
+          "decay": 0.11,
+          "peak": 0.25,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.03,
+              0.75
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 7040.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.0385,
+          "peak": 0.125,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.03,
+              0.75
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.35
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 192.5,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.245,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.05,
+              0.57143
+            ]
+          ]
+        }
+      ]
+    },
+    "success": {
+      "masterGain": 0.08,
+      "room": 1.0,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.003,
+          "decay": 0.045,
+          "peak": 0.2,
+          "grain": {
+            "levels": 24,
+            "dither": true
+          },
+          "from": "normal"
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 6160.0,
+          "filterQ": 1.5,
+          "attack": 0.003,
+          "decay": 0.01575,
+          "peak": 0.06,
+          "from": "normal"
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 5280.0,
+          "attack": 0.004,
+          "decay": 0.12,
+          "peak": 0.25,
+          "offset": 0.05,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.03,
+              0.985
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 5280.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.041999999999999996,
+          "peak": 0.125,
+          "offset": 0.05,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.03,
+              0.985
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.45,
+          "offset": 0.05
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 165.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.315,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "offset": 0.05
+        }
+      ]
+    },
+    "error": {
+      "masterGain": 0.08,
+      "room": 1.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 770.0,
+          "attack": 0.004,
+          "decay": 0.14,
+          "peak": 0.25,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.97
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          }
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 440.0,
+          "attack": 0.004,
+          "decay": 0.22,
+          "peak": 0.25,
+          "offset": 0.13,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.1,
+              0.97
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.4
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.28,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        }
+      ]
+    },
+    "navigate": {
+      "masterGain": 0.08,
+      "room": 1.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 440.0,
+          "attack": 0.01,
+          "decay": 0.3,
+          "peak": 0.25,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.05,
+              1.5
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          }
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.005,
+          "decay": 0.08,
+          "peak": 0.1,
+          "offset": 0.1,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          },
+          "from": "normal"
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.3
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.21,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        }
+      ]
+    },
+    "warning": {
+      "masterGain": 0.08,
+      "room": 1.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 660.0,
+          "attack": 0.005,
+          "decay": 0.32,
+          "peak": 0.25,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.25,
+              0.66667
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          },
+          "pulse": {
+            "rate": 12,
+            "depth": 0.5
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.4
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 165.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.28,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.25,
+              0.5
+            ]
+          ]
+        }
+      ]
+    },
+    "loading": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 5280.0,
+          "attack": 0.03,
+          "decay": 0.22,
+          "peak": 0.2,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              1.5
+            ],
+            [
+              0.2,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 5280.0,
+          "filterQ": 1.5,
+          "attack": 0.03,
+          "decay": 0.077,
+          "peak": 0.08,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              1.5
+            ],
+            [
+              0.2,
+              1.16667
+            ]
+          ]
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.02,
+          "decay": 0.16,
+          "peak": 0.1,
+          "offset": 0.24,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              1.5
+            ],
+            [
+              0.2,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 6160.0,
+          "filterQ": 1.5,
+          "attack": 0.02,
+          "decay": 0.055999999999999994,
+          "peak": 0.03,
+          "offset": 0.24,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              1.5
+            ],
+            [
+              0.2,
+              1.16667
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.175,
+          "offset": 0.03
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.1225,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "offset": 0.03
+        }
+      ]
+    },
+    "ready": {
+      "masterGain": 0.08,
+      "room": 1.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 660.0,
+          "attack": 0.005,
+          "decay": 0.18,
+          "peak": 0.22,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          }
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 880.0,
+          "attack": 0.005,
+          "decay": 0.34,
+          "peak": 0.22,
+          "offset": 0.13,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.03,
+              0.985
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          }
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.005,
+          "decay": 0.06,
+          "peak": 0.06,
+          "offset": 0.13,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          },
+          "from": "normal"
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.4
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.28,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.45,
+          "offset": 0.13
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.315,
+          "offset": 0.13,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.03,
+              0.985
+            ]
+          ]
+        }
+      ]
+    },
+    "attention": {
+      "masterGain": 0.08,
+      "room": 1.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 880.0,
+          "attack": 0.005,
+          "decay": 0.35,
+          "peak": 0.3,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          },
+          "pulse": {
+            "rate": 26,
+            "depth": 0.85
+          }
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 1320.0,
+          "attack": 0.005,
+          "decay": 0.3,
+          "peak": 0.2,
+          "offset": 0.45,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          },
+          "pulse": {
+            "rate": 26,
+            "depth": 0.85
+          },
+          "from": "strong"
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 880.0,
+          "attack": 0.005,
+          "decay": 0.35,
+          "peak": 0.3,
+          "offset": 0.9,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.5
+            ],
+            [
+              0.07,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 14,
+            "dither": true
+          },
+          "pulse": {
+            "rate": 26,
+            "depth": 0.85
+          },
+          "from": "strong"
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.15
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.105,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.1,
+          "offset": 0.45,
+          "from": "strong"
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.07,
+          "offset": 0.45,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "from": "strong"
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.1,
+          "offset": 0.9,
+          "from": "strong"
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 110.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.07,
+          "offset": 0.9,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "from": "strong"
+        }
+      ]
+    },
+    "count": {
+      "masterGain": 0.08,
+      "room": 0.5,
+      "layers": [
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 5280.0,
+          "attack": 0.004,
+          "decay": 0.07,
+          "peak": 0.2,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.16667
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          }
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 5280.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.0245,
+          "peak": 0.1,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.16667
+            ]
+          ]
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 6160.0,
+          "attack": 0.004,
+          "decay": 0.07,
+          "peak": 0.2,
+          "offset": 0.08,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.14286
+            ]
+          ],
+          "grain": {
+            "levels": 24,
+            "dither": true
+          },
+          "from": "strong"
+        },
+        {
+          "kind": "noise",
+          "filterType": "bandpass",
+          "filterFrequency": 6160.0,
+          "filterQ": 1.5,
+          "attack": 0.004,
+          "decay": 0.0245,
+          "peak": 0.1,
+          "offset": 0.08,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.018,
+              1.14286
+            ]
+          ],
+          "from": "strong"
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.25
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 165.0,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.175,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ]
+        },
+        {
+          "kind": "noise",
+          "filterType": "lowpass",
+          "filterFrequency": 320,
+          "filterQ": -3,
+          "attack": 0.006,
+          "decay": 0.08,
+          "peak": 0.25,
+          "offset": 0.08,
+          "from": "strong"
+        },
+        {
+          "kind": "tone",
+          "waveform": "sine",
+          "frequency": 192.5,
+          "attack": 0.006,
+          "decay": 0.16,
+          "peak": 0.175,
+          "offset": 0.08,
+          "contour": [
+            [
+              0,
+              1
+            ],
+            [
+              0.06,
+              0.75
+            ]
+          ],
+          "from": "strong"
+        }
+      ],
+      "vary": {
+        "pitch": 0.01,
+        "level": 0.08
+      }
+    }
+  }
+}

@@ -230,7 +230,10 @@ impl HexMeter {
     pub fn honeycomb(&self, w: f32, h: f32) -> Honeycomb {
         let order = self.order();
         let fills = cells::meter(order.len(), self.share());
-        let edge = fills.iter().rposition(|f| *f > 0.0);
+        let edge = fills
+            .iter()
+            .rposition(|f| *f > 0.0)
+            .filter(|_| self.share() < 1.0);
         let marks = order
             .iter()
             .zip(&fills)

@@ -81,6 +81,15 @@ fn a_plot_packs_its_tops_floors_and_ticks_and_says_its_mark() {
     assert_eq!(&u[64..68], &palette().mark);
     assert_eq!(&u[88..92], &palette().series[5]);
     assert_eq!(u[67], 1.0, "ordinary callers retain settled focus");
+    let mut spectral = u;
+    assert_eq!(spectral[4], 0.);
+    enable_spectrum(&mut spectral);
+    assert_eq!(spectral[4], 1.);
+    spectral[4] = 0.;
+    assert_eq!(
+        spectral, u,
+        "spectrum changes only the unused plot row count"
+    );
     let mut faded = u;
     set_focus_opacity(&mut faded, 0.25);
     assert_eq!(faded[67], 0.25);
@@ -113,6 +122,9 @@ fn a_plot_packs_its_tops_floors_and_ticks_and_says_its_mark() {
         0.5,
     );
     assert_eq!(&u[52..54], &[-1.0, -1.0]);
+    let mut unchanged = u;
+    enable_spectrum(&mut unchanged);
+    assert_eq!(unchanged, u);
 }
 
 #[test]

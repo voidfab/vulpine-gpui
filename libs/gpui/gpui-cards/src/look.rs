@@ -10,6 +10,7 @@
 
 use crate::gpui::Rgba;
 use crate::material::Material;
+use vulpine_gpui_components::look::InkScale;
 
 use super::tone::{DeltaTone, StateTone};
 
@@ -82,6 +83,7 @@ impl PanelLook {
             look: self,
             material,
             scale: None,
+            colormap: None,
         }
     }
 }
@@ -96,9 +98,28 @@ pub struct CardLook {
     /// frame, the well, the rules and the material's 1 pt rims are then one device pixel wide. `None` draws them 1 pt
     /// wide, as before.
     pub scale: Option<u16>,
+    /// Optional ink for heat tiles and dot-matrix charts.
+    pub colormap: Option<InkScale>,
 }
 
 impl CardLook {
+    /// Choose a shared colormap by id (for example `viridis`, `magma`, `amber`).
+    /// Unknown ids are refused rather than silently changing the scale.
+    pub fn with_colormap(self, id: &str) -> Option<Self> {
+        Some(Self {
+            colormap: Some(InkScale::parse(id)?),
+            ..self
+        })
+    }
+
+    /// The card's own tokens, including the scale read by both chart and legend.
+    pub fn tokens(self) -> PanelTokens {
+        PanelTokens {
+            colormap: self.colormap,
+            ..self.look.look()
+        }
+    }
+
     /// This look drawn in a window of display scale `scale` (`Window::scale_factor`): its edges one device pixel wide.
     pub fn at_scale(self, scale: f32) -> CardLook {
         let hundredths = if scale.is_finite() {
@@ -127,6 +148,8 @@ impl From<PanelLook> for CardLook {
 /// One look's tokens (0xRRGGBB, or 0xAARRGGBB for a tint).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PanelTokens {
+    /// The intensity ramp for numeric marks, never for status or prose.
+    pub colormap: Option<InkScale>,
     pub page: u32,
     pub ground: u32,
     pub well: u32,
@@ -158,6 +181,7 @@ pub struct PanelTokens {
 }
 
 pub const GRAPHITE: PanelTokens = PanelTokens {
+    colormap: None,
     page: 0x101113,
     ground: 0x1b1c1f,
     well: 0x131416,
@@ -187,6 +211,7 @@ pub const GRAPHITE: PanelTokens = PanelTokens {
 };
 
 pub const FIELD_KIT: PanelTokens = PanelTokens {
+    colormap: None,
     page: 0x050607,
     ground: 0x0b0d0e,
     well: 0x070809,
@@ -216,6 +241,7 @@ pub const FIELD_KIT: PanelTokens = PanelTokens {
 };
 
 pub const PORCELAIN: PanelTokens = PanelTokens {
+    colormap: None,
     page: 0xe3dccf,
     ground: 0xece6dc,
     well: 0xfaf7f1,
@@ -274,6 +300,7 @@ pub fn faded(token: u32, opacity: f32) -> Rgba {
 /// set's ok, warn and bad, tinted as graphite tints them. The Gateway's 8 pt corners; titles in sentence case. Not one
 /// of Vigil's looks: it sits apart from the frozen kit's table above, which a test holds equal.
 pub const FOX: PanelTokens = PanelTokens {
+    colormap: None,
     page: 0x0f1216,
     ground: 0x171b21,
     well: 0x14181d,
@@ -367,6 +394,11 @@ impl PanelTokens {
     pub fn heat(&self, level: u8, peak: bool) -> Rgba {
         if peak {
             return color(self.ink);
+        }
+        if let Some(scale) = self.colormap
+            && level > 0
+        {
+            return color(scale.stops()[usize::from(level.min(4) - 1)]);
         }
         match level {
             0 => color(self.mark_soft),

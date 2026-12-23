@@ -136,6 +136,19 @@ pub fn liquid_segments(
     liquid::segments(&liquid::key(&id.into(), items))
 }
 
+/// Center of the chosen segment after wrapping, in the picking window's coordinates.
+#[cfg(all(feature = "goo", target_os = "macos"))]
+pub fn segment_center(
+    id: impl Into<ElementId>,
+    items: &[(SharedString, SharedString)],
+    picked: &SharedString,
+    window: &gpui::Window,
+) -> Option<(f32, f32)> {
+    let index = items.iter().position(|(key, _)| key == picked)?;
+    let p = liquid::segment_in(&liquid::key(&id.into(), items), index, window)?.center();
+    Some((p.x.into(), p.y.into()))
+}
+
 #[cfg(all(feature = "goo", target_os = "macos"))]
 #[path = "segmented_liquid.rs"]
 mod liquid;

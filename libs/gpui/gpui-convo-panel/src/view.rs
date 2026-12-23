@@ -193,7 +193,9 @@ pub fn text_block(
 
 /// [`text_block`] with the block's runs already built (`None`: drawn plain), for a host that keeps them across
 /// renders and builds them again only when the block's words change (or its look). A link opens in the system's
-/// browser.
+/// browser; each link is a Link node of its own on the block's node, which a screen reader presses ([`LinkNodes`]).
+///
+/// [`LinkNodes`]: crate::inline::LinkNodes
 pub fn text_block_read(
     id: impl Into<ElementId>,
     block: &TextBlock,
@@ -201,18 +203,46 @@ pub fn text_block_read(
     look: &Tokens,
     code: Option<AnyElement>,
 ) -> AnyElement {
+    text_block_with_ink(id, block, runs, look, code, None)
+}
+
+/// Decorate the single shaped text without replacing its links, copy
+/// ranges or accessible node. `None` keeps the plain-text fast path.
+pub fn text_block_with_ink(
+    id: impl Into<ElementId>,
+    block: &TextBlock,
+    runs: Option<&Runs>,
+    look: &Tokens,
+    code: Option<AnyElement>,
+    ink: Option<&dyn Fn(AnyElement, gpui::TextLayout) -> AnyElement>,
+) -> AnyElement {
     let k = &look.colors;
     let f = &look.fonts;
-    let runs = runs.filter(|r| !r.plain);
+    let runs = runs.filter(|r| !r.plain || ink.is_some());
     let shown = runs.map_or(block.text.as_str(), |r| r.text.as_ref());
-    let text = match runs {
-        Some(r) => inline::styled("words", r.clone(), |url, cx| cx.open_url(url)),
-        None => SharedString::from(block.text.clone()).into_any_element(),
+    let (text, links) = match runs {
+        Some(r) => {
+            let (text, links, layout) =
+                inline::styled_with_layout("words", r.clone(), |url, cx| cx.open_url(url));
+            let text = match ink {
+                Some(decorate) => decorate(text, layout),
+                None => text,
+            };
+            (text, links)
+        }
+        None => (
+            SharedString::from(block.text.clone()).into_any_element(),
+            None,
+        ),
     };
     let node = labeled(id, block_role(block.kind), block.kind.name())
         .aria_value(clip(shown, VALUE_BYTES))
         .w_full()
         .text_color(k.assistant_text);
+    let node = match links {
+        Some(links) => links.attach(node),
+        None => node,
+    };
     match block.kind {
         BlockKind::Heading(level) => node
             .text_size(px(if level <= 2 {

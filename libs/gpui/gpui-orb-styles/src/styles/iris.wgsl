@@ -296,7 +296,8 @@ fn orb(fc: vec2f) -> vec4f {
         // STRIATIONS: sixty fibres in the core (the page's stroma), each catching the key light where it faces it,
         // and the reticle acquiring a target along them.
         if !small && vr > 6.0 {
-            let fa = thc - P_rotation() * 0.35;
+            // The tool search and its image on the glass share a bearing.
+            let fa = thc - P_rotation() * select(0.35, 0.0, P_ret_work() > 0.0);
             let k = fa / IR_TAU * 60.0;
             let ki = round(k);
             let idx = gmod(ki, 60.0);
@@ -555,6 +556,60 @@ fn orb(fc: vec2f) -> vec4f {
         {
             let t = (r - (IR_BLADE - 7.0)) / 7.0;
             lens = vec4f(mix(lens.rgb, black, 0.55 * clamp(t, 0.0, 1.0)), 1.0);
+        }
+
+        // A second image of the search, reflected in the rangefinder glass.
+        // Anchor the scale to the housing, not the wandering pupil. At icon
+        // size these sights still read when the fine fibres are omitted.
+        let work = P_ret_work() * max(P_ret_search(), P_ret_flash());
+        if work > 0.001 {
+            let hit = P_ret_flash();
+            let red = C_lock();
+            let light = mix(red, white, 0.61);
+            let a = P_ret_head() * IR_TAU / 60.0;
+            let behind = gmod(a - th_abs, IR_TAU);
+            let ray = ir_wrap(th_abs - a);
+            let aim = clamp((P_ret_tail() - 3.0) / 6.0, 0.0, 1.0);
+            let track = mix(42.0, 34.0, aim) - hit * 2.8;
+            let dr = r - track;
+            let quarter = ir_wrap(th_abs * 4.0) * 0.25;
+            let span = abs(quarter) * track;
+            // Recessed rails, flared at the four stops. A silver needle
+            // leaves a hot wake on the passing edges of the shutter.
+            let notch = 1.0 - sstep(9.0, 10.0, span);
+            let edge = ir_stroke(dr, max(0.7, aa * 0.78), aa);
+            let endcap = ir_stroke(span - 9.0, max(0.9, aa), aa) * ir_fill(abs(dr + 1.8) - 2.2, aa);
+            let groove = exp(-dr * dr / 15.0);
+            let heat = exp(-behind * 1.7) + 0.5 * exp(-ray * ray * 300.0);
+            let needle = ir_stroke(ray * track, max(1.15, aa), aa) * ir_fill(abs(dr) - 3.0, aa);
+            let halo = exp(-ray * ray * 26.0 - dr * dr / 104.0);
+            let rails = max(edge * notch, endcap);
+            var sight = lens.rgb * (1.0 - groove * 0.66);
+            sight += red * (edge * (0.22 + heat) + 0.46 * halo + hit * groove * 0.85);
+            sight += light * (rails * (0.65 + hit) + needle);
+            // Three sockets on the horizontal brackets latch in order.
+            // Keep the dark channel behind each lamp even over a bright blade.
+            let axis = vec2f(abs(p.x), p.y * sign(p.x));
+            let pitch = max(3.65, aa * 2.35);
+            let slot = clamp(round(axis.y / pitch), -1.0, 1.0);
+            let dist = length(axis - vec2f(track + 4.8, slot * pitch));
+            let size = max(1.05, aa * 0.76);
+            let live = step(slot + 2.0, P_ret_range());
+            let socket = ir_fill(dist - size - 0.85, aa);
+            let lamp = ir_fill(dist - size, aa);
+            sight = mix(sight, field, socket);
+            sight += mix(red * 0.47, light, live) * lamp;
+            // A partial answer comes in from both banks of lamps. Only
+            // the last result lights the whole circumference.
+            let u_pull = P_ret_pull();
+            if u_pull > 0.0 {
+                let receive = sin(u_pull * 0.5 * IR_TAU);
+                let front = dr + 16.0 * u_pull;
+                let ends = 1.0 - sstep(0.26, 0.38, abs(ir_wrap(th_abs * 2.0)) * 0.5);
+                let catchment = ir_stroke(front, max(1.6, aa), aa) + 0.38 * exp(-abs(front) * 0.36);
+                sight += mix(light, white, 0.65) * catchment * ends * receive;
+            }
+            lens = vec4f(mix(lens.rgb, sight, work), 1.0);
         }
 
         // The glass: one soft sheen over the lens.

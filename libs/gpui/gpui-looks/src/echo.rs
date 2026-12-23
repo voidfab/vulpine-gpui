@@ -23,10 +23,6 @@
 //!   moved seed or new settings put it at the ceiling, otherwise it shrinks by the loop's contraction (gain times the hue
 //!   turn's norm; the rail and the bilinear taps never stretch a difference). [`Echo::settled`] is true once the gain is
 //!   under unity and the bound is under [`EPSILON`], so a host stops asking for frames at rest.
-//!
-//! Technique reference only (no licence on the source; re-derived here from its formulas, nothing copied): the soft-rail
-//! amplifier, the gain about mid-grey, the outside-the-frame rule and the affine map with `then` after lightherder's
-//! feedback shader.
 
 use std::f32::consts::FRAC_1_SQRT_2;
 
@@ -53,66 +49,62 @@ pub fn rail(x: f32, h: f32) -> f32 {
     }
 }
 
-/// A 2D affine map `p -> m p + t`.
+/// An affine map of the plane: a point `p` goes to `m p + t`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Affine2 {
+    /// The linear part as rows: `m[r][c]` is row `r`, column `c`.
     pub m: [[f32; 2]; 2],
+    /// The offset added after the linear part.
     pub t: [f32; 2],
 }
 
 impl Affine2 {
+    /// The map that leaves every point where it is.
     pub const IDENTITY: Affine2 = Affine2 {
         m: [[1.0, 0.0], [0.0, 1.0]],
         t: [0.0, 0.0],
     };
 
-    pub fn translate(d: [f32; 2]) -> Affine2 {
+    /// Moves every point by `by`.
+    pub fn translate(by: [f32; 2]) -> Affine2 {
         Affine2 {
-            t: d,
+            t: by,
             ..Affine2::IDENTITY
         }
     }
 
-    pub fn scale(s: [f32; 2]) -> Affine2 {
+    /// Stretches x by `by[0]` and y by `by[1]`, about the origin.
+    pub fn scale(by: [f32; 2]) -> Affine2 {
         Affine2 {
-            m: [[s[0], 0.0], [0.0, s[1]]],
-            t: [0.0, 0.0],
+            m: [[by[0], 0.0], [0.0, by[1]]],
+            ..Affine2::IDENTITY
         }
     }
 
-    /// A turn by `a` radians (in a y-down frame a positive turn is clockwise on screen).
-    pub fn rotate(a: f32) -> Affine2 {
-        let (s, c) = a.sin_cos();
+    /// Turns about the origin by `radians`: the x axis goes toward the y axis, which is clockwise on a y-down screen.
+    pub fn rotate(radians: f32) -> Affine2 {
+        let (sin, cos) = radians.sin_cos();
         Affine2 {
-            m: [[c, -s], [s, c]],
-            t: [0.0, 0.0],
+            m: [[cos, -sin], [sin, cos]],
+            ..Affine2::IDENTITY
         }
     }
 
-    /// This map, then `next`.
+    /// This map first, `next` after it.
     pub fn then(self, next: Affine2) -> Affine2 {
-        let a = next.m;
-        let b = self.m;
+        // next(self(p)) = B (A p + a) + b = (B A) p + (B a + b)
+        let (a, b) = (self.m, next.m);
+        let m =
+            std::array::from_fn(|r| std::array::from_fn(|c| b[r][0] * a[0][c] + b[r][1] * a[1][c]));
         Affine2 {
-            m: [
-                [
-                    a[0][0] * b[0][0] + a[0][1] * b[1][0],
-                    a[0][0] * b[0][1] + a[0][1] * b[1][1],
-                ],
-                [
-                    a[1][0] * b[0][0] + a[1][1] * b[1][0],
-                    a[1][0] * b[0][1] + a[1][1] * b[1][1],
-                ],
-            ],
+            m,
             t: next.apply(self.t),
         }
     }
 
+    /// Where the map sends the point `p`.
     pub fn apply(&self, p: [f32; 2]) -> [f32; 2] {
-        [
-            self.m[0][0] * p[0] + self.m[0][1] * p[1] + self.t[0],
-            self.m[1][0] * p[0] + self.m[1][1] * p[1] + self.t[1],
-        ]
+        std::array::from_fn(|r| self.m[r][0] * p[0] + self.m[r][1] * p[1] + self.t[r])
     }
 }
 

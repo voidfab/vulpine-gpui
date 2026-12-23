@@ -14,7 +14,7 @@ omuzaki, which `vrm` and `vrm-scene` link, is MIT OR Apache-2.0.
 - `registry`: registers the bounded GLB reader with the core's format registry. Meshy and `GltfAvatar` use this
   known-GLB route; VRM remains a separate importer and is not registered as plain GLB. Meshy's separate opt-in
   `Source::Registered` accepts caller-registered, stateful bytes-only converters to GLB and surfaces their findings; the
-  [format baseline](../gpui-scene3d/FORMATS.md) distinguishes the tested native OBJ/FBX adapters from built-in formats.
+  [format table](../gpui-scene3d/FORMATS.md) says which formats have a loader here (OBJ and FBX have none).
 - `avatar`: the avatar puppeting contract every avatar scene speaks, whatever the rig (`Command`, `Pick`, `Expression`,
   the gaze, the lips track, the mood, the director and the instinct; always on: no renderer in it), and a glTF model as
   a bring-your-own avatar (`GltfAvatar`, the core's `Avatar` trait): its clips played on the CPU (`advance`, `pose`),
@@ -103,7 +103,7 @@ omuzaki, which `vrm` and `vrm-scene` link, is MIT OR Apache-2.0.
 ## Run and test
 
 - The Meshy and VRM scenes' GPU tests need their features (`--features meshy`, `--features vrm-scene`) and a Metal
-  device; run cargo on a build host.
+  device.
 
 ## License
 

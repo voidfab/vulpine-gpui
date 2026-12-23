@@ -1,0 +1,24 @@
+# Tessar type, 100 mm f/5.6 (US 1,849,681, first example)
+#
+# US patent 1,849,681 (Willy Merté and Ernst Wandersleb, for Carl Zeiss, Jena; March 15, 1932), first example,
+# figure 1: radii, thicknesses, glasses and the stop's place (b1 and b2). The aperture ratio is the one the
+# patent's text names, 1 : 5.657, the f/5.6 mark.
+#
+# Ours, not the patent's (estimates; lenses.py beside this file works them out):
+# - every semi-aperture: the axial beam at f/5.657 and, but at the stop, a 10% margin
+# - the back focus, the last row's distance: 86.988 mm, at the 99.81 mm these numbers focus at
+# - which surfaces are coated
+
+name: Tessar type, 100 mm f/5.6 (US 1,849,681, first example)
+focal_length: 100.00
+
+surfaces:
+# radius       thickness    ior      abbe     semi_ap   coating
+  23.4000      4.3000       1.58315  59.30    9.722     1
+  0            2.3000       1.00000  0.00     9.306     0
+  -81.3000     2.5000       1.58215  42.00    8.808     1
+  22.4000      4.2000       1.00000  0.00     8.304     0
+  stop         1.3000       1.00000  0.00     7.646     0
+  -322.0000    0.6000       1.58215  42.00    8.455     1
+  27.6000      4.7000       1.67110  47.30    8.515     1
+  -48.3000     86.9878      1.00000  0.00     8.557     0

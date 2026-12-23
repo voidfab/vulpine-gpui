@@ -25,7 +25,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
-use vulpine_gpui_components::gpu_view::{gpu_view, gpu_view_seen, GpuView};
+use vulpine_gpui_components::gpu_view::{gpu_view, gpu_view_seen, Content, GpuView, MetalTarget};
 use vulpine_gpui_components::gpui::{
     canvas, div, px, AnyElement, Bounds, EntityId, InteractiveElement, IntoElement, MouseMoveEvent,
     ParentElement, Pixels, StatefulInteractiveElement, Styled, Window,
@@ -33,7 +33,9 @@ use vulpine_gpui_components::gpui::{
 use vulpine_gpui_components::view3d::arrival::{Arrival, Morph};
 use vulpine_gpui_components::view3d::chart::{ChartBody, PlotColors, Tiling, Unveil};
 use vulpine_gpui_components::view3d::chart_frame::ChartPicture;
-use vulpine_gpui_components::view3d::program_frame::{Program, ProgramContent, Programmed};
+use vulpine_gpui_components::view3d::chart_morph::PlotValues;
+use vulpine_gpui_components::view3d::program_frame::{draw, Program, Programmed};
+use vulpine_gpui_components::view3d::reflected::Reflection;
 use vulpine_gpui_surface::Wake;
 
 use super::picture::{Paint, Picture};
@@ -74,6 +76,38 @@ impl Morph for Body {
     }
 }
 
+/// Keep data and geometry in the *same* arrival. A new range may have the very same
+/// normalized heights, and a refresh between paints starts at the clock's current sample.
+#[derive(Clone, Debug, PartialEq)]
+struct Frame {
+    body: Body,
+    values: Option<Rc<PlotValues>>,
+}
+
+impl Morph for Frame {
+    fn between(&self, to: &Self, t: f32) -> Option<Self> {
+        match (&self.values, &to.values) {
+            (Some(a), Some(b)) => {
+                let (Body::Chart(ChartBody::Plot(from)), Body::Chart(ChartBody::Plot(target))) =
+                    (&self.body, &to.body)
+                else {
+                    return None;
+                };
+                let (plot, values) = a.between(from, b, target, t)?;
+                Some(Self {
+                    body: Body::Chart(ChartBody::Plot(plot)),
+                    values: Some(Rc::new(values)),
+                })
+            }
+            (None, None) => Some(Self {
+                body: self.body.between(&to.body, t)?,
+                values: None,
+            }),
+            _ => None,
+        }
+    }
+}
+
 /// The colors and shapes a window's pictures wear: the chart's and the lit pictures', from the card's look.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Dress {
@@ -87,41 +121,80 @@ pub struct Dress {
 pub enum Shot {
     /// Boxed: a chart's palette makes its picture several times a lit picture's size.
     Chart(Box<ChartPicture>),
+    Reflected {
+        picture: Box<ChartPicture>,
+        motion: Option<f64>,
+    },
     Lit(Shine),
+}
+
+/// Extra room on each side, in points. Does not affect layout or hit testing.
+pub const REFLECTION_MARGIN: f32 = 12.;
+
+/// The stage's in-frame renderer. A chart's reflection borrows its own
+/// picture, keeping lettering and other blocks out of the light field.
+#[derive(Default)]
+pub struct PictureContent(Reflection);
+
+impl Content for PictureContent {
+    type Snapshot = Shot;
+
+    fn render(
+        &mut self,
+        frame: &mut MetalTarget<'_>,
+        shot: &Shot,
+    ) -> vulpine_gpui_components::gpui::Result<()> {
+        if let Shot::Reflected { picture, motion } = shot {
+            self.0.draw(
+                frame,
+                picture.as_ref(),
+                REFLECTION_MARGIN,
+                picture.palette.ground,
+                *motion,
+            )
+        } else {
+            self.reset();
+            draw(frame, shot)
+        }
+    }
+
+    fn reset(&mut self) {
+        self.0 = Reflection::default();
+    }
 }
 
 impl Programmed for Shot {
     fn program(&self) -> &'static Program {
         match self {
-            Shot::Chart(picture) => picture.program(),
+            Shot::Chart(picture) | Shot::Reflected { picture, .. } => picture.program(),
             Shot::Lit(shine) => shine.program(),
         }
     }
 
     fn check(&self) -> Result<(), String> {
         match self {
-            Shot::Chart(picture) => picture.check(),
+            Shot::Chart(picture) | Shot::Reflected { picture, .. } => picture.check(),
             Shot::Lit(shine) => shine.check(),
         }
     }
 
     fn uniforms(&self, size: [u32; 2], scale: f32) -> Vec<f32> {
         match self {
-            Shot::Chart(picture) => picture.uniforms(size, scale),
+            Shot::Chart(picture) | Shot::Reflected { picture, .. } => picture.uniforms(size, scale),
             Shot::Lit(shine) => shine.uniforms(size, scale),
         }
     }
 
     fn data(&self) -> Vec<f32> {
         match self {
-            Shot::Chart(picture) => picture.data(),
+            Shot::Chart(picture) | Shot::Reflected { picture, .. } => picture.data(),
             Shot::Lit(shine) => shine.data(),
         }
     }
 
     fn clear(&self) -> [f32; 4] {
         match self {
-            Shot::Chart(picture) => picture.clear(),
+            Shot::Chart(picture) | Shot::Reflected { picture, .. } => picture.clear(),
             Shot::Lit(shine) => shine.clear(),
         }
     }
@@ -140,6 +213,10 @@ pub struct Placed {
     pub element: AnyElement,
     /// While the picture slides from a body it replaced: what a value word beside it counts from, and how far.
     pub moved: Option<Moved>,
+    /// Unrounded data used by the current shader frame during a value-space move.
+    pub values: Option<Rc<PlotValues>>,
+    /// The column actually lit in this frame, including during a retarget.
+    pub highlight: Option<usize>,
 }
 
 /// What a host hears from its stage (each a plain function; the defaults do nothing).
@@ -198,7 +275,7 @@ impl Timekeeper {
 struct Held<K> {
     key: K,
     view: GpuView<Shot>,
-    arrival: Arrival<Body>,
+    arrival: Arrival<Frame>,
     asked: Rc<Cell<bool>>,
     sighted: Rc<Cell<Option<f64>>>,
     bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -214,6 +291,7 @@ pub struct Stage<K> {
     motion: Unveil,
     hooks: Hooks<K>,
     clock: Timekeeper,
+    reflect: bool,
 }
 
 impl<K> Default for Stage<K> {
@@ -224,6 +302,7 @@ impl<K> Default for Stage<K> {
             motion: Unveil::default(),
             hooks: Hooks::default(),
             clock: Timekeeper::default(),
+            reflect: false,
         }
     }
 }
@@ -263,6 +342,12 @@ impl<K: Clone + PartialEq + 'static> Stage<K> {
         self
     }
 
+    /// Reflect a chart's own colours into its surrounding padding.
+    pub fn reflected(mut self) -> Self {
+        self.reflect = true;
+        self
+    }
+
     /// Whether the window refused a view (every picture is then the host's to draw another way).
     pub fn failed(&self) -> Option<&str> {
         self.failed.as_deref()
@@ -289,20 +374,38 @@ impl<K: Clone + PartialEq + 'static> Stage<K> {
         dress: &Dress,
         window: &mut Window,
     ) -> Option<Placed> {
+        self.picture_with_values(key, card, body, dress, window, None)
+    }
+
+    /// Like [`Self::picture`], with a plot's original values and domain for a rescaling axis.
+    /// The current sample is returned alongside the element, before display rounding.
+    pub fn picture_with_values(
+        &mut self,
+        key: &K,
+        card: EntityId,
+        body: Body,
+        dress: &Dress,
+        window: &mut Window,
+        values: Option<PlotValues>,
+    ) -> Option<Placed> {
         if self.failed.is_some() {
             return None;
         }
+        let frame = Frame {
+            body,
+            values: values.map(Rc::new),
+        };
         let hooks = self.hooks;
         let known = self.held.iter().position(|h| h.key == *key);
         let at = match known {
             Some(at) => at,
-            None => match GpuView::register(window, ProgramContent::<Shot>::default()) {
+            None => match GpuView::register(window, PictureContent::default()) {
                 Ok(view) => {
-                    (hooks.opened)(key, &body, &view);
+                    (hooks.opened)(key, &frame.body, &view);
                     self.held.push(Held {
                         key: key.clone(),
                         view,
-                        arrival: Arrival::new(self.motion, body.clone()),
+                        arrival: Arrival::new(self.motion, frame.clone()),
                         asked: Rc::default(),
                         sighted: Rc::default(),
                         bounds: Rc::default(),
@@ -321,11 +424,11 @@ impl<K: Clone + PartialEq + 'static> Stage<K> {
         let timer = self.clock.clone();
         let held = &mut self.held[at];
         let clock = timer.now();
-        held.arrival.refresh(body, clock);
+        held.arrival.refresh(frame, clock);
         if let Some(seen) = held.sighted.take() {
             held.arrival.seen(seen);
         }
-        let from = held.arrival.from().cloned();
+        let from = held.arrival.from().map(|f| f.body.clone());
         let step = held.arrival.at(clock);
         if step.wake == Wake::Frame && !held.asked.replace(true) {
             // The motion runs: the card is drawn again in the next frame (a notify inside a render is not honored).
@@ -338,17 +441,32 @@ impl<K: Clone + PartialEq + 'static> Stage<K> {
         }
         let resting = step.wake == Wake::Idle && step.intro >= 1.0 && step.moved.is_none();
         // A lit picture's view is drawn past its layout box by its bleed, so its light has room
-        let bleed = match &step.body {
+        let bleed = match &step.body.body {
             Body::Lit(picture) => Some(px(picture.bleed())),
             Body::Chart(_) => None,
         };
-        let shot = Arc::new(match step.body {
-            Body::Chart(chart) => Shot::Chart(Box::new(ChartPicture {
-                chart,
-                palette: dress.palette,
-                shape: dress.shape,
-                intro: step.intro,
-            })),
+        let reflected = self.reflect && bleed.is_none();
+        let highlight = match &step.body.body {
+            Body::Chart(ChartBody::Plot(plot)) => plot.highlight,
+            _ => None,
+        };
+        let shot = Arc::new(match step.body.body {
+            Body::Chart(chart) => {
+                let picture = Box::new(ChartPicture {
+                    chart,
+                    palette: dress.palette,
+                    shape: dress.shape,
+                    intro: step.intro,
+                });
+                if reflected {
+                    Shot::Reflected {
+                        picture,
+                        motion: (step.wake == Wake::Frame).then_some(clock),
+                    }
+                } else {
+                    Shot::Chart(picture)
+                }
+            }
             Body::Lit(picture) => Shot::Lit(Shine {
                 picture,
                 paint: dress.paint,
@@ -368,45 +486,53 @@ impl<K: Clone + PartialEq + 'static> Stage<K> {
         } else {
             gpu_view(&held.view, shot)
         };
-        let element = if let Some(bleed) = bleed {
-            let (keep, read) = (held.bounds.clone(), held.bounds.clone());
-            let (moving, leaving) = (held.pointer.clone(), held.pointer.clone());
-            div()
-                .id("glamour-pointer")
-                .relative()
-                .size_full()
-                .child(
+        let element =
+            if let Some(bleed) = bleed.or_else(|| reflected.then(|| px(REFLECTION_MARGIN))) {
+                let layer = div().relative().size_full().child(
                     element
                         .absolute()
                         .top(-bleed)
                         .left(-bleed)
                         .right(-bleed)
                         .bottom(-bleed),
-                )
-                .child(
-                    canvas(move |b, _, _| keep.set(Some(b)), |_, (), _, _| ())
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full(),
-                )
-                .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
-                    let at = pointer_in(read.get(), e.position);
-                    if moving.replace(at) != at {
-                        cx.notify(card);
-                    }
-                })
-                .on_hover(move |inside, _, cx| {
-                    if !*inside && leaving.replace(None).is_some() {
-                        cx.notify(card);
-                    }
-                })
-                .into_any_element()
-        } else {
-            element.size_full().into_any_element()
-        };
+                );
+                if reflected {
+                    layer.into_any_element()
+                } else {
+                    let (keep, read) = (held.bounds.clone(), held.bounds.clone());
+                    let (moving, leaving) = (held.pointer.clone(), held.pointer.clone());
+                    layer
+                        .id("glamour-pointer")
+                        .child(
+                            canvas(move |b, _, _| keep.set(Some(b)), |_, (), _, _| ())
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .size_full(),
+                        )
+                        .on_mouse_move(move |e: &MouseMoveEvent, _, cx| {
+                            let at = pointer_in(read.get(), e.position);
+                            if moving.replace(at) != at {
+                                cx.notify(card);
+                            }
+                        })
+                        .on_hover(move |inside, _, cx| {
+                            if !*inside && leaving.replace(None).is_some() {
+                                cx.notify(card);
+                            }
+                        })
+                        .into_any_element()
+                }
+            } else {
+                element.size_full().into_any_element()
+            };
         let moved = step.moved.zip(from).map(|(t, from)| Moved { from, t });
-        Some(Placed { element, moved })
+        Some(Placed {
+            element,
+            moved,
+            values: step.moved.and(step.body.values),
+            highlight,
+        })
     }
 
     /// Where the place `key`'s picture was last laid out in its window (a gate's pointer, a probe); `None` before
@@ -437,6 +563,44 @@ mod tests {
 
     use super::super::picture::Picture;
     use super::{pointer_in, Body};
+
+    #[test]
+    fn equal_unit_heights_but_new_values_still_start_a_move() {
+        use super::{Arrival, Frame, PlotValues, Unveil};
+        use vulpine_gpui_components::view3d::chart::{Mark, UnitPlot};
+        let frame = |max: f64| Frame {
+            body: Body::Chart(ChartBody::Plot(UnitPlot {
+                mark: Mark::Bar,
+                count: 1,
+                tops: vec![0.5],
+                floors: vec![0.],
+                stacked: false,
+                highlight: None,
+                forecast: None,
+                threshold: None,
+                band: None,
+                ticks: vec![0., 1.],
+            })),
+            values: Some(
+                PlotValues {
+                    domain: [0., max],
+                    series: vec![vec![max / 2.]],
+                    threshold: None,
+                    band: None,
+                }
+                .into(),
+            ),
+        };
+        let mut motion = Arrival::new(Unveil::Intro, frame(20.));
+        motion.seen(0.);
+        motion.refresh(frame(40.), 1.);
+        motion.seen(1.);
+        let mid = motion.at(1.45);
+        assert!(mid.moved.is_some());
+        assert_eq!(mid.body.values.unwrap().series[0], [15.]);
+        motion.refresh(frame(80.), 1.45);
+        assert_eq!(motion.at(1.45).body.values.unwrap().domain, [0., 30.]);
+    }
 
     const TONE: [f32; 4] = [0.2, 0.8, 0.6, 1.0];
 

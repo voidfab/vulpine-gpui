@@ -58,6 +58,63 @@ fn drawn(kind: Kind, pass: Pass, progress: f32) -> Drawn {
     Cover::default().drawn(&at(kind, pass, progress), BOX, kind.cells()[0], &flat())
 }
 
+#[test]
+fn picked_hexagons_launch_both_fronts_at_the_control_and_forget_it_at_rest() {
+    let kind = Kind::Hexagons;
+    let mut cover = Cover::default();
+    let draw =
+        |cover: &mut Cover, p| cover.drawn(&at(kind, Pass::Even, p), BOX, kind.cells()[0], &flat());
+    for (x, side) in [(160., -1.), (1120., 1.)] {
+        cover.ignite((x, 420.));
+        assert!(draw(&mut cover, 0.).is_empty());
+        let first = draw(&mut cover, 0.14);
+        let (mid, area) = spread(&first);
+        assert!(area > 0. && side * (mid - 640.) > 140., "{mid} {area}");
+        let full = draw(&mut cover, 0.5);
+        assert!(spread(&full).1 >= BOX.0 * BOX.1);
+        let reveal = draw(&mut cover, 0.72);
+        assert!(side * (spread(&reveal).0 - 640.) < 0.);
+        // Reversing in the second half must not invert the mask.
+        assert_eq!(reveal, draw(&mut cover, 1. - 0.72));
+        assert!(draw(&mut cover, 1.).is_empty());
+        for pass in [Pass::Forward, Pass::Backward] {
+            assert_eq!(
+                cover.drawn(&at(kind, pass, 0.6), BOX, kind.cells()[0], &flat()),
+                drawn(kind, pass, 0.6)
+            );
+        }
+    }
+    cover.clear();
+    assert_eq!(draw(&mut cover, 0.2), drawn(kind, Pass::Even, 0.2));
+}
+
+#[test]
+fn picked_hexagons_keep_a_bounded_number_of_paths() {
+    let kind = Kind::Hexagons;
+    for picked in [false, true] {
+        let mut cover = Cover::default();
+        if picked {
+            cover.ignite((820., 540.));
+        }
+        let start = std::time::Instant::now();
+        let mut paths = 0;
+        let mut triangles = 0;
+        for i in 0..=48 {
+            let frame = at(kind, Pass::Even, i as f32 / 48.);
+            let layer = cover.drawn(&frame, BOX, kind.cells()[0], &flat());
+            paths = paths.max(layer.draws());
+            triangles = triangles.max(layer.triangles());
+        }
+        eprintln!(
+            "picked={picked} 49 frames {:?}, peak {paths} paths, {triangles} triangles",
+            start.elapsed()
+        );
+        if picked {
+            assert!(paths <= 25, "{paths} paths");
+        }
+    }
+}
+
 /// Early on the cover sits by the edge it starts from, late it lies by the other one. The hexagons go forward from the
 /// left edge and back from the right one, and the dissolve the same way ("Same rule for both"). Before the fix: both
 /// forward passes started at the trailing (right) edge. The hexagons' page change comes in as a veil over the whole box

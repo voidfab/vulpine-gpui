@@ -10,7 +10,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "ripple",
     label: "Ripple",
     name: "Ripple",
-    note: "Rings spread from the centre on each syllable: the level sets how tall, the pitch sets how tight, silence is flat water",
+    note: "Rings spread from the center on each syllable: the level sets how tall, the pitch sets how tight, silence is flat water",
     provenance: Provenance::Vulpine,
     labs: true,
     frag: include_str!("ripple.wgsl"),

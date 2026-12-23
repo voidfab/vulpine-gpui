@@ -32,11 +32,13 @@ pub mod labels;
 pub mod mesh_paths;
 #[cfg(feature = "visual")]
 pub mod prims;
-pub mod program_frame;
+pub use crate::program_frame;
 pub mod quality;
+pub mod reflected;
 pub mod sharp_labels;
 pub mod sharpness;
 mod slug;
+pub mod spectral_wake;
 pub mod upscale;
 #[doc(hidden)]
 pub mod upscale_gate;

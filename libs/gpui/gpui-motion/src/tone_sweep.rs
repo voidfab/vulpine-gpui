@@ -13,9 +13,7 @@
 //!   hold either side of the middle (so what lies under it can change unseen), and withdraws in the same order, first
 //!   in first out.
 //!
-//! The reference was a site's dark and light toggle (a private reference): small hexagons stepping from one
-//! tone to the next as a ragged front grows out of the toggle's corner. Re-derived here from watching it; nothing of it
-//! is copied. Plain data, no toolkit: the host draws the cells (vulpine-gpui-components' `look_handover`).
+//! Plain data, no toolkit: the host draws the cells (vulpine-gpui-components' `look_handover`).
 
 use crate::cellfx::{alpha, mix};
 
@@ -36,7 +34,7 @@ pub struct ToneFront {
 }
 
 impl ToneFront {
-    /// The reference's sweep: out of the top-right corner, four tones, a ragged front.
+    /// A sweep out of the top-right corner, four tones, a ragged front.
     pub const CORNER: ToneFront = ToneFront {
         from: (1.0, 0.0),
         band: 0.2,

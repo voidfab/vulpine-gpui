@@ -2,6 +2,83 @@
 
 use super::*;
 
+#[test]
+fn director_pointer_distance_hold_and_expiry_are_on_the_hosts_clock() {
+    use std::time::Duration;
+    let ms = Duration::from_millis;
+    let from = [0., 0.];
+    assert_eq!(travel(from, from), ms(320));
+    assert_eq!(travel(from, [300., 400.]), ms(410));
+    assert_eq!(travel(from, [2000., 0.]), ms(560));
+    let mut pen = GhostPointer::default();
+    assert_eq!(pen.sample(ms(0)).wake, crate::Wake::Idle);
+    pen.go(ms(100), from, [300., 400.], false);
+    assert_eq!(pen.sample(ms(509)).phase, FlightStage::Travel);
+    let at = pen.sample(ms(510));
+    assert_eq!(at.phase, FlightStage::Arrived);
+    assert_eq!(at.point, [300., 400.]);
+    assert_eq!(at.wake, crate::Wake::Frame);
+    assert!(pen.sample(ms(600)).pulse > 0.99);
+    let resting = pen.sample(ms(690));
+    assert_eq!(resting.pulse, 0.);
+    assert_eq!(resting.wake, crate::Wake::At(5.950));
+    assert_eq!(pen.sample(ms(5949)).phase, FlightStage::Arrived);
+    assert_eq!(pen.sample(ms(5950)).phase, FlightStage::Hidden);
+    assert_eq!(pen.sample(ms(5950)).wake, crate::Wake::Idle);
+}
+
+#[test]
+fn director_pointer_batch_uses_short_hops_and_retarget_does_not_teleport() {
+    use std::time::Duration;
+    let ms = Duration::from_millis;
+    let mut pen = GhostPointer::default();
+    let from = [20., 50.];
+    let a = [120., 50.];
+    let b = [1220., 50.];
+    pen.batch(ms(0), from, &[a, b], false);
+    assert_eq!(pen.sample(ms(141)).phase, FlightStage::Travel);
+    assert_eq!(pen.sample(ms(142)).point, a);
+    assert_eq!(pen.sample(ms(182)).pulse, 1.);
+    assert_eq!(pen.sample(ms(222)).index, 1);
+    assert_eq!(pen.sample(ms(441)).phase, FlightStage::Travel);
+    assert_eq!(pen.sample(ms(442)).point, b);
+    assert_eq!(pen.sample(ms(522)).wake, crate::Wake::At(0.722));
+    assert_eq!(pen.sample(ms(722)).phase, FlightStage::Hidden);
+    let mid = pen.sample(ms(300));
+    pen.go(ms(300), from, [40., 95.], false);
+    assert_eq!(pen.sample(ms(300)).point, mid.point);
+    pen.fail(ms(360), false);
+    assert_eq!(pen.sample(ms(360)).phase, FlightStage::Error);
+    assert_eq!(pen.sample(ms(540)).wake, crate::Wake::At(5.54));
+    assert_eq!(pen.sample(ms(5540)).phase, FlightStage::Hidden);
+}
+
+#[test]
+fn director_pointer_reduction_has_no_intermediate_frame_or_pulse() {
+    use std::time::Duration;
+    let now = Duration::ZERO;
+    let mut pen = GhostPointer::default();
+    let row = [10., 20., 400., 32.];
+    assert_eq!(TargetKind::Field.aim(row), Some([38., 36.]));
+    assert_eq!(TargetKind::Field.aim([0., 0., 50., 20.]), Some([9., 10.]));
+    assert_eq!(TargetKind::Control.aim(row), Some([210., 36.]));
+    assert_eq!(TargetKind::Field.aim([0.; 4]), None);
+    pen.batch(now, [0.; 2], &[[12., 12.], [30., 50.]], true);
+    let still = pen.sample(now);
+    assert_eq!(still.phase, FlightStage::Arrived);
+    assert_eq!(still.point, [30., 50.]);
+    assert_eq!(still.index, 1);
+    assert_eq!(still.pulse, 0.);
+    assert!(matches!(still.wake, crate::Wake::At(_)));
+    pen.fail(now, true);
+    assert_eq!(pen.sample(now).phase, FlightStage::Error);
+    assert_ne!(pen.sample(now).wake, crate::Wake::Frame);
+    pen.batch(now, [0.; 2], &[], false);
+    assert_eq!(pen.sample(now).phase, FlightStage::Hidden);
+    pen.go(now, [0.; 2], [f32::NAN, 0.], false);
+    assert_eq!(pen.sample(now).phase, FlightStage::Hidden);
+}
+
 #[allow(clippy::cast_precision_loss)]
 fn ring(n: usize, r: f32) -> Vec<[f32; 2]> {
     (0..n)

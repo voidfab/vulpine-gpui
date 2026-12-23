@@ -76,6 +76,14 @@ mod macos {
             | NSWindowCollectionBehavior::IgnoresCycle.0
             | NSWindowCollectionBehavior::FullScreenAuxiliary.0,
     );
+    // The Glyph's face (one level over its sheet), dressed by hand: out of captures.
+    const FACE_LEVEL: isize = 1002;
+    const FACE: window_policy::WindowPolicy = window_policy::WindowPolicy {
+        level: FACE_LEVEL,
+        hidden_from_capture: true,
+        click_through: true,
+        hide_on_key_loss: false,
+    };
     // NSWindowStyleMaskBorderless (0) | NSWindowStyleMaskNonactivatingPanel (1 << 7).
     const STYLE_BITS: usize = 1 << 7;
 
@@ -97,8 +105,15 @@ mod macos {
             let other = cx.open_window(window_policy::overlay_options(other_bounds), |_, cx| {
                 cx.new(|_| Blank)
             });
-            let (handle, other) = match (opened, other) {
-                (Ok(handle), Ok(other)) => (handle, other),
+            // A third, hidden, dressed by hand as the Glyph's face is (`ServerFlags`).
+            let mut face_options = window_policy::overlay_options(Bounds {
+                origin: point(px(420.0), px(80.0)),
+                size: size(px(96.0), px(96.0)),
+            });
+            face_options.show = false;
+            let face = cx.open_window(face_options, |_, cx| cx.new(|_| Blank));
+            let (handle, other, face) = match (opened, other, face) {
+                (Ok(handle), Ok(other), Ok(face)) => (handle, other, face),
                 _ => {
                     println!("FAIL  open_window");
                     std::process::exit(1);
@@ -121,7 +136,13 @@ mod macos {
                     })
                     .ok()
                     .flatten();
-                let (Some(ns), Some(other)) = (ns, other) else {
+                let face = cx
+                    .update_window(face.into(), |_, window, _| {
+                        vulpine_gpui_mac_shell::appkit::ns_window(window)
+                    })
+                    .ok()
+                    .flatten();
+                let (Some(ns), Some(other), Some(face)) = (ns, other, face) else {
                     println!("FAIL  no NSWindow behind the GPUI window");
                     std::process::exit(1);
                 };
@@ -134,6 +155,31 @@ mod macos {
                 };
                 let report = Rc::new(RefCell::new(Report::default()));
                 checks(&overlay, &mut report.borrow_mut());
+                let kept = match window_policy::ServerFlags::keep(&face, FACE) {
+                    Ok(kept) => kept,
+                    Err(err) => {
+                        println!("FAIL  ServerFlags::keep: {err}");
+                        std::process::exit(1);
+                    }
+                };
+                {
+                    let mut r = report.borrow_mut();
+                    r.check("a kept window's level (the face's 1002)", face.level() == FACE_LEVEL, face.level());
+                    r.check(
+                        "a kept window's collection behavior",
+                        face.collectionBehavior() == BEHAVIOR,
+                        face.collectionBehavior().0,
+                    );
+                    r.check(
+                        "a kept window's sharingType none",
+                        face.sharingType() == NSWindowSharingType::None,
+                        face.sharingType().0,
+                    );
+                    r.check("keeping the flags orders nothing in", !face.isVisible(), face.isVisible());
+                }
+                face.setLevel(0);
+                face.setCollectionBehavior(NSWindowCollectionBehavior::Default);
+                face.setSharingType(NSWindowSharingType::ReadOnly);
                 {
                     // A frame off the top of the screen is AppKit's to constrain on any window but one under the policy
                     // or held (`hold_frame`): those keep the frame they were given.
@@ -208,10 +254,38 @@ mod macos {
                     .await;
                 {
                     let mut r = report.borrow_mut();
+                    r.check("a display change reasserts a kept window once", kept.reasserts() == 1, kept.reasserts());
+                    r.check(
+                        "a kept window's flags after the display change",
+                        face.level() == FACE_LEVEL
+                            && face.collectionBehavior() == BEHAVIOR
+                            && face.sharingType() == NSWindowSharingType::None,
+                        (face.level(), face.collectionBehavior().0, face.sharingType().0),
+                    );
+                }
+                // Dropped: the next display change leaves the window as it is.
+                drop(kept);
+                face.setLevel(0);
+                unsafe {
+                    NSNotificationCenter::defaultCenter().postNotificationName_object(
+                        NSApplicationDidChangeScreenParametersNotification,
+                        None,
+                    );
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(100))
+                    .await;
+                report.borrow_mut().check(
+                    "a dropped keeper reasserts nothing",
+                    face.level() == 0,
+                    face.level(),
+                );
+                {
+                    let mut r = report.borrow_mut();
                     let back = overlay.read_back();
                     r.check(
-                        "a display change reasserts once",
-                        overlay.reasserts() == before + 1,
+                        "each display change reasserts once (two posted)",
+                        overlay.reasserts() == before + 2,
                         (before, overlay.reasserts()),
                     );
                     r.check(

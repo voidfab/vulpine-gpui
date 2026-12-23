@@ -9,6 +9,7 @@ use gpui::Rgba;
 
 use vulpine_gpui_looks::light::{Bloom, Emitter, Light, Trail};
 
+use super::cell_grid;
 use super::fx::{self, glow, persistence, GlowPath};
 use super::{share, Chart};
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -132,19 +133,17 @@ impl Chart for SpikeBars {
         let pop = self.pop_scale();
         let gpu = look == PaintMode::Flat && self.fx.is_gpu();
         if look == PaintMode::Ascii {
-            let (cols, rows, _, _) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let grid = look::Cells::floor(look::AsciiTune::DEFAULT.cell, w, h);
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols == 0 || rows == 0 {
                 return Vec::new();
             }
-            let shares: Vec<f32> = (0..cols)
-                .map(|c| {
-                    let i = (c * self.values.len() / cols).min(self.values.len() - 1);
-                    let scale = if self.in_spike(i).is_some() { pop } else { 1.0 };
-                    share(self.values[i], (0.0, self.top)) * scale
-                })
-                .collect();
+            let shares = cell_grid::envelope(self.values.len(), cols, |i| {
+                let scale = if self.in_spike(i).is_some() { pop } else { 1.0 };
+                share(self.values[i], (0.0, self.top)) * scale
+            });
             let lines = look::ascii_columns(&shares, rows);
-            return fx::ascii_at(lines, 0.0, 0.0, self.color);
+            return fx::ascii_at(lines, grid.x0, grid.y0, self.color);
         }
         let (mut bars, mut lit, mut ghost) = (Vec::new(), Vec::new(), Vec::new());
         for i in 0..self.values.len() {

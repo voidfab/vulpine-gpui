@@ -38,9 +38,9 @@ pub fn decimals(v: f64) -> u32 {
         .unwrap_or(MAX_DECIMALS)
 }
 
-/// `v` rounded to `d` decimals, a rounded zero positive; `v` itself where scaling it would overflow.
-fn round_to(v: f64, d: u32) -> f64 {
-    let scale = 10f64.powi(d as i32);
+/// `v` rounded to `d` decimals (up to [`MAX_DECIMALS`]), a rounded zero positive; `v` itself where scaling it would overflow.
+pub fn round_to(v: f64, d: u32) -> f64 {
+    let scale = 10f64.powi(d.min(MAX_DECIMALS) as i32);
     let scaled = v * scale;
     if !scaled.is_finite() {
         return v;
@@ -56,12 +56,16 @@ fn round_to(v: f64, d: u32) -> f64 {
 /// The value `t` (0..=1) of the way from `a` to `b`, rounded to the decimals the target `b` is written with; the
 /// nearer end where the two are too far apart to mix (`-f64::MAX` to `f64::MAX`).
 pub fn value_between(a: f64, b: f64, t: f32) -> f64 {
+    between(a, b, t, decimals(b))
+}
+
+fn between(a: f64, b: f64, t: f32, precision: u32) -> f64 {
     let t = f64::from(t);
     let between = a * (1.0 - t) + b * t;
     if !between.is_finite() {
         return if t < 0.5 { a } else { b };
     }
-    round_to(between, decimals(b))
+    round_to(between, precision)
 }
 
 /// A formatted word without a negative zero's sign: `-0`, `−0.0k` and `−$0` read `0`, `0.0k` and `$0`.
@@ -77,34 +81,54 @@ pub fn unsigned_zero(text: String) -> String {
     }
 }
 
+/// A value word's display policy. Ordinary formatting functions and closures work unchanged.
+/// Override [`Self::precision`] for a fixed-resolution readout, e.g. tenths even at a whole degree.
+pub trait ValueFormatter {
+    /// Write the number with its unit. Non-finite values are passed through for the formatter's placeholder.
+    fn format(&self, value: f64) -> String;
+
+    /// Decimal places in the input units, capped at [`MAX_DECIMALS`].
+    fn precision(&self, target: f64) -> u32 {
+        decimals(target)
+    }
+}
+
+impl<F: Fn(f64) -> String> ValueFormatter for F {
+    fn format(&self, value: f64) -> String {
+        self(value)
+    }
+}
+
 /// The word for a value moving from `old` to `new` (`None`: the value is not there), `t` (0..=1, eased) of the way,
 /// written by `format`.
 pub fn value_tween(
     old: Option<f64>,
     new: Option<f64>,
     t: f32,
-    format: impl Fn(f64) -> String,
+    format: impl ValueFormatter,
 ) -> Word {
     let t = if t.is_nan() { 1.0 } else { t.clamp(0.0, 1.0) };
+    let write = |v| format.format(v);
     let word = |text: String, alpha: f32| Word {
         text: unsigned_zero(text),
         alpha,
     };
     match (old, new) {
-        (Some(a), Some(b)) if a.is_finite() && b.is_finite() => {
-            // a formatter coarser than the values (both ends one word) holds that word: no count that repeats or sticks
-            let (from, to) = (format(a), format(b));
-            if t >= 1.0 || from == to {
+        (Some(_), Some(b)) if t >= 1.0 => word(write(b), 1.0),
+        (Some(a), Some(b)) if t <= 0.0 || a == b || !a.is_finite() || !b.is_finite() => {
+            word(write(a), 1.0)
+        }
+        (Some(a), Some(b)) => {
+            // A coarse display that reads the same at both ends holds that word throughout.
+            let to = write(b);
+            if write(a) == to {
                 return word(to, 1.0);
             }
-            if t <= 0.0 {
-                return word(from, 1.0);
-            }
-            word(format(value_between(a, b, t)), 1.0)
+            let value = between(a, b, t, format.precision(b));
+            word(write(value), 1.0)
         }
-        (Some(a), Some(b)) => word(format(if t >= 1.0 { b } else { a }), 1.0),
-        (None, Some(b)) => word(format(b), t),
-        (Some(a), None) => word(format(a), 1.0 - t),
+        (None, Some(b)) => word(write(b), t),
+        (Some(a), None) => word(write(a), 1.0 - t),
         (None, None) => word(String::new(), 0.0),
     }
 }

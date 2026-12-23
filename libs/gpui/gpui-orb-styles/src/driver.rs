@@ -1,6 +1,6 @@
 //! The driver: a state and two signals in, one frame's [`Uniforms`] and "at rest" out (orbkit's `uploadAndDraw`).
 //!
-//! - Everything glides on vulpine-gpui-motion's analytic [`Spring`]: params, colours, the flow speed and the two
+//! - Except Liquid's timed profiles, channels glide on vulpine-gpui-motion's analytic [`Spring`]: params, colours, the flow speed and the two
 //!   signals. The params, colours and speed share orbkit's `PARAM_EASE` (ω = 4, critically damped), so a state change
 //!   cross-fades its look and ramps its motion over the same half second.
 //! - Rate params are integrated: `clock += dt × speed × motion × value`, so a new rate changes the speed, never the
@@ -14,9 +14,10 @@
 
 use std::collections::BTreeMap;
 
-use vulpine_gpui_motion::{Spring, SpringConfig};
+use vulpine_gpui_motion::{Easing, Spring, SpringConfig, Tween};
 
 use crate::{hex_rgb, state_chain, OrbState, OrbStyle, Uniforms};
+use vulpine_gpui_motion::{siri9::Siri9, voice_env};
 
 /// The longest step a frame takes (orbkit clamps `dt` at 0.05 s, so a stall does not throw the clocks forward).
 const MAX_DT: f64 = 0.05;
@@ -29,38 +30,74 @@ fn critical(omega: f64) -> SpringConfig {
     SpringConfig::new(omega * omega, 2.0 * omega)
 }
 
-/// A value on a spring that is retargeted when its target moves and snapped to the target once it settles.
+/// Retarget at the current sample, including when a voice cuts a transition short.
 #[derive(Clone, Copy, Debug)]
-struct Glide {
-    spring: Spring,
+enum Glide {
+    Elastic(Spring),
+    Timed(Tween),
 }
 
 impl Glide {
     fn at(value: f64, config: SpringConfig, now: f64) -> Glide {
-        Glide {
-            spring: Spring::new(value, value, 0.0, config, now),
+        Self::Elastic(Spring::new(value, value, 0.0, config, now))
+    }
+
+    fn profile(style: &OrbStyle, value: f64, config: SpringConfig, now: f64) -> Self {
+        if style.id != "liquid" {
+            return Self::at(value, config, now);
         }
+        Self::Timed(Tween::new(value, value, now, 0., Easing::EaseInOut))
     }
 
     fn snap(&mut self, value: f64, now: f64) {
-        self.spring = Spring::new(value, value, 0.0, self.spring.config(), now);
+        match self {
+            Self::Elastic(s) => *s = Spring::new(value, value, 0.0, s.config(), now),
+            Self::Timed(t) => *t = Tween::new(value, value, now, t.duration, t.easing),
+        }
     }
 
     /// The value at `now` heading for `target`, and whether it is there for good.
     fn step(&mut self, target: f64, now: f64) -> (f64, bool) {
-        if self.spring.target() != target {
-            self.spring.retarget(target, now);
-        }
-        if self.spring.is_settled(now) {
-            self.snap(target, now);
-            (target, true)
-        } else {
-            (self.spring.position(now), false)
+        self.follow(target, now, false, 1.)
+    }
+
+    fn follow(&mut self, target: f64, now: f64, resting: bool, span: f64) -> (f64, bool) {
+        match self {
+            Self::Timed(t) => {
+                if t.to != target {
+                    let from = t.value(now);
+                    // orb-states.ts: 220 ms activation, 650 ms release. A full
+                    // gesture travels further than the source's optical tweaks.
+                    // EaseInOut peaks at 1.725; keep it below 6% per 60 Hz frame.
+                    let duration: f64 = if resting { 0.65 } else { 0.22 };
+                    let floor = 0.5 * (target - from).abs() / span.max(1e-3);
+                    *t = Tween::new(from, target, now, duration.max(floor), t.easing);
+                }
+                if t.from == t.to || t.is_done(now) {
+                    (target, true)
+                } else {
+                    (t.value(now), false)
+                }
+            }
+            Self::Elastic(s) => {
+                if s.target() != target {
+                    s.retarget(target, now);
+                }
+                if s.is_settled(now) {
+                    self.snap(target, now);
+                    (target, true)
+                } else {
+                    (s.position(now), false)
+                }
+            }
         }
     }
 
     fn value(&self, now: f64) -> f64 {
-        self.spring.position(now)
+        match self {
+            Self::Elastic(s) => s.position(now),
+            Self::Timed(t) => t.value(now),
+        }
     }
 }
 
@@ -224,6 +261,7 @@ pub struct OrbDriver {
     elapsed: f64,
     last: Option<f64>,
     started: bool,
+    silk: Option<Box<Siri9>>,
 }
 
 impl OrbDriver {
@@ -258,6 +296,7 @@ impl OrbDriver {
             elapsed: 0.0,
             last: None,
             started: false,
+            silk: None,
         };
         d.load_style(state, now);
         d
@@ -285,13 +324,15 @@ impl OrbDriver {
 
     fn load_style(&mut self, state: OrbState, now: f64) {
         let style = self.style;
+        self.silk = (style.id == "wave-silk").then(|| Box::new(Siri9::spawn(20_261_216)));
         self.params = style
             .params
             .iter()
             .map(|p| {
                 let target = self.overrides.param_target(style, state, p.key);
                 let range = f64::from((p.max - p.min).abs()).max(1e-3);
-                Glide::at(
+                Glide::profile(
+                    style,
                     target,
                     critical(PARAM_EASE).with_rest(range * 1e-3, range * 1e-2),
                     now,
@@ -306,7 +347,8 @@ impl OrbDriver {
             .map(|c| {
                 let target = self.overrides.color_target(style, state, c.key);
                 target.map(|v| {
-                    Glide::at(
+                    Glide::profile(
+                        style,
                         f64::from(v),
                         critical(PARAM_EASE).with_rest(1.0 / 1024.0, 1e-2),
                         now,
@@ -387,7 +429,12 @@ impl OrbDriver {
                 self.params[i].snap(target, now);
                 target
             } else {
-                let (v, s) = self.params[i].step(target, now);
+                let (v, s) = self.params[i].follow(
+                    target,
+                    now,
+                    step.state.rests(),
+                    f64::from(def.max - def.min),
+                );
                 settled &= s;
                 v
             };
@@ -410,7 +457,7 @@ impl OrbDriver {
                     glide.snap(f64::from(target[k]), now);
                     f64::from(target[k])
                 } else {
-                    let (v, s) = glide.step(f64::from(target[k]), now);
+                    let (v, s) = glide.follow(f64::from(target[k]), now, step.state.rests(), 1.);
                     settled &= s;
                     v
                 };
@@ -418,8 +465,27 @@ impl OrbDriver {
             }
             u.set_color(i, rgb);
         }
-        // The first frame of a style is always drawn; after that a settled orb at rest (motion 0) is final.
-        let settled = self.started && settled && motion == 0.0;
+        if let Some(wave) = &mut self.silk {
+            if reduced {
+                **wave = Siri9::spawn(20_261_216);
+            } else {
+                let signal = match step.state {
+                    OrbState::Listening => ti,
+                    OrbState::Speaking => to,
+                    _ => 0.,
+                };
+                wave.step(dt, f64::from(voice_env::shape(signal as f32, 0.035)));
+                settled &= wave.asleep();
+                // Only this style reads the tail of the block, after its
+                // six public settings. Unused partials keep their zero gain.
+                for (i, value) in wave.partials().flatten().enumerate() {
+                    u.set_param(style.params.len() + i, value as f32);
+                }
+            }
+        }
+        // A still has already snapped every channel on this draw. It needs
+        // no follow-up frame, even on a cold launch or a style change.
+        let settled = (reduced || self.started) && settled && motion == 0.0;
         self.started = true;
         if settled {
             // The next change starts from a fresh clock, not a 0.05 s jump.

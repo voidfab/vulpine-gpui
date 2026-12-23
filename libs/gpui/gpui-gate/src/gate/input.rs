@@ -9,14 +9,72 @@
 //! app: a window's own types never reach the kit.
 
 use gpui::{
-    point, px, AnyWindowHandle, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseMoveEvent,
-    PlatformInput,
+    point, px, AnyWindowHandle, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PlatformInput,
 };
 use image::RgbaImage;
 
 use super::{GateResult, Headless, Stop};
 
+/// One in-window event. Never moves or clicks the system pointer.
+#[derive(Clone, Copy)]
+pub enum PointerStep {
+    Move,
+    Down,
+    Drag,
+    Up,
+}
+
 impl Headless {
+    /// Dispatch at logical coordinates, including when the test overrides
+    /// the scene scale without resizing the Metal backing.
+    pub fn pointer(
+        &mut self,
+        window: AnyWindowHandle,
+        [x, y]: [f32; 2],
+        action: PointerStep,
+    ) -> GateResult<()> {
+        let position = point(px(x), px(y));
+        let button = MouseButton::Left;
+        let modifiers = Modifiers::default();
+        let event = match action {
+            PointerStep::Move | PointerStep::Drag => PlatformInput::MouseMove(MouseMoveEvent {
+                position,
+                modifiers,
+                pressed_button: matches!(action, PointerStep::Drag).then_some(button),
+            }),
+            PointerStep::Down => PlatformInput::MouseDown(MouseDownEvent {
+                position,
+                button,
+                modifiers,
+                click_count: 1,
+                first_mouse: false,
+            }),
+            PointerStep::Up => PlatformInput::MouseUp(MouseUpEvent {
+                position,
+                button,
+                modifiers,
+                click_count: 1,
+            }),
+        };
+        self.cx
+            .update_window(window, |_, w, cx| {
+                w.dispatch_event(event, cx);
+            })
+            .map_err(|e| format!("pointer: {e}"))?;
+        self.draw(window)
+    }
+
+    /// Center of the focused control, inferred from its actual painted ring.
+    pub fn ring_center(&mut self, window: AnyWindowHandle) -> GateResult<[f32; 2]> {
+        let [x, y, w, h] = self.ring(window)?.bounds.ok_or("no visible focus ring")?;
+        let k = self
+            .cx
+            .update_window(window, |_, w, _| w.scale_factor())
+            .map_err(|e| format!("scale: {e}"))?;
+        Ok([(x + w / 2) as f32 / k, (y + h / 2) as f32 / k])
+    }
+
     /// Moves the focus once as Tab does (`Window::focus_next`), draws, and says where it landed.
     pub fn tab(&mut self, window: AnyWindowHandle) -> GateResult<Stop> {
         let focused = self

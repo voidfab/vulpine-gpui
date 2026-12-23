@@ -15,7 +15,7 @@ pub static STYLE: OrbStyle = OrbStyle {
     id: "glass",
     label: "Glass",
     name: "Glass",
-    note: "a scrying glass: nets of light fall through a ball of clear glass toward a centre they never reach; a voice folds the light tighter, never brighter",
+    note: "a scrying glass: nets of light fall through a ball of clear glass toward a center they never reach; a voice folds the light tighter, never brighter",
     provenance: Provenance::Port("glass"),
     labs: true,
     frag: include_str!("glass.wgsl"),

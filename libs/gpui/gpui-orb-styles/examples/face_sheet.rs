@@ -3,7 +3,10 @@
 //! the reference pictures a host's own capture is compared with.
 //!
 //!     cargo run --release --features wgpu --manifest-path libs/gpui/gpui-orb-styles/Cargo.toml --example face_sheet -- \
-//!         --out DIR [--size 520]
+//!         --out DIR [--size 520] [--picker]
+//!
+//! `--picker` takes stills from a moving turn instead. A frozen zero-level
+//! waveform is the right reference for Reduce Motion but a poor voice preview.
 //!
 //! The faces: `idle`, `listening`, `armed`, `thinking`, `speaking` (the mic on) and `muted` (the mic off). The inputs
 //! are the ones the orb app's reduced-motion capture sends its window: the tint pair `#cadcfc` /
@@ -63,6 +66,7 @@ fn main() -> Result<(), String> {
             .and_then(|i| args.get(i + 1).cloned())
     };
     let out = PathBuf::from(value("--out").ok_or("--out DIR")?);
+    let picker = args.iter().any(|a| a == "--picker");
     let size: u32 = value("--size")
         .map_or(Ok(520), |v| v.parse())
         .map_err(|_| "--size N")?;
@@ -77,15 +81,30 @@ fn main() -> Result<(), String> {
     for (row, style) in STYLES.iter().enumerate() {
         let renderer = StyleRenderer::new(&gpu.device, &gpu.queue, PICTURE_FORMAT, style);
         for (col, (word, phase, audio)) in FACES.into_iter().enumerate() {
-            let face_inputs = inputs(style, phase, audio);
+            let mut face_inputs = inputs(style, phase, audio);
             let res = [size as f32, size as f32];
+            face_inputs.reduced_motion = !picker;
             let mut face = OrbFace::new(&face_inputs, 0.0);
-            // A style's first frame is always drawn; the second says it rests, the same uniforms on any clock.
-            face.step(&face_inputs, 0.0, res);
-            let frame = face.step(&face_inputs, 1.0, res);
-            if !frame.settled {
-                return Err(format!("{} {word}: a reduced face did not rest", style.id));
-            }
+            let frame = if picker {
+                // One synthetic syllable, rising to its crest in the last
+                // quarter second. Keep the same inputs across styles.
+                for tick in 0..75 {
+                    let t = f64::from(tick) / 60.;
+                    let level = 0.12 + 0.88 * (1. - (1.25 - t) * 4.).max(0.);
+                    let mut beat = face_inputs;
+                    beat.input *= level;
+                    beat.output *= level;
+                    face.step(&beat, t, res);
+                }
+                face.step(&face_inputs, 1.25, res)
+            } else {
+                face.step(&face_inputs, 0.0, res);
+                let frame = face.step(&face_inputs, 1.0, res);
+                if !frame.settled {
+                    return Err(format!("{} {word}: a reduced face did not rest", style.id));
+                }
+                frame
+            };
             // A style that sleeps behind the shutter wears it shut with the mic off, as every host draws it.
             let shut = HexShutter::for_style(style, !sleeps_behind_shutter(style) || audio)
                 .frame(0.0, res);
@@ -126,8 +145,9 @@ fn main() -> Result<(), String> {
     fs::write(
         out.join("face-sheet.json"),
         format!(
-            "{{\"adapter\":\"{}\",\"size\":{size},\"reduced_motion\":true,\"colors\":[\"#cadcfc\",\"#a0b9d1\"],\"faces\":[{}],\"styles\":[{}]}}\n",
+            "{{\"adapter\":\"{}\",\"size\":{size},\"reduced_motion\":{},\"colors\":[\"#cadcfc\",\"#a0b9d1\"],\"faces\":[{}],\"styles\":[{}]}}\n",
             gpu.adapter,
+            !picker,
             faces.join(","),
             styles.join(",")
         ),

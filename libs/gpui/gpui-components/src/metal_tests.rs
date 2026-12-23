@@ -217,6 +217,49 @@ fn run(
 }
 
 #[test]
+fn a_fine_rim_does_not_split_into_primary_colours() {
+    for ground in [Ground::Light, Ground::Dark] {
+        for alloy in Alloy::ALL {
+            let full = MetalLook::preset(alloy, ground);
+            assert_eq!(metal::rim_finish(full, 44.), full);
+            let fine = metal::rim_finish(full, 20.);
+            if alloy != Alloy::Mercury {
+                assert!(fine.shift_blue <= 0.2 && fine.shift_red <= 0.2);
+                assert!(fine.softness > full.softness && fine.opacity < full.opacity);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_parked_rim_relights_when_the_alloy_changes_and_text_never_hunts() {
+    let mut gate = crate::test_gate::headless();
+    let window = gate
+        .open("alloy", WINDOW.0, WINDOW.1, |_, cx| {
+            cx.new(|_| Pill { words: "up" })
+        })
+        .unwrap();
+    let id = gpui::AnyWindowHandle::from(window).window_id();
+    let bounds = gpui::Bounds::new(point(px(8.), px(8.)), gpui::size(px(96.), px(24.)));
+    metal::set_clock(Some(10.));
+    let parked = |look| metal::step(id, bounds, 12., 1.5, look, 0, None, true);
+    let gold = MetalLook::preset(Alloy::Gold, Ground::Dark);
+    let first = parked(look());
+    let second = parked(gold);
+    assert!(!second.animating);
+    assert_ne!(
+        first.ring.glow.unwrap().tint,
+        second.ring.glow.unwrap().tint
+    );
+    assert_eq!(second.ring.glow, parked(gold).ring.glow);
+    let text = Ring::new([96., 24.], 0., 0., gold).mode(metal::Coverage::Text);
+    let moving = metal::advance(id, bounds, text, Some(1), Some([20., 12.]), false);
+    assert!(moving.animating && moving.pointer.is_some());
+    assert!(moving.ring.glow.is_none() && moving.ring.dent.is_none());
+    metal::set_clock(None);
+}
+
+#[test]
 fn a_metal_pill_rests_at_zero_frames_wakes_under_the_pointer_and_settles() {
     let mut gate = crate::test_gate::headless();
     let mut t = 100.0;

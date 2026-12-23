@@ -1,25 +1,30 @@
-# Nikon AI Nikkor 50mm f/1.2S
+# Nikkor type, 51.6 mm f/1.2 (US 4,621,909, third embodiment)
 #
-# Patent: US004621909
-# Converted from photonstophotos.net Optical Bench data
-# 14 surfaces, 7 glass elements, f/1.2
+# US patent 4,621,909 (Yoshinari Hamanishi, for Nippon Kogaku KK; November 11, 1986), third embodiment, table 3,
+# focused at infinity: radii, thicknesses, glasses, the aperture ratio, 1 : 1.2, and the stop's place (8.7 mm
+# ahead of surface r7, in the 17.6 mm gap d6).
+#
+# Ours, not the patent's (estimates; lenses.py beside this file works them out):
+# - every semi-aperture: the axial beam at f/1.2 and, but at the stop, a 10% margin
+# - the back focus, the last row's distance: 38.052 mm, at the 51.61 mm these numbers focus at
+# - which surfaces are coated
 
-name: Nikon AI Nikkor 50mm f/1.2S
+name: Nikkor type, 51.6 mm f/1.2 (US 4,621,909, third embodiment)
 focal_length: 51.60
 
 surfaces:
 # radius       thickness    ior      abbe     semi_ap   coating
-  47.0700        5.3000       1.79668  45.50    46.290    1
-  184.2820       0.6000       1.00000  0.00     46.290    0
-  29.9200        7.1500       1.79631  41.00    41.370    1
-  50.5000        2.0000       1.00000  0.00     41.370    0
-  60.5000        1.0000       1.71736  29.50    36.210    1
-  17.7280        9.9000       1.00000  0.00     29.430    0
-  stop           8.7000       1.00000  0.00     27.759    0
-  -17.5000       1.3000       1.75520  27.60    28.390    1
-  1000.0000      8.4500       1.77279  49.40    38.910    1
-  -28.0000       0.1000       1.00000  0.00     38.910    0
-  -142.0000      6.8000       1.77279  49.40    42.070    1
-  -35.9400       0.5160       1.00000  0.00     42.070    0
-  92.0000        3.3000       1.74430  49.50    38.380    1
-  -277.8520      38.0490      1.00000  0.00     38.380    0
+  47.0700      5.3000       1.79668  45.50    23.650    1
+  184.2820     0.6000       1.00000  0.00     23.327    0
+  29.9200      7.1500       1.79631  41.00    21.162    1
+  50.5000      2.0000       1.00000  0.00     19.279    0
+  60.5000      1.0000       1.71736  29.50    18.397    1
+  17.7280      8.9000       1.00000  0.00     15.429    0
+  stop         8.7000       1.00000  0.00     13.928    0
+  -17.5000     1.3000       1.75520  27.60    15.218    1
+  1000.0000    8.4500       1.77279  49.40    19.330    1
+  -28.0000     0.1000       1.00000  0.00     20.081    0
+  -142.0000    6.8000       1.77279  49.40    21.198    1
+  -35.9400     0.5160       1.00000  0.00     21.604    0
+  92.0000      3.3000       1.74430  49.50    19.588    1
+  -277.8520    38.0518      1.00000  0.00     19.352    0

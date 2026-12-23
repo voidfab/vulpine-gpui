@@ -183,9 +183,8 @@ fn each_tables_sampling_and_step_suit_its_look() {
     assert_eq!(banded.word(), "magma 8 steps");
 }
 
-/// The 32^3 table against the look it bakes, over 20,000 sources. The identity is exact; a smooth colormap of the
-/// lightness, sampled trilinear, is close on average but its worst source (near black, where OKLab lightness bends
-/// hardest against the encoded channels) is several bytes off; a snap lands on the same entry nearly everywhere (it
+/// The 32^3 table against the look it bakes, over 20,000 sources. The identity is exact; a smooth colormap uses a
+/// lightness row, including in the shadows; a snap lands on the same entry nearly everywhere (it
 /// differs only where a source sits near the line between two entries).
 #[test]
 fn a_32_cubed_table_reproduces_its_look() {
@@ -197,7 +196,7 @@ fn a_32_cubed_table_reproduces_its_look() {
                 map: Colormap::Viridis,
                 steps: 0,
             },
-            12.0 / 255.0,
+            1.0 / 255.0,
             1.0 / 255.0,
         ),
     ] {
@@ -212,7 +211,7 @@ fn a_32_cubed_table_reproduces_its_look() {
         let worst = errors.iter().copied().fold(0.0, f32::max);
         let mean = errors.iter().sum::<f32>() / errors.len() as f32;
         println!(
-            "{}: the 32^3 table is off by {:.2} bytes on average, {:.2} at worst",
+            "{}: the baked table is off by {:.2} bytes on average, {:.2} at worst",
             look.word(),
             mean * 255.0,
             worst * 255.0
@@ -243,4 +242,128 @@ fn a_32_cubed_table_reproduces_its_look() {
         );
         assert!(share > 0.93, "{}: {share}", palette.word());
     }
+}
+
+#[test]
+fn smooth_colormaps_stay_within_one_byte_through_black() {
+    for map in Colormap::ALL {
+        let grade = Grade::Colormap { map, steps: 0 };
+        let lut = grade.bake(32);
+        let mut worst = 0.0_f32;
+        for r in 0..=12 {
+            for g in 0..=12 {
+                for b in 0..=12 {
+                    let rgb = [r, g, b].map(|v| v as f32 / 255.0);
+                    let want = grade.apply(rgb);
+                    let got = lut.sample(rgb, grade.sampling());
+                    for i in 0..3 {
+                        worst = worst.max((got[i] - want[i]).abs());
+                    }
+                }
+            }
+        }
+        println!("{map:?} worst near black: {:.4} bytes", worst * 255.0);
+        assert!(
+            worst < 1.0 / 255.0,
+            "{map:?} off by {} bytes",
+            worst * 255.0
+        );
+    }
+}
+
+#[test]
+fn terminal_files_are_complete_and_snap_only_to_their_own_inks() {
+    let mut text = String::from("system: base16\nname: Test\npalette:\n");
+    for (i, rgb) in NORD.iter().enumerate().rev() {
+        text.push_str(&format!("  base{i:02X}: '#{rgb:06X}' # slot\n"));
+    }
+    let palette = Base16::parse(&text).unwrap();
+    assert_eq!(palette.colors(), &NORD);
+    assert_eq!(palette.bake(8), Grade::Snap(PeriodPalette::Nord).bake(8));
+    for bad in [
+        text.replace("base0A", "base0b"),
+        text.replace("base00", "other"),
+        text.replace('#', "#X"),
+        text.replace("base01", "base10"),
+    ] {
+        assert!(Base16::parse(&bad).is_err());
+    }
+    let file = std::env::temp_dir().join(format!("palette-{}-test.yaml", std::process::id()));
+    std::fs::write(&file, text).unwrap();
+    let loaded = PaletteFile::read(&file).unwrap();
+    std::fs::remove_file(file).unwrap();
+    assert_eq!(loaded.sampling, Sampling::Nearest);
+    assert!(loaded.lut.table().iter().all(|c| NORD.map(hex).contains(c)));
+}
+
+#[test]
+fn lightness_rows_export_cubes_without_changing_their_native_sampling() {
+    for steps in [0, 2, 7, 32] {
+        let grade = Grade::Colormap {
+            map: Colormap::Magma,
+            steps,
+        };
+        let lut = grade.bake(5);
+        let original = lut.clone();
+        assert_eq!(lut.lightness().unwrap().entries().len(), 256);
+        assert_eq!(
+            Lut::parse_cube(&lut.to_cube("map")).unwrap().table().len(),
+            125
+        );
+        assert_eq!(original, lut);
+        for rgb in sources(1000) {
+            let got = lut.sample(rgb, grade.sampling());
+            let want = grade.apply(rgb);
+            assert!(
+                (0..3).all(|i| (got[i] - want[i]).abs() < 1.0 / 255.0),
+                "{steps}: {rgb:?} {got:?} {want:?}"
+            );
+        }
+    }
+}
+
+/// Count just the bake, not Metal upload or a frame. The old RGB cube uses
+/// the same map and source encoding as the row. The timing is a diagnostic,
+/// not a relative-time assertion on shared build machines.
+#[test]
+fn palette_bake_cost_and_texel_budget() {
+    use std::{hint::black_box, time::Instant};
+    let grade = Grade::Colormap {
+        map: Colormap::Viridis,
+        steps: 0,
+    };
+    let timed = |bake: &dyn Fn() -> Lut| {
+        let mut samples = [0u128; 7];
+        for micros in &mut samples {
+            let start = Instant::now();
+            black_box(bake());
+            *micros = start.elapsed().as_micros();
+        }
+        samples.sort_unstable();
+        samples[3]
+    };
+    let cube_us = timed(&|| Lut::from_fn(32, |rgb| grade.apply(rgb)));
+    let row_us = timed(&|| grade.bake(32));
+    let lut = grade.bake(32);
+    let bytes = std::mem::size_of_val(lut.lightness().unwrap().entries());
+    assert_eq!(bytes, 3072);
+    println!(
+        "viridis bake median of 7: cube {cube_us} µs, row {row_us} µs; RGB32F row {bytes} bytes"
+    );
+}
+
+#[test]
+fn a_scheme_may_hold_keys_that_only_start_like_a_slot() {
+    let mut text = String::from("baseline: 3\nbase: dark\n");
+    for (i, rgb) in NORD.iter().enumerate() {
+        text.push_str(&format!("base{i:02X}: '{rgb:06X}'\n"));
+    }
+    assert_eq!(Base16::parse(&text).unwrap().colors(), &NORD);
+    // a slot with a digit too few or too many is a typo, said with its line, not a key to skip
+    for typo in ["base0", "base00A", "base0ff"] {
+        let e = Base16::parse(&text.replace("base0F", typo)).unwrap_err();
+        assert_eq!(format!("{e:?}"), "InvalidSlot(18)", "{typo}");
+    }
+    // a sign is no digit of a slot
+    assert!(Base16::parse(&text.replace("base0F", "base+f")).is_err());
 }

@@ -155,7 +155,7 @@ pub(crate) fn texel_bytes(color: OutputColor) -> u32 {
 pub(crate) fn row_to_bgra(color: OutputColor, row: &[u8], width: usize, out: &mut Vec<u8>) {
     match color.format() {
         wgpu::TextureFormat::Rgba16Float => {
-            let linear = color == OutputColor::EdrLinear;
+            let linear = color.is_linear();
             for texel in row.as_chunks::<8>().0.iter().take(width) {
                 let c = |i: usize| {
                     let v = half_to_f32(u16::from_le_bytes([texel[2 * i], texel[2 * i + 1]]));

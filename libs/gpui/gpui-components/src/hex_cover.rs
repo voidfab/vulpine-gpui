@@ -245,6 +245,101 @@ pub fn calm_cells(
     out
 }
 
+/// Keep the source in sight through the opaque swap. Six vanes close into one
+/// cut stone, then open into the second front. No clock or extra layer.
+#[cfg(feature = "transition")]
+pub(crate) fn prism(
+    marks: &mut hex_grit::Tris,
+    layout: &Layout,
+    center: (f32, f32),
+    progress: f32,
+    palette: hex_grit::Swatch,
+) {
+    let t = (progress - 0.5) / 0.17;
+    if t.abs() >= 1. {
+        return;
+    }
+    let gain = (1. - t * t).powi(2);
+    let cell = layout.cell_at(center.0, center.1);
+    let (x, y) = layout.center(cell);
+    let color = |c: Rgba, a| Rgba { a: gain * a, ..c };
+    let points = layout.corners(cell, 0.88);
+    for i in 0..6 {
+        let (ax, ay) = points[i];
+        let (bx, by) = points[(i + 1) % 6];
+        let shift = 1.7 * t * t + 0.045;
+        let dx = ((ax + bx) * 0.5 - x) * shift;
+        let dy = ((ay + by) * 0.5 - y) * shift;
+        let ink = match i % 3 {
+            0 => color(palette.edge, 0.95),
+            1 => color(palette.glow, 0.72),
+            _ => color(palette.edge, 0.48),
+        };
+        marks.tri(
+            ink,
+            (x + dx, y + dy),
+            (ax + dx, ay + dy),
+            (bx + dx, by + dy),
+        );
+    }
+}
+
+/// A moving rim, lit from the pick. A reflection splits around each facet and rejoins
+/// on its far side. Keep the paper visible through the edge instead of laying a band
+/// of dark hatch plates across a light theme. Only geometry varies continuously.
+#[cfg(feature = "transition")]
+pub(crate) fn facets(
+    plan: &Plan,
+    frame: &CellCover,
+    ground: Rgba,
+    covered: Covered,
+    palette: hex_grit::Swatch,
+    source: (f32, f32),
+) -> Cells {
+    let mut cells = calm_cells(plan, frame, ground, covered, palette.edge);
+    let layout = plan.layout();
+    let light = crate::theme::contrast(ground, palette.flash) < 1.8;
+    let glint = if light { palette.steel } else { palette.flash };
+    for b in &frame.boundary {
+        let phase = b.stage.phase();
+        let peak = (std::f32::consts::PI * phase).sin();
+        // Two nonzero intensities per material keep the extra passes bounded;
+        // taper the moving highlights with geometry rather than more colors.
+        let gain = (peak * 2.).round() * 0.5;
+        if gain == 0. {
+            continue;
+        }
+        let corners = layout.corners(b.hex, 1.);
+        let distance = |(x, y): (f32, f32)| (x - source.0).powi(2) + (y - source.1).powi(2);
+        let near = (0..6)
+            .min_by(|&i, &j| distance(corners[i]).total_cmp(&distance(corners[j])))
+            .unwrap_or(0);
+        let tint = |color: Rgba, a| Rgba {
+            a: gain * a,
+            ..color
+        };
+        let marks = &mut cells.marks;
+        hex_grit::ring(marks, layout, b.hex, 0.96, 4., tint(palette.glow, 0.15));
+        let head = 0.5 * crate::hex::ease_in_out(phase);
+        let tail = 0.16 * peak;
+        for (start, end) in [(head - tail, head), (1. - head, 1. - head + tail)] {
+            let (a, z) = (start.max(0.), end.min(1.));
+            hex_grit::arc(
+                marks,
+                layout,
+                b.hex,
+                near,
+                a,
+                z,
+                2.8,
+                tint(palette.edge, 0.95),
+            );
+            hex_grit::arc(marks, layout, b.hex, near, a, z, 1., tint(glint, 0.9));
+        }
+    }
+    cells
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

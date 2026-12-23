@@ -309,10 +309,10 @@ fn a_follow_bakes_coarse_while_the_light_moves_and_fine_once_where_it_rests() {
     assert!(follow.poll().is_none(), "and nothing more comes");
     assert_eq!(follow.baker().bakes(), 3, "two coarse and one fine");
     // another lens at the same place is another flare
-    let nikkor = Arc::new(Lens::parse(LENSES[0].1).expect("the catalog's Nikkor"));
-    follow.aim(&nikkor, [0.02, 0.0]);
+    let tessar = Arc::new(Lens::parse(LENSES[0].1).expect("the catalog's Tessar"));
+    follow.aim(&tessar, [0.02, 0.0]);
     assert!(!follow.settled());
-    assert_eq!(follow.poll().expect("coarse").ask.lens.name, nikkor.name);
+    assert_eq!(follow.poll().expect("coarse").ask.lens.name, tessar.name);
     // one quality for both: one bake a place
     let mut one = Follow::new(Baker::inline(), SMALL, SMALL);
     one.aim(&lens, [0.0, 0.03]);

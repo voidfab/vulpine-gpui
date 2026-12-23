@@ -539,7 +539,8 @@ pub fn to_srgb(c: f32) -> f32 {
     }
 }
 
-fn opal_at(t: f32) -> [f32; 3] {
+/// Opal's spectrum at `t` (one turn round it per unit), linear.
+pub fn opal_at(t: f32) -> [f32; 3] {
     let x = t.rem_euclid(1.0) * OPAL.len() as f32;
     let (i, m) = (x as usize % OPAL.len(), x.fract());
     let m = m * m * (3.0 - 2.0 * m);
@@ -554,45 +555,70 @@ pub struct Matcap {
     pub cells: Vec<Cell>,
 }
 
+/// What one normal's (x, y) gets from `material` under `light` (the view straight on): the matcap's lighting for a
+/// single direction, so a host lighting a handful of facets (`glass_slab`'s bevel) needs no 64 x 64 table. A normal
+/// past the unit disc is put on its rim.
+pub fn cell(material: &Material, light: Light, nx: f32, ny: f32) -> Cell {
+    let l = light.direction();
+    let mut hv = [l[0], l[1], l[2] + 1.0];
+    normalize(&mut hv);
+    let (nx, ny) = on_disc(nx, ny);
+    let (spec, lambert, grazing) = gloss(material, l, hv, nx, ny);
+    let sheen = if material.opal > 0.0 {
+        let fresnel = 0.12 + 0.88 * grazing.powi(2);
+        let turn = ny.atan2(nx) / std::f32::consts::TAU;
+        let c = opal_at(0.1 + 0.55 * grazing + 0.35 * turn - light.azimuth / std::f32::consts::TAU);
+        c.map(|v| v * fresnel * material.opal)
+    } else {
+        [0.0; 3]
+    };
+    Cell {
+        diffuse: material.ambient + (1.0 - material.ambient) * lambert,
+        spec,
+        sheen,
+    }
+}
+
+/// A normal's (x, y) past the unit disc, put on its rim.
+pub(crate) fn on_disc(nx: f32, ny: f32) -> (f32, f32) {
+    let r2 = nx * nx + ny * ny;
+    if r2 > 1.0 {
+        let r = r2.sqrt();
+        (nx / r, ny / r)
+    } else {
+        (nx, ny)
+    }
+}
+
+/// The colourless part of [`cell`] for a normal's (x, y) on the disc: the highlight with the rim, the wrapped Lambert
+/// share, and how far the normal turns from the eye (0 facing it, 1 at the silhouette). `l` points to the light, `hv`
+/// half way between it and the eye; both unit.
+pub(crate) fn gloss(
+    material: &Material,
+    l: [f32; 3],
+    hv: [f32; 3],
+    nx: f32,
+    ny: f32,
+) -> (f32, f32, f32) {
+    let nz = (1.0 - nx * nx - ny * ny).max(0.0).sqrt();
+    let ndl = nx * l[0] + ny * l[1] + nz * l[2];
+    let lambert = ((ndl + material.wrap) / (1.0 + material.wrap)).max(0.0);
+    let ndh = (nx * hv[0] + ny * hv[1] + nz * hv[2]).max(0.0);
+    let grazing = 1.0 - nz;
+    let spec = material.spec * ndh.powf(material.shine)
+        + material.rim * grazing.powi(3) * (0.5 + 0.5 * lambert);
+    (spec, lambert, grazing)
+}
+
 impl Matcap {
     /// The matcap of `material` under `light` (the view is straight on).
     pub fn new(material: &Material, light: Light) -> Matcap {
-        let l = light.direction();
-        let mut hv = [l[0], l[1], l[2] + 1.0];
-        normalize(&mut hv);
         let cells = (0..MATCAP * MATCAP)
             .map(|k| {
                 let (i, j) = (k % MATCAP, k / MATCAP);
-                let mut nx = (i as f32 + 0.5) / MATCAP as f32 * 2.0 - 1.0;
-                let mut ny = (j as f32 + 0.5) / MATCAP as f32 * 2.0 - 1.0;
-                let r2 = nx * nx + ny * ny;
-                if r2 > 1.0 {
-                    let r = r2.sqrt();
-                    nx /= r;
-                    ny /= r;
-                }
-                let nz = (1.0 - nx * nx - ny * ny).max(0.0).sqrt();
-                let ndl = nx * l[0] + ny * l[1] + nz * l[2];
-                let lambert = ((ndl + material.wrap) / (1.0 + material.wrap)).max(0.0);
-                let ndh = (nx * hv[0] + ny * hv[1] + nz * hv[2]).max(0.0);
-                let grazing = 1.0 - nz;
-                let spec = material.spec * ndh.powf(material.shine)
-                    + material.rim * grazing.powi(3) * (0.5 + 0.5 * lambert);
-                let sheen = if material.opal > 0.0 {
-                    let fresnel = 0.12 + 0.88 * grazing.powi(2);
-                    let turn = ny.atan2(nx) / std::f32::consts::TAU;
-                    let c = opal_at(
-                        0.1 + 0.55 * grazing + 0.35 * turn - light.azimuth / std::f32::consts::TAU,
-                    );
-                    c.map(|v| v * fresnel * material.opal)
-                } else {
-                    [0.0; 3]
-                };
-                Cell {
-                    diffuse: material.ambient + (1.0 - material.ambient) * lambert,
-                    spec,
-                    sheen,
-                }
+                let nx = (i as f32 + 0.5) / MATCAP as f32 * 2.0 - 1.0;
+                let ny = (j as f32 + 0.5) / MATCAP as f32 * 2.0 - 1.0;
+                cell(material, light, nx, ny)
             })
             .collect();
         Matcap { cells }

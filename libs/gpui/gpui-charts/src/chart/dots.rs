@@ -7,6 +7,7 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow, mix};
 use super::Chart;
 use vulpine_gpui_components::look::{self, with_alpha, Figure};
@@ -89,7 +90,13 @@ impl DotGrid {
         let pitch = (w / self.cols.max(1) as f32).min(h / self.rows.max(1) as f32);
         let side = pitch * (1.0 - GAP);
         let x0 = (w - pitch * self.cols as f32) / 2.0;
-        (x0 + col as f32 * pitch, row as f32 * pitch, side)
+        let inset = (pitch - side) / 2.0;
+        let y0 = (h - pitch * self.rows as f32) / 2.0;
+        (
+            x0 + col as f32 * pitch + inset,
+            y0 + row as f32 * pitch + inset,
+            side,
+        )
     }
 
     /// How lit cell (`row`, `col`) is at this reveal (0..1).
@@ -111,22 +118,44 @@ impl Chart for DotGrid {
             return Vec::new();
         }
         if look == PaintMode::Ascii {
-            let (cols, rows, _, _) = look::ascii_grid(w, h, look::ASCII_SIZE);
-            if cols < self.cols || rows == 0 {
+            let pitch = (w / self.cols as f32).min(h / self.rows as f32);
+            let width = pitch * self.cols as f32;
+            let grid = cell_grid::text(width, h);
+            if grid.cols == 0 || grid.rows == 0 {
                 return Vec::new();
             }
             let top = self.levels.max(2) - 1;
-            let lines: Vec<String> = (0..self.rows.min(rows))
-                .map(|r| {
-                    (0..self.cols)
-                        .map(|c| {
-                            let lit = self.level(r, c) as f32 * self.shown(r, c);
-                            look::shade(lit / top as f32)
+            let rows = grid.rows.min(self.rows);
+            let lines = (0..rows)
+                .map(|row| {
+                    let rr = cell_grid::bucket(row, rows, self.rows);
+                    (0..grid.cols)
+                        .map(|col| {
+                            // The hottest visible datum owns a compressed tile, even if it lies
+                            // between glyph centres or its row would otherwise be skipped.
+                            let cc = cell_grid::bucket(col, grid.cols, self.cols);
+                            let mut lit = 0.0_f32;
+                            for r in rr.clone() {
+                                for c in cc.clone() {
+                                    lit = lit.max(
+                                        self.level(r, c) as f32 * self.shown(r, c) / top as f32,
+                                    );
+                                }
+                            }
+                            match look::shade(lit) {
+                                ' ' => '·',
+                                mark => mark,
+                            }
                         })
                         .collect()
                 })
                 .collect();
-            return fx::ascii_at(lines, 0.0, 0.0, self.hot);
+            return fx::ascii_at(
+                lines,
+                (w - grid.size().0) / 2.0,
+                (h - rows as f32 * grid.cell.1) / 2.0,
+                self.hot,
+            );
         }
         let (mut cells, mut hot) = (Vec::new(), Vec::new());
         for r in 0..self.rows {

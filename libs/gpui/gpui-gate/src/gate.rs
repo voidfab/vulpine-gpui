@@ -43,12 +43,20 @@ use sha2::{Digest, Sha256};
 /// [`Headless::activate`], [`Headless::press`]); [`Headless::key`] (a named key through the window's own dispatch),
 /// [`Headless::ring`] (the focus ring as pixels) and [`Headless::hover`].
 mod input;
-pub use input::Ring;
+pub use input::{PointerStep, Ring};
 /// Allocations per warm repaint, counted by a test binary's own global allocator ([`alloc::Counting`]).
 pub mod alloc;
 /// The tree as compact lines, its diff between frames by AccessKit id, and the `By` query.
 pub mod query;
 pub use query::By;
+/// A still diff lenient only inside text (`masked_diff`), when a window has settled (`settle`), one motion at two rates.
+pub mod masked_diff;
+/// What one click builds again, per view (longbridge/gpui-fast#246).
+#[cfg(test)]
+#[path = "gate/press_redraw_tests.rs"]
+mod press_redraw_tests;
+pub mod rates;
+pub mod settle;
 
 /// What every gate call returns on failure: one line a test prints as its finding.
 pub type GateResult<T> = Result<T, String>;
@@ -260,6 +268,24 @@ pub fn encode_png(image: &RgbaImage) -> GateResult<Vec<u8>> {
     Ok(bytes)
 }
 
+/// PNG bytes for a capture nobody commits (a check's shot under the output folder): the same pixels at the encoder's
+/// fast setting. A check once encoded every capture at the smallest setting only to leave it beside the run; the
+/// verdict reads the capture's pixels, never these bytes, and a bless still writes [`encode_png`]'s.
+pub fn encode_png_fast(image: &RgbaImage) -> GateResult<Vec<u8>> {
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    use image::ImageEncoder;
+    let mut bytes = Vec::new();
+    PngEncoder::new_with_quality(&mut bytes, CompressionType::Fast, FilterType::Adaptive)
+        .write_image(
+            image.as_raw(),
+            image.width(),
+            image.height(),
+            image::ExtendedColorType::Rgba8,
+        )
+        .map_err(|e| format!("png encode: {e}"))?;
+    Ok(bytes)
+}
+
 /// The pixels of a PNG file's bytes.
 pub fn decode_png(bytes: &[u8]) -> GateResult<RgbaImage> {
     image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
@@ -380,7 +406,12 @@ impl BaselineSet {
         if !self.seen.insert(name.to_string()) {
             return Err(format!("{name}: captured twice in one run"));
         }
-        let png = encode_png(actual)?;
+        // Only a bless keeps these bytes (the baseline, held to its budget): it encodes at the smallest setting. A
+        // check or an ignore leaves the shot for a look and judges the pixels, so it encodes fast.
+        let png = match self.policy {
+            BaselinePolicy::Update => encode_png(actual)?,
+            BaselinePolicy::Check { .. } | BaselinePolicy::Ignore => encode_png_fast(actual)?,
+        };
         let shot = self.out.join(format!("{name}.png"));
         std::fs::write(&shot, &png).map_err(|e| format!("{}: {e}", shot.display()))?;
         match self.policy {
@@ -518,10 +549,14 @@ impl BaselineSet {
     }
 }
 
+/// An explicit output directory requests the optional stills from diagnostic tests.
+pub fn capture_root() -> Option<PathBuf> {
+    std::env::var_os("VULPINE_NATIVE_GATE_OUT").map(PathBuf::from)
+}
+
 /// Where a suite's captures go: `VULPINE_NATIVE_GATE_OUT` or `<repo>/.t/native-gate`, then the suite.
 pub fn out_dir(repo_root: &Path, suite: &str) -> PathBuf {
-    std::env::var_os("VULPINE_NATIVE_GATE_OUT")
-        .map(PathBuf::from)
+    capture_root()
         .unwrap_or_else(|| repo_root.join(".t/native-gate"))
         .join(suite)
 }
@@ -729,6 +764,10 @@ impl Headless {
     #[cfg(feature = "kit")]
     pub fn new() -> Self {
         let gate = Self::with_init(vulpine_gpui_components::init);
+        // A capture in another thread has turned "land at once" off for its film: a new gate app waits for it to end
+        // rather than turning it back on under the film (the switch is process-wide).
+        #[cfg(feature = "capture")]
+        let _films = crate::capture::hold_captures();
         // A still draws a menu or a card whole, not at the first frame of its enter; a gate that films a fade turns
         // this off (`presence::land_at_once(false)`) and holds the clock.
         vulpine_gpui_components::presence::land_at_once(true);
@@ -823,169 +862,5 @@ impl Default for Headless {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_policy_is_check_unless_asked_and_ci_never_writes() {
-        let check = BaselinePolicy::Check {
-            tolerance: Tolerance::GATE,
-        };
-        assert_eq!(BaselinePolicy::choose(None, None), Ok(check));
-        assert_eq!(BaselinePolicy::choose(Some("check"), Some("1")), Ok(check));
-        assert_eq!(
-            BaselinePolicy::choose(Some("update"), None),
-            Ok(BaselinePolicy::Update)
-        );
-        assert_eq!(
-            BaselinePolicy::choose(Some("ignore"), Some("false")),
-            Ok(BaselinePolicy::Ignore)
-        );
-        assert!(BaselinePolicy::choose(Some("update"), Some("true")).is_err());
-        assert!(BaselinePolicy::choose(Some("ignore"), Some("1")).is_err());
-        assert!(BaselinePolicy::choose(Some("bless"), None).is_err());
-    }
-
-    fn solid(w: u32, h: u32, c: [u8; 4]) -> RgbaImage {
-        RgbaImage::from_pixel(w, h, image::Rgba(c))
-    }
-
-    #[test]
-    fn bands_cover_the_capture_top_to_bottom() {
-        let mut tall = solid(4, 10, [0, 0, 0, 255]);
-        tall.put_pixel(0, 9, image::Rgba([9, 9, 9, 255]));
-        let b = bands(&tall, 4);
-        assert_eq!(b.iter().map(|i| i.height()).collect::<Vec<_>>(), [4, 4, 2]);
-        assert_eq!(b[2].get_pixel(0, 1).0[0], 9);
-    }
-
-    #[test]
-    fn the_compare_counts_moved_pixels_and_refuses_another_size() {
-        let a = solid(10, 10, [10, 10, 10, 255]);
-        let mut b = a.clone();
-        b.put_pixel(3, 4, image::Rgba([10, 30, 10, 255]));
-        b.put_pixel(5, 6, image::Rgba([14, 10, 10, 255]));
-        let c = compare(&b, &a, 8).unwrap();
-        assert_eq!(c.differing, 1);
-        assert_eq!(c.max_delta, 20);
-        assert_eq!(c.bbox, Some((3, 4, 3, 4)));
-        assert!(!c.within(Tolerance::EXACT));
-        assert!(c.within(Tolerance {
-            per_channel: 8,
-            max_ratio: 0.01
-        }));
-        assert!(compare(&a, &solid(10, 11, [0, 0, 0, 255]), 0).is_err());
-    }
-
-    fn scratch(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("native-gate-unit-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        dir
-    }
-
-    #[test]
-    fn a_check_with_no_set_fails_and_writes_nothing() {
-        let dir = scratch("noset");
-        let set = dir.join("baselines");
-        let mut run = BaselineSet::open(
-            &set,
-            dir.join("out"),
-            "unit",
-            BaselinePolicy::Check {
-                tolerance: Tolerance::GATE,
-            },
-        )
-        .unwrap();
-        let err = run
-            .apply("idle@1280", &solid(4, 4, [1, 2, 3, 255]))
-            .unwrap_err();
-        assert!(err.contains("no baseline set"), "{err}");
-        assert!(!set.exists(), "a check wrote a baseline");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn update_then_check_matches_and_a_hand_edit_is_refused() {
-        let dir = scratch("roundtrip");
-        let set = dir.join("baselines");
-        let shot = solid(6, 6, [40, 50, 60, 255]);
-        let mut bless =
-            BaselineSet::open(&set, dir.join("out"), "unit", BaselinePolicy::Update).unwrap();
-        assert!(matches!(
-            bless.apply("idle@1280", &shot),
-            Ok(Outcome::Written { .. })
-        ));
-        bless.finish().unwrap();
-
-        let check = BaselinePolicy::Check {
-            tolerance: Tolerance::GATE,
-        };
-        let mut run = BaselineSet::open(&set, dir.join("out"), "unit", check).unwrap();
-        assert!(matches!(
-            run.apply("idle@1280", &shot),
-            Ok(Outcome::Matched(_))
-        ));
-        run.finish().unwrap();
-
-        // A state the run never drew is a failure at finish.
-        let run = BaselineSet::open(&set, dir.join("out"), "unit", check).unwrap();
-        assert!(run.finish().unwrap_err().contains("never drew"));
-
-        // A changed capture fails with the diff written beside it.
-        let mut moved = shot.clone();
-        for x in 0..6 {
-            moved.put_pixel(x, 0, image::Rgba([200, 50, 60, 255]));
-        }
-        let mut run = BaselineSet::open(&set, dir.join("out"), "unit", check).unwrap();
-        let err = run.apply("idle@1280", &moved).unwrap_err();
-        assert!(err.contains("6 pixels differ"), "{err}");
-        assert!(dir.join("out/idle@1280.diff.png").exists());
-
-        // A baseline edited by hand no longer matches its manifest.
-        std::fs::write(
-            set.join("idle@1280.png"),
-            encode_png(&solid(6, 6, [0, 0, 0, 255])).unwrap(),
-        )
-        .unwrap();
-        let mut run = BaselineSet::open(&set, dir.join("out"), "unit", check).unwrap();
-        assert!(run
-            .apply("idle@1280", &shot)
-            .unwrap_err()
-            .contains("changed since the bless"));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    const DUMP: &str = r#"{
-      "root": "a", "gpui_focus": "c", "active_descendant_focus": null,
-      "frame": {"frame_number": 3, "tab_stop_count": 2, "node_count": 4},
-      "nodes": {
-        "a": {"accesskit_id": "1", "children": ["b", "d"], "aria": {"role": "Window", "label": "w"}},
-        "b": {"accesskit_id": "20", "children": ["c"], "aria": {"role": "Toolbar", "label": "Actions"}},
-        "c": {"accesskit_id": "30", "aria": {"role": "Button", "label": "Reset", "on_action": ["Click", "Focus"]}},
-        "d": {"accesskit_id": "40", "aria": {"role": "Button", "on_action": ["Click"]}}
-      }
-    }"#;
-
-    #[test]
-    fn the_tree_reads_in_reading_order_and_names_its_unnamed_controls() {
-        let t = Tree::parse(DUMP).unwrap();
-        let order: Vec<&str> = t.preorder().iter().map(|n| n.key.as_str()).collect();
-        assert_eq!(order, ["a", "b", "c", "d"]);
-        assert_eq!(t.focused().unwrap().label.as_deref(), Some("Reset"));
-        assert_eq!(t.one("Button", "Reset").unwrap().id, "30");
-        assert!(t.one("Button", "Add").is_err());
-        assert_eq!(t.unnamed_controls(), ["Button (40)"]);
-        assert_eq!(t.tab_stop_count, 2);
-    }
-
-    #[test]
-    fn a_renamed_node_is_a_change_and_a_new_description_is_not() {
-        let a = Tree::parse(DUMP).unwrap();
-        let mut b = a.clone();
-        b.nodes.get_mut("c").unwrap().description = Some("3 turns".into());
-        assert!(name_changes(&a, &b).is_empty());
-        b.nodes.get_mut("c").unwrap().label = Some("Reset 3".into());
-        assert_eq!(name_changes(&a, &b).len(), 1);
-    }
-}
+#[path = "gate_tests.rs"]
+mod tests;

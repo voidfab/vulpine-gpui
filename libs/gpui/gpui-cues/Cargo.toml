@@ -31,3 +31,15 @@ serde_json = "1"
 # spectrogram stills a contact sheet is made from. Writes files only; it never plays a sound.
 name = "reel"
 path = "examples/reel.rs"
+
+[[example]]
+# Themes heard in a scripted sequence (a score of moments, each at its level, optionally over a speech-shaped stand-in
+# made of noise and tones): the mix, each sound alone with its picture, and an index of levels and bands. Files only.
+name = "score"
+path = "examples/score.rs"
+
+[[example]]
+# A usage map's levels baked into a theme: each moment of a score rendered exactly, measured against the level it is
+# designed for, and with --write each cue's trimDb written so the app plays the designed level. Memory only; no sound.
+name = "levels"
+path = "examples/levels.rs"

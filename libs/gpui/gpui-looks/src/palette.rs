@@ -16,6 +16,8 @@
 //!   ([`crate::lut`]); [`Grade::sampling`] says whether its edges stay hard and [`Grade::dither_step`] how far an
 //!   ordered pre-dither may move a source so it mixes between the look's neighbouring outputs.
 
+mod file;
+pub use file::{Base16, PaletteFile, PaletteFileError};
 // One accent colour to a whole light and dark palette at four contrast levels (HCT).
 pub mod seed;
 
@@ -472,6 +474,9 @@ impl Grade {
     /// # Panics
     /// When `side` is outside the table's range ([`crate::lut::MIN_SIDE`]..=[`crate::lut::MAX_SIDE`]).
     pub fn bake(&self, side: usize) -> Lut {
+        if let Grade::Colormap { map, steps } = *self {
+            return Lut::colormap(side, map, steps);
+        }
         if let Grade::Snap(palette) = *self {
             let colors = palette.colors();
             let labs: Vec<Oklab> = colors.iter().map(|c| lab(*c)).collect();

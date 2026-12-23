@@ -13,7 +13,11 @@
 //! - [`pixels_moved`]: the share of covered pixels whose channels moved by more than a few levels (fine motion that a
 //!   box average hides: a grain, a twinkle);
 //! - [`light_steps`]: the mean light's largest step and its whole wander;
-//! - [`deepest_period`]: the deepest periodic part of a series in a band (a breath).
+//! - [`deepest_period`]: the deepest periodic part of a series in a band (a breath);
+//! - [`box_means`], [`edges`] and [`edge_travel`]: where a picture's tone steps, and the share of a region an edge
+//!   enters or leaves between two pictures (a shape that moves; a tone that changes in place moves no edge);
+//! - [`spread`]: the range of tone inside a region (a flat plane reads 0);
+//! - [`repeat_peak`]: the highest true peak of a series' autocorrelation (a motion on a short visible period).
 //!
 //! CPU only: the GPU is the caller's (`render::picture`).
 
@@ -212,6 +216,100 @@ pub(crate) fn deepest_period(series: &[f64], rate: f64, low: f64, high: f64) -> 
         cycles += 1.0;
     }
     (best, at)
+}
+
+/// The means of the `k` px boxes of a `side` px picture's luma, row-major, `side / k` a row (a box of 4 px holds whole
+/// cells of an ordered dither, so an ink's pattern reads as its mean).
+pub(crate) fn box_means(luma: &[f64], side: u32, k: u32) -> Vec<f64> {
+    let (s, k) = (side as usize, k as usize);
+    let n = s / k;
+    let mut out = vec![0.0; n * n];
+    for by in 0..n {
+        for bx in 0..n {
+            let mut sum = 0.0;
+            for y in 0..k {
+                for x in 0..k {
+                    sum += luma[(by * k + y) * s + bx * k + x];
+                }
+            }
+            out[by * n + bx] = sum / (k * k) as f64;
+        }
+    }
+    out
+}
+
+/// Where the tone steps: the boxes (of an `n` by `n` grid of box means) whose mean differs from the box to the right
+/// or the box below by more than `step` levels. The last row and column have no neighbour and read false.
+pub(crate) fn edges(boxes: &[f64], n: usize, step: f64) -> Vec<bool> {
+    let mut out = vec![false; n * n];
+    for y in 0..n.saturating_sub(1) {
+        for x in 0..n - 1 {
+            let here = boxes[y * n + x];
+            out[y * n + x] = (boxes[y * n + x + 1] - here).abs() > step
+                || (boxes[(y + 1) * n + x] - here).abs() > step;
+        }
+    }
+    out
+}
+
+/// The share of the boxes `inside` that an edge entered or left between two edge maps: 0 when every edge stood where
+/// it was (a tone changing in place moves none), up to 1.
+pub(crate) fn edge_travel(a: &[bool], b: &[bool], inside: &[bool]) -> f64 {
+    let (mut moved, mut n) = (0usize, 0usize);
+    for ((x, y), m) in a.iter().zip(b).zip(inside) {
+        if *m {
+            n += 1;
+            moved += usize::from(x != y);
+        }
+    }
+    moved as f64 / n.max(1) as f64
+}
+
+/// The range of `values` from their 5th to their 95th percentile (the tone inside one plane: 0 for a flat one).
+pub(crate) fn spread(values: &[f64]) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut v = values.to_vec();
+    v.sort_by(f64::total_cmp);
+    let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+    at(0.95) - at(0.05)
+}
+
+/// The highest true peak of `series`' autocorrelation between `low` and `high` samples of lag, and its lag: a peak is
+/// higher than every lag within `near` samples of it, and is looked for only after the autocorrelation has first fallen
+/// under 0.2 (a slow drift is like itself a moment later; that is not a repeat). (0, 0) when there is none: a motion
+/// that never comes round.
+pub(crate) fn repeat_peak(series: &[f64], low: usize, high: usize, near: usize) -> (f64, usize) {
+    let n = series.len();
+    let mean = series.iter().sum::<f64>() / n.max(1) as f64;
+    let x: Vec<f64> = series.iter().map(|v| v - mean).collect();
+    let den = x.iter().map(|v| v * v).sum::<f64>() + 1e-9;
+    let high = high.min(n.saturating_sub(2));
+    let acf: Vec<f64> = (0..=high + near)
+        .map(|lag| {
+            if lag >= n {
+                return 0.0;
+            }
+            x[..n - lag]
+                .iter()
+                .zip(&x[lag..])
+                .map(|(a, b)| a * b)
+                .sum::<f64>()
+                / den
+        })
+        .collect();
+    let fell = acf.iter().position(|c| *c < 0.2).unwrap_or(acf.len());
+    let mut best = (0.0, 0);
+    for lag in low.max(fell).max(near)..high {
+        let around = acf[lag - near..=lag + near]
+            .iter()
+            .fold(f64::MIN, |m, c| m.max(*c));
+        if acf[lag] >= around && acf[lag] > best.0 {
+            best = (acf[lag], lag);
+        }
+    }
+    best
 }
 
 #[cfg(test)]

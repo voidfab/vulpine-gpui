@@ -92,6 +92,8 @@ impl Phase {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FaceInputs {
     pub phase: Phase,
+    /// Work observed during this turn, without names, arguments or results.
+    pub tools: iris::reticle::ToolLaps,
     pub audio_enabled: bool,
     pub reduced_motion: bool,
     /// The user's speech level, 0..1.
@@ -134,6 +136,7 @@ impl Default for FaceInputs {
     fn default() -> Self {
         FaceInputs {
             phase: Phase::Idle,
+            tools: Default::default(),
             audio_enabled: true,
             reduced_motion: false,
             input: 0.0,
@@ -258,6 +261,7 @@ struct Styled {
     muted: bool,
     /// The mood's palette the face's colour targets wear now (a face that is not an orb; see [`tint`]).
     tint: Option<Triad>,
+    theme: Option<([[u8; 3]; 2], OrbState)>,
     /// The voice's onsets, pinned into a style that declares [`KICK`].
     onsets: Kick,
     /// Whether the style's [`ARMED`] target is up.
@@ -313,6 +317,7 @@ impl Styled {
             driver: OrbDriver::new(style, state, now),
             muted: false,
             tint: None,
+            theme: None,
             onsets: Kick::default(),
             armed: false,
             pitch: Pitch::default(),
@@ -447,12 +452,13 @@ impl Styled {
     /// style whose colours live in its WGSL declares a `mute` param instead, and gets 1 here while the mic is off.
     /// With the mic on, a face wears the mood's palette in its own colour keys ([`tint::overrides`]); the fade wins
     /// over it, so a face asleep is the same grey in every mood.
-    fn paint(&mut self, mute: bool, mood: Option<Triad>) {
-        if mute == self.muted && mood == self.tint {
+    fn paint(&mut self, mute: bool, mood: Option<Triad>, theme: Option<([[u8; 3]; 2], OrbState)>) {
+        if mute == self.muted && mood == self.tint && theme == self.theme {
             return;
         }
         self.muted = mute;
         self.tint = mood;
+        self.theme = theme;
         let style = self.driver.style();
         let overrides = self.driver.overrides_mut();
         if style.param_index(MUTE).is_some() {
@@ -470,6 +476,8 @@ impl Styled {
                     .unwrap_or([1.0; 3]);
                 colors.insert(c.key.to_string(), muted(rgb));
             }
+        } else if let Some((pair, state)) = theme {
+            tint::recolor(style, state, pair, colors);
         } else if let Some(palette) = mood {
             for (key, rgb) in tint::overrides(style.id, &palette) {
                 colors.insert(key.to_string(), rgb.map(|c| f32::from(c) / 255.0));
@@ -478,19 +486,24 @@ impl Styled {
     }
 
     fn set_style(&mut self, style: &'static OrbStyle, state: OrbState, now: f64) {
-        let (on, mood) = (std::mem::take(&mut self.muted), self.tint.take());
+        self.muted = false;
+        self.tint = None;
+        self.theme = None;
         self.armed = false;
-        self.driver.overrides_mut().params.remove(ARMED);
-        self.driver.overrides_mut().colors.clear();
+        let overrides = self.driver.overrides_mut();
+        for key in [ARMED, MUTE, "voice_env"] {
+            overrides.params.remove(key);
+        }
+        overrides.colors.clear();
         self.driver.set_style(style, state, now);
-        self.paint(on, mood);
     }
 
     /// One frame on the driver, with the mic-off fade and the onsets laid over it: the envelope follows the mic while
     /// the user speaks and the voice while the agent does, the wake word heard kicks it, and the face is at rest only
     /// once the envelope is.
-    fn step(&mut self, inputs: &FaceInputs, now: f64, res: [f32; 2]) -> FrameOut {
-        self.paint(!inputs.audio_enabled, inputs.mood);
+    fn step(&mut self, inputs: &FaceInputs, now: f64, res: [f32; 2], theme_tint: bool) -> FrameOut {
+        let theme = (theme_tint && inputs.audio_enabled).then(|| (inputs.colors, inputs.state()));
+        self.paint(!inputs.audio_enabled, inputs.mood, theme);
         let signals = inputs.signals();
         let voice = match inputs.state() {
             OrbState::Listening => signals.input,
@@ -499,6 +512,22 @@ impl Styled {
         };
         let armed = inputs.audio_enabled && inputs.phase == Phase::Armed;
         self.arm(armed);
+        // Gate the raw voice before the driver's spring. A whisper opens the
+        // petals without letting the noise floor flutter their silhouette.
+        if self.driver.style().param_index("voice_env").is_some() {
+            let raw = if inputs.reduced_motion {
+                0.
+            } else {
+                voice.unwrap_or_default()
+            };
+            let level = vulpine_gpui_motion::voice_env::shape(raw, 0.035);
+            let params = &mut self.driver.overrides_mut().params;
+            if let Some(env) = params.get_mut("voice_env") {
+                *env = level;
+            } else {
+                params.insert("voice_env".into(), level);
+            }
+        }
         let kick = self
             .onsets
             .step(voice.map(f64::from), armed, inputs.reduced_motion, now);
@@ -557,6 +586,7 @@ fn on_driver(style: &'static OrbStyle) -> bool {
 /// The face: one frame's uniforms from [`FaceInputs`], whichever style it wears (see the module docs).
 #[derive(Debug)]
 pub struct OrbFace {
+    theme_tint: bool,
     drive: Drive,
     /// The beckon cue in progress, if any.
     beckon: Beckon,
@@ -574,6 +604,7 @@ impl OrbFace {
     /// A face for `inputs`' style, at rest on its state at `now` (seconds, the host's clock).
     pub fn new(inputs: &FaceInputs, now: f64) -> OrbFace {
         OrbFace {
+            theme_tint: false,
             drive: OrbFace::drive_for(inputs.style, inputs.state(), now),
             beckon: Beckon::new(inputs.beckon),
             delight: Delight::new(inputs.delight),
@@ -700,6 +731,12 @@ impl OrbFace {
         }
     }
 
+    /// Let the current theme pair retouch the registry's colour targets.
+    /// Dedicated drivers and baked colours are graded by the optical pass.
+    pub fn set_theme_tint(&mut self, on: bool) {
+        self.theme_tint = on;
+    }
+
     /// The host's "breathe at rest" switch (off by default). On, a style that declares [`crate::breath::BREATH`]
     /// breathes while the face rests idle with the mic on and no Reduce Motion, one frame a step; the host draws again
     /// at [`OrbFace::next_step`].
@@ -821,7 +858,7 @@ impl OrbFace {
                 let (uniforms, settled) = motion.step(inputs, now, res);
                 FrameOut { uniforms, settled }
             }
-            Drive::Style(s) => s.step(inputs, now, res),
+            Drive::Style(s) => s.step(inputs, now, res, self.theme_tint),
         }
     }
 }

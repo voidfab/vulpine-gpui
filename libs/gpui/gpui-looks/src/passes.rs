@@ -14,8 +14,11 @@
 //!
 //! The engine's types are re-exported here, so a pass names them as `super::Frame` as it did in the kit.
 
-pub use vulpine_gpui_surface::{profile, wgpu, Frame, Gpu, OutputColor, Scene3d, Wake, FORMAT};
+pub use vulpine_gpui_surface::{
+    profile, wgpu, Frame, Gpu, OutputColor, OwnFrame, OwnTarget, Scene3d, Wake, FORMAT,
+};
 
+pub mod bleed;
 pub mod bloom;
 // Real text in a GPU cell grid (8-byte instances, an LRU glyph atlas, dirty-chunk uploads), revealed by cellfx shapes.
 pub mod cells;
@@ -37,11 +40,12 @@ pub mod foil;
 // Phosphor ghosting over the previous-frame buffer (a trail that fades, resting with its scene).
 pub mod ghost;
 // A ghost-ray lens flare baked on the CPU from a lens prescription into a sprite, once per source position, and
-// composited additively (after flaresim_ae, MIT).
+// composited additively.
 pub mod flare;
 // An additive scene's sums resolved hue-kept (after gpui-maps' arc glow), and its strands.
 pub mod glow;
 pub mod glyphs;
+pub mod hadal;
 // The previous-frame buffer the looks with memory share (phosphor ghosting, the datamosh hand-over).
 pub mod history;
 // The datamosh hand-over (the outgoing frame held, the incoming one decoded onto it, healing).
@@ -49,9 +53,37 @@ pub mod mosh;
 // Palette, LUT and colormap looks over one scene draw, and their test card.
 pub mod palette_pass;
 pub mod pixel;
+pub mod planet;
+#[cfg(test)]
+mod planet_tests;
+pub mod pond;
 pub mod shaders;
 pub mod spd;
 pub mod test_card;
+
+fn post_pass<'e>(
+    encoder: &'e mut wgpu::CommandEncoder,
+    view: &wgpu::TextureView,
+    label: &'static str,
+) -> wgpu::RenderPass<'e> {
+    use profile::Profiled;
+    encoder.profiled_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
+}
 
 // The pixel and terminal looks over the 2D puppets (vulpine-gpui-scene3d-live2d, a dev-dependency), the renderers' own
 // tests until the Live2D loader left the kit: a renderer links no look.

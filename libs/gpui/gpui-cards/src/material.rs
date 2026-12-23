@@ -3,7 +3,8 @@
 //! neumorphic slab, clay, or chrome.
 //!
 //! Every material is a few static quads painted inside the element's own bounds by a [canvas](crate::gpui::canvas)
-//! child, plus a shadow stack on the element itself ([shadows]). Nothing animates: a card at rest asks for no frame.
+//! child, plus a shadow stack on the element itself ([shadows]). Chrome can also catch the window's liquid
+//! metal on its top edge. A card at rest asks for no frame.
 //!
 //! The quads are planned first, as plain numbers ([layers]), and painted second ([paint_material]), so the geometry is
 //! tested without a window:
@@ -93,6 +94,28 @@ impl Material {
 
     pub fn parse(id: &str) -> Option<Material> {
         Material::ALL.into_iter().find(|m| m.id() == id)
+    }
+
+    /// The moving twin of Chrome's specular capsule. Only the narrow top
+    /// edge shades and feels the pointer, not the whole dashboard card.
+    /// Add after the static finish on a relative parent.
+    #[cfg(target_os = "macos")]
+    pub fn liquid_edge(self, surface: Surface) -> Option<impl IntoElement> {
+        use vulpine_gpui_components::metal;
+        if self != Self::Chrome || surface.specular <= 0. {
+            return None;
+        }
+        let mut look = metal::pills()?;
+        look.opacity *= surface.specular.min(1.) * 0.68;
+        let inset = surface.border + chord_inset(surface.radius, CAPSULE_PAD) + 3.;
+        Some(
+            metal::rim(look, 1.5, 1.5, 0)
+                .absolute()
+                .top(px(surface.border + CAPSULE_PAD))
+                .left(px(inset))
+                .right(px(inset))
+                .h(px(3.)),
+        )
     }
 }
 
@@ -389,7 +412,9 @@ pub fn layers(w: f32, h: f32, surface: &Surface, material: Material) -> Vec<Laye
             // with per-pixel noise, which a PNG cannot compress (the Admin's stills went over the gate's byte budget);
             // flat rows cost next to nothing. Each band keeps the inner corner on its own edge and is never shorter
             // than that corner, so its square corners sit where the sides are already straight.
-            let lit = white(pick(0.05, 0.3) * s).a;
+            // On paper the sheen also crosses dark titles and hairlines.
+            // Keep the brighter catchlight confined to the top edge.
+            let lit = white(pick(0.05, 0.08) * s).a;
             let dim = pick(0.06, 0.02);
             let band = |from_top: bool, frac: f32, color: Hsla| {
                 let h = (ih * frac).clamp(ir.max(1.0).min(ih), ih);

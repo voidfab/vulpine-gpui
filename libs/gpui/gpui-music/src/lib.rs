@@ -16,6 +16,7 @@
 //! plays sound; renders go to files.
 
 pub mod analysis;
+pub mod choir;
 pub mod chop;
 pub mod drum;
 pub mod env;

@@ -113,6 +113,66 @@ fn a_reel_writes_one_numbered_png_a_frame_and_its_manifest() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// What a process-wide motion switch is to a capture (the kit's fades' clock, `presence::hold_clock`, and
+/// `land_at_once`): one value every test thread in the binary shares. Only [`two_reels_side_by_side_never_film_each_others_clock`]
+/// touches it.
+static PINNED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// How many times a reel pinned [`PINNED`], so a frame can wait for the other reel to pin its own.
+static PINS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Two capture tests in one process once ran side by side and one filmed the other's clock (a mid-pass still
+/// caught the wrong part). Here two reels, each pinning the shared clock to its own frame's moment and
+/// drawing what the clock says, play on two threads at once; each frame waits (up to 20 ms) for the other reel to pin,
+/// so without a lock the wrong frame is filmed every time, and with the reel holding the capture lock while it records
+/// the other reel waits its turn and every frame is its own.
+#[test]
+fn two_reels_side_by_side_never_film_each_others_clock() {
+    use std::sync::atomic::Ordering::SeqCst;
+    use std::sync::{Arc, Barrier};
+    use std::time::{Duration, Instant};
+
+    let start = Arc::new(Barrier::new(2));
+    let film = |who: u64, start: Arc<Barrier>| {
+        std::thread::spawn(move || {
+            let dir = scratch(&format!("lock-{who}"));
+            start.wait();
+            let mut reel = Reel::create(&dir, Options::default()).expect("the reel");
+            let timeline = Timeline::new(60).frames("pinned", 10, Track::Rest);
+            let mut wrong = Vec::new();
+            reel.play(&timeline, |step| {
+                let mine = who * 100 + step.index as u64;
+                PINNED.store(mine, SeqCst);
+                let pins = PINS.fetch_add(1, SeqCst) + 1;
+                let until = Instant::now() + Duration::from_millis(20);
+                while PINS.load(SeqCst) == pins && Instant::now() < until {
+                    std::thread::yield_now();
+                }
+                let drawn = PINNED.load(SeqCst);
+                if drawn != mine {
+                    wrong.push((step.index, drawn));
+                }
+                #[allow(clippy::cast_possible_truncation)]
+                let red = drawn as u8;
+                Ok(Some(Shot {
+                    image: RgbaImage::from_pixel(4, 4, Rgba([red, 0, 0, 255])),
+                    scale: 2,
+                }))
+            })
+            .expect("plays");
+            reel.finish().expect("finishes");
+            let _ = std::fs::remove_dir_all(&dir);
+            wrong
+        })
+    };
+    let a = film(1, start.clone());
+    let b = film(2, start);
+    let (a, b) = (a.join().expect("reel 1"), b.join().expect("reel 2"));
+    assert!(
+        a.is_empty() && b.is_empty(),
+        "a reel filmed the other's clock: reel 1 {a:?}, reel 2 {b:?}"
+    );
+}
+
 #[test]
 fn a_reel_empties_its_folder_first() {
     let dir = scratch("empties");

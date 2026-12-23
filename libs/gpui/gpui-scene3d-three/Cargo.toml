@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 license = "MIT OR Apache-2.0"
 workspace = "../gpui-library"
-description = "three-rs on the GPUI library's engine: a Rust port of three.js's WebGPU renderer adopted on the view's own device (surface3d), its expression-stream scenes (the morph box, the toon robot), a beat clock and a transport for scripted scenes, and, behind `demo`, FOXFIRE (a music-synced demoscene piece with an in-crate synth)"
+description = "three-rs on the GPUI library's engine: a Rust port of three.js's WebGPU renderer adopted on the view's own device (surface3d), its expression-stream scenes (the morph box, the toon robot), the three-rs parity gallery (one scene per graded three.js page, behind `gallery`), a beat clock and a transport for scripted scenes, and, behind `demo`, FOXFIRE (a music-synced demoscene piece with an in-crate synth)"
 repository = "https://github.com/voidfab/vulpine-gpui"
 readme = "README.md"
 
@@ -22,17 +22,40 @@ path = "src/lib.rs"
 [target.'cfg(target_os = "macos")'.dependencies]
 vulpine-gpui-surface = { path = "../gpui-surface", features = ["metal"] }
 # three-rs (Tom O'Neill, MIT; its repository carries three.js's MIT notice): a port of three.js core and its
-# WebGPURenderer on wgpu 30.0.1, the engine's pin. From voidfab's fork by git revision, never vendored. Its native
-# target also turns on wgpu's `vulkan` backend and pulls winit for its viewer; neither is used here (the engine opens
-# wgpu on Metal only, and the renderer is adopted through `Renderer::with_device`). Optional, so
-# `--no-default-features` builds the plain control scene without it.
-three-rs = { git = "https://github.com/voidfab/three-rs", rev = "a6425ff3ac4a427fd7134a5a31fc02eacfa369eb", optional = true }
+# WebGPURenderer on wgpu 30.0.1, the engine's pin. From voidfab's fork by git revision (its parity branch), never
+# vendored. On macOS it turns on wgpu's `metal` backend and pulls winit for its viewer
+# (unused here: the renderer is adopted on the view's device through `Renderer::with_device` and `adopt_device`).
+# Optional, so `--no-default-features` builds the plain control scene without it.
+three-rs = { git = "https://github.com/voidfab/three-rs", rev = "8c0c28e550e84d008d0deb093032491aabfa9d88", optional = true }
+# The parity gallery's pages: the fork's `three-rs-pages`, its ported examples as a library (each
+# page's own init/animate/resize, included from the fork's examples/ by path, so a gallery scene is the graded page).
+# Same repository and revision as three-rs; MIT.
+three-rs-pages = { git = "https://github.com/voidfab/three-rs", rev = "8c0c28e550e84d008d0deb093032491aabfa9d88", optional = true }
 # wgpu's error scope around each draw, resolved on the producer thread (the engine's pin).
 pollster = "=0.4.0"
+# GPUI in the scene (src/panel.rs, feature `panel`): a panel window's own event dispatch, fed the pointer the scene
+# routes to it. The library's one gpui-fast pin (the workspace's [patch]); Apache-2.0.
+gpui = { package = "gpui-fast", version = "=0.1.17", optional = true }
+# A ring of live panels' events into GPUI's foreground (src/tile_ring_view.rs, feature `panel-live`): the channel
+# gpui-fast already builds in this lock (Stjepan Glavina, Apache-2.0 OR MIT).
+async-channel = { version = "2.5", optional = true }
 
 [features]
 default = ["three"]
 three = ["dep:three-rs"]
+# The three-rs parity gallery's scenes (src/gallery.rs, its table in src/gallery_entries.rs; its registry and play
+# clock are always built). Off by default: it compiles the fork's ported pages.
+gallery = ["three", "dep:three-rs-pages"]
+# GPUI in the scene: a GPUI subtree drawn as a texture on a three-rs mesh, the pointer
+# raycast back into it (src/panel.rs, src/panel_stage.rs). Off by default; panel-live below builds on it.
+panel = ["three", "dep:gpui"]
+# GPUI in the scene in a shipped window: a panel window's frame drawn and read back from GPUI's Metal renderer outside
+# test builds (`panel::read`, `panel::PanelHost`; the fork's `offscreen-image`, tag vulpine-0.1.17-8 and later). Off by default;
+# the showcase's GPUI-in-scene tile turns it on. The host also turns on gpui-fast-macos's `offscreen-image`: gpui-fast's
+# trait method has a refusing default, and the Mac window's real one is there.
+# With it, a ring of live panels' GPUI half (src/tile_ring_view.rs: the tiles' panel windows,
+# the 3D view, the events' channel).
+panel-live = ["panel", "gpui/offscreen-image", "dep:async-channel"]
 # FOXFIRE, the showcase's demoscene piece (its script, track, font, fox and, with `three`, its stage). Off by default:
 # a library user gets the beat clock and the transport, not a piece.
 demo = []

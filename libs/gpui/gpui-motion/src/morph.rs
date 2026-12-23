@@ -20,6 +20,13 @@
 
 use std::f32::consts::{PI, TAU};
 
+#[path = "pill_card.rs"]
+pub mod pill;
+
+#[cfg(test)]
+#[path = "pill_card_tests.rs"]
+mod pill_card_tests;
+
 /// A point in a shape's unit box (y down).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

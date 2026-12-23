@@ -15,6 +15,8 @@
 
 #[path = "support/headless.rs"]
 mod support;
+#[path = "support/turn.rs"]
+mod turn;
 
 use std::path::Path;
 

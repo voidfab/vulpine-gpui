@@ -120,9 +120,20 @@ vulpine-gpui-looks = { path = "../gpui-looks" }
 vulpine-gpui-surface = { path = "../gpui-surface" }
 # The budget lanes' allowance is serde-plain (a card block can carry it).
 serde = { version = "1", features = ["derive"] }
-# The dashboard cards' curves and reduced-motion read (`dash`), the grid's flights, springs and characters
-# (`dashboard-grid`).
-vulpine-gpui-motion = { path = "../gpui-motion", optional = true }
+# The step clock every moving chart reads (`chart::settle::StepClock`, moved there from the charts), the dashboard cards'
+# curves and reduced-motion read (`dash`), the grid's flights, springs and characters (`dashboard-grid`). Std alone.
+vulpine-gpui-motion = { path = "../gpui-motion" }
+
+[[test]]
+# The chart foundations (`chart::{settle, glide, reveal, ink, interact_plot, quad_batch}`) through their sample
+# page (`chart::foundations`) on a fixed clock: frames asked only while the bars grow in or the tiles glide, none at
+# rest or under Reduce Motion; the long plot zooms only with Command. `quad_batch_paint_cost` (ignored, by name)
+# measures a cell-heavy chart's paint at 5,000 cells; `foundations_stills` and `foundations_reel` write stills and a
+# film on the capture kit. Nothing is blessed.
+name = "chart_foundations_gate"
+path = "tests/chart_foundations_gate.rs"
+required-features = ["gate-capture"]
+test = false
 
 [[test]]
 # The dot columns (`chart::tally`) drawn headless: they grow in and then ask no frame, Reduce Motion lands a change at
@@ -133,15 +144,53 @@ path = "tests/tally_gate.rs"
 required-features = ["gate-capture"]
 test = false
 
+[[test]]
+# The live turn charts (`chart::{live, strip, trend, meter, waterfall, diag, replay, flow}`) through their sample page
+# (`chart::live_turn`) on a fixed clock: a turn asks frames while it runs and none after, Reduce Motion lands a turn at
+# once, the waterfall names an unmeasured leg. `live_turn_stills` and `live_turn_reel` (ignored, by name) write stills
+# and a film on the capture kit. Nothing is blessed.
+name = "live_turn_gate"
+path = "tests/live_turn_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[[test]]
+# The step clock (`chart::settle::StepClock`) that `chart::{glide, reveal, replay}` all read, through one scripted turn
+# drawn headless: the same turn at 30 and at 120 fps draws the same frames at equal times (not a pixel apart, as
+# measured), a clock capped below a 30 fps frame is caught, nothing asks a frame at rest, and Reduce Motion lands the
+# turn at once. Nothing is blessed.
+name = "step_clock_gate"
+path = "tests/step_clock_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[[test]]
+# A composed animation (vulpine-gpui-motion's `flow`) drawn headless: six cards on a Stagger and a LoopFor land where
+# the flow's time says and rest on the end pose. `flow_reel` (ignored, by name) films them over one second of 120 Hz
+# display frames with the 30-a-second beat's (`beat`) frames lit. Nothing is blessed.
+name = "motion_flow_gate"
+path = "tests/motion_flow_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
+[[test]]
+# Box-drawing lines (the kit's `look::box_lines`) drawn headless at 2x: a frame's top line on a fractional grid is one
+# unbroken run of device pixels. `box_lines_stills` (ignored, by name) draws light, heavy and double frames by the
+# font beside the rectangles. Nothing is blessed.
+name = "box_lines_gate"
+path = "tests/box_lines_gate.rs"
+required-features = ["gate-capture"]
+test = false
+
 [features]
 # `vulpine_gpui_charts::dash`, the dashboard cards and their motion (vulpine-gpui-motion's curves and its reduced-motion
 # read on macOS). The showcase gallery and the Admin's cards turn it on.
-dash = ["dep:vulpine-gpui-motion", "vulpine-gpui-motion/macos"]
+dash = ["vulpine-gpui-motion/macos"]
 # `vulpine_gpui_charts::dashboard_grid`, a drag-reorder card grid (polterware-ui's packer, Apache-2.0,
 # LICENSE-polterware-ui beside this manifest) whose cards enter in a vulpine-gpui-motion Character, glide to new places
 # and fly home on a drop, and `vulpine_gpui_charts::seats`, where each keyed element was last drawn. The Admin's
 # Overview turns it on. Was the kit's `dashboard-grid`.
-dashboard-grid = ["dep:vulpine-gpui-motion"]
+dashboard-grid = []
 # The capture kit for the tests and films that record frames, as the kit has it since the follow-up: a test switch
 # forwarding to the vulpine-gpui-gate dev-dependency, off by default, so a vulpine-gpui-charts test builds no capture
 # kit it did not ask for (admin_charts_gate, dashboard_grid_gate and look_handover_gate's reels ask).

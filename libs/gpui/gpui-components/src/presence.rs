@@ -9,7 +9,11 @@
 //! - 0 frames at rest: a frame is asked only while a fade runs ([`frames_asked`] counts them); Reduce Motion
 //!   (`App::reduce_motion`) lands every fade at once.
 //! - Without the `presence` feature nothing animates: an element is there while asked, and a hover tints at once.
-//! - [`hold_clock`] pins the fades' clock (a gate or a capture draws a fade mid-way, the same frame every run).
+//! - Two clocks: the fades, a pending line's shimmer and the charts' tally grow-in read [`motion_secs`], a step
+//!   clock whose steps are cut to 50 ms, so a stall (a hidden window, a slow frame) costs a fade one capped step
+//!   instead of landing it in one frame; ages (a state tile's face, a plan's run, a QR code's arrival, a host's
+//!   stamps) read [`clock_secs`] on the wall, so a state ten minutes old reads ten minutes old after an idle window.
+//! - [`hold_clock`] pins both clocks (a gate or a capture draws a fade mid-way, the same frame every run).
 //! - [`hold_still`]: a host whose own "reduce motion" choice is not GPUI's flag lands every fade at once too; it is the
 //!   kit's one such switch: a pending line's shimmer and a QR code's draw-in read it as well.
 
@@ -21,6 +25,8 @@ use gpui::{
 };
 #[cfg(feature = "presence")]
 use vulpine_gpui_motion::presence::{Curve, Presence, ENTER_SECS, EXIT_SECS};
+#[cfg(feature = "presence")]
+use vulpine_gpui_motion::step_clock::Clocks;
 
 use crate::a11y::Node;
 
@@ -51,10 +57,24 @@ pub fn land_at_once(on: bool) {
     AT_ONCE.store(on, Ordering::Relaxed);
 }
 
-/// Pins the fades' clock at `secs` (`None`: the real clock again). For a gate or a capture, which draws a fade at the
-/// moments it names.
+/// Pins both clocks at `secs` (`None`: the real clocks again; motion runs on from where it stood). For a gate or a
+/// capture, which draws a fade at the moments it names.
 pub fn hold_clock(secs: Option<f64>) {
     HELD.store(secs.map_or(LIVE, f64::to_bits), Ordering::Relaxed);
+    #[cfg(feature = "presence")]
+    if secs.is_none() {
+        motion_clock(|clocks, _| clocks.hold(None));
+    }
+}
+
+/// The process's motion clock (a step clock, `vulpine_gpui_motion::step_clock::Clocks`), read at the wall's now.
+#[cfg(feature = "presence")]
+fn motion_clock<T>(read: impl FnOnce(&mut Clocks, std::time::Instant) -> T) -> T {
+    static CLOCKS: std::sync::Mutex<Clocks> = std::sync::Mutex::new(Clocks::new());
+    let mut clocks = CLOCKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    read(&mut clocks, std::time::Instant::now())
 }
 
 /// The animation frames the fades have asked for in this process (a gate counts them across draws at rest).
@@ -62,7 +82,7 @@ pub fn frames_asked() -> usize {
     ASKED.load(Ordering::Relaxed)
 }
 
-/// The fades' clock, in seconds.
+/// The age clock, in seconds: the wall since the first read.
 #[cfg(feature = "presence")]
 fn clock() -> f64 {
     static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
@@ -75,12 +95,28 @@ fn clock() -> f64 {
     }
 }
 
-/// The fades' clock in milliseconds, for the kit's other timed pieces (a pending line's shimmer), so one
+/// The motion clock, in seconds: moves on by the wall time between two reads, each step cut to 50 ms.
+#[cfg(feature = "presence")]
+fn motion() -> f64 {
+    match HELD.load(Ordering::Relaxed) {
+        LIVE => motion_clock(Clocks::motion_at),
+        bits => f64::from_bits(bits),
+    }
+}
+
+/// The motion clock in milliseconds, for the kit's other timed pieces (a pending line's shimmer), so one
 /// [`hold_clock`] pins them all. Without the `presence` feature it stands at 0.
 pub(crate) fn clock_ms() -> f64 {
+    motion_secs() * 1000.0
+}
+
+/// The motion clock in seconds (see the module): what a fade, a shimmer or a grow-in plays on, so a stall costs it one
+/// 50 ms step instead of its end. Never an age: a stamp on it reads young after an idle window ([`clock_secs`] tells
+/// ages). Without the `presence` feature it stands at 0.
+pub fn motion_secs() -> f64 {
     #[cfg(feature = "presence")]
     {
-        clock() * 1000.0
+        motion()
     }
     #[cfg(not(feature = "presence"))]
     {
@@ -95,14 +131,23 @@ pub(crate) fn ask_frame(window: &mut Window) {
     window.request_animation_frame();
 }
 
-/// The fades' clock in seconds, for a host that stamps a moment on it (when a fresh code arrived, say) and hands the
-/// stamp back to a kit element that plays from it. Without the `presence` feature it stands at 0.
+/// The age clock in seconds (the wall since the first read), for a host that stamps a moment on it (when a fresh code
+/// arrived, say) and hands the stamp back to a kit element that plays from it or tells its age: it stays true across an
+/// idle window. Without the `presence` feature it stands at 0.
 pub fn clock_secs() -> f64 {
-    clock_ms() / 1000.0
+    #[cfg(feature = "presence")]
+    {
+        clock()
+    }
+    #[cfg(not(feature = "presence"))]
+    {
+        0.0
+    }
 }
 
 /// Whether the clock is pinned ([`hold_clock`]): a gate or a capture steps it, so nothing schedules a timer.
-pub(crate) fn clock_held() -> bool {
+/// A host's own timed sample reads it too, so it asks no frame while a gate or a capture holds the clock.
+pub fn clock_held() -> bool {
     HELD.load(Ordering::Relaxed) != LIVE
 }
 
@@ -142,7 +187,7 @@ fn live(id: &str, init: Presence, open: bool, window: &mut Window, cx: &mut App)
         cx,
         move |_, _| init,
     );
-    let now = clock();
+    let now = motion();
     let reduce = cx.reduce_motion() || at_once();
     state.update(cx, |p, _| {
         p.set_reduce_motion(reduce, now);

@@ -51,7 +51,8 @@ scene = ["capture", "vulpine-gpui-surface/metal", "vulpine-gpui-looks/passes"]
 # The kit (vulpine-gpui-components): `Headless::new` (an app set up by `vulpine_gpui_components::init`, menus and cards landing whole),
 # the occlusion probe's AppKit reads and the profile cases' scenes. Every window and library but the kit asks for it.
 kit = ["dep:vulpine-gpui-components", "dep:vulpine-gpui-mac-shell"]
-# And its chapters. Were surface3d's `*_bench` modules behind the kit's `profile` and `visual`.
+# The kit's scenes drawn off screen under the profiler (src/profile_bench.rs and the audio, pixel and words cases
+# beside it). They were surface3d's `*_bench` modules behind the kit's `profile` and `visual`.
 bench = ["kit", "dep:vulpine-gpui-scene3d-scenes", "dep:vulpine-gpui-scene3d-live2d", "vulpine-gpui-components/profile", "vulpine-gpui-components/visual", "vulpine-gpui-surface/profile", "vulpine-gpui-looks/passes", "vulpine-gpui-looks/profile"]
 # The test-only switch (src/draw_occluded.rs): the gpui-fast fork's `draw-occluded` commit compiled in, so
 # VULPINE_TEST_DRAW_OCCLUDED=1 keeps a window drawing while macOS reports it occluded (the lock screen). Tests and live
@@ -94,3 +95,8 @@ gpui_macos = { package = "gpui-fast-macos", version = "=0.1.17", optional = true
 objc2 = "=0.6.5"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSResponder", "NSWindow"] }
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSGeometry"] }
+
+# cargo-shear's triage: each entry below is intended, with its reason.
+[package.metadata.cargo-shear]
+# `test-draw-occluded` names gpui-fast-macos only to turn on the fork's test-only switch: feature plumbing.
+ignored = ["gpui_macos"]

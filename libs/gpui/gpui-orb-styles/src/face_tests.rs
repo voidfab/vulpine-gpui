@@ -116,6 +116,26 @@ fn the_mic_off_fades_every_style_to_the_same_grey() {
     );
 }
 
+#[test]
+fn optics_changing_style_on_wake_does_not_pin_the_new_style_to_mute() {
+    let asleep = FaceInputs {
+        style: find("signal").unwrap(),
+        audio_enabled: false,
+        reduced_motion: true,
+        ..Default::default()
+    };
+    let awake = FaceInputs {
+        style: find("orbital").unwrap(),
+        audio_enabled: true,
+        ..asleep
+    };
+    let mut face = OrbFace::new(&asleep, 0.);
+    let sleeping = face.step(&asleep, 0., RES).uniforms;
+    assert_eq!(sleeping.param(asleep.style.param_index(MUTE).unwrap()), 1.);
+    let waking = face.step(&awake, DT, RES).uniforms;
+    assert_eq!(waking.param(awake.style.param_index(MUTE).unwrap()), 0.);
+}
+
 /// Registry styles receive the shared small-mode bit, without changing Classic or Iris's own small rendering.
 #[test]
 fn the_small_mode_reaches_the_shared_post_step() {

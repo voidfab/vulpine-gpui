@@ -5,7 +5,7 @@ is the source of:
   layers.ts's builders expanded into plain layers);
 - libs/gpui/gpui-cues/src/render.rs and src/dsp.rs, re-derived in Rust from src/audio/render.ts, src/audio/output.ts,
   src/sounds/context.ts and scripts/sound.mjs (the envelope, the glides, the RBJ biquads, the shared noise and room, the
-  emphasis arrangement and shape, the per-play strike);.
+  emphasis arrangement and shape, the per-play strike).
 
 That code is under this licence:
 

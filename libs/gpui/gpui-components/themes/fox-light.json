@@ -53,6 +53,10 @@
     "action_ok_bg": "#dcf2e4",
     "action_error": "#b4232c",
     "action_error_bg": "#fbe3e4",
+    "job_running": "#0b6e8a",
+    "job_done": "#1f7a4a",
+    "job_failed": "#b4232c",
+    "job_inferred": "#6b645c",
     "panel_card": "#ffffff",
     "panel_border": "#e3dfd9",
     "panel_series": [

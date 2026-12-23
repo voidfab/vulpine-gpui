@@ -189,6 +189,17 @@ pub fn row(
     on_action: OnRow,
     on_toggle: OnRow,
 ) -> Node {
+    sized_row(id, item, open, on_action, on_toggle, NAME_WIDTH)
+}
+
+fn sized_row(
+    id: impl Into<SharedString>,
+    item: &Item,
+    open: bool,
+    on_action: OnRow,
+    on_toggle: OnRow,
+    name_width: f32,
+) -> Node {
     let id: SharedString = id.into();
     let tone = item.state.tone();
     let mut line = div()
@@ -210,7 +221,7 @@ pub fn row(
         )
         .child(
             div()
-                .w(px(NAME_WIDTH))
+                .w(px(name_width))
                 .flex_none()
                 .min_w_0()
                 .font_family(theme::MONO)
@@ -385,6 +396,18 @@ pub fn checklist(
     on_action: OnRow,
     on_toggle: OnRow,
 ) -> Node {
+    sized_checklist(id, name, items, open, on_action, on_toggle, NAME_WIDTH)
+}
+
+fn sized_checklist(
+    id: impl Into<SharedString>,
+    name: impl Into<Name>,
+    items: &[Item],
+    open: &dyn Fn(&SharedString) -> bool,
+    on_action: OnRow,
+    on_toggle: OnRow,
+    name_width: f32,
+) -> Node {
     let id: SharedString = id.into();
     let summary = Summary::of(items);
     let mut list = labeled(ElementId::Name(id.clone()), Role::List, name)
@@ -417,12 +440,13 @@ pub fn checklist(
                     ),
             );
         }
-        list = list.child(row(
+        list = list.child(sized_row(
             format!("{id}-row-{}", item.key),
             item,
             open(&item.key),
             on_action.clone(),
             on_toggle.clone(),
+            name_width,
         ));
     }
     list
@@ -437,6 +461,19 @@ pub fn checklist_keyed(
     cx: &mut App,
     on_action: OnRow,
 ) -> Node {
+    checklist_keyed_sized(id, name, items, window, cx, on_action, NAME_WIDTH)
+}
+
+/// Like [`checklist_keyed`], reserving `name_width` points for names in a narrower pane.
+pub fn checklist_keyed_sized(
+    id: impl Into<SharedString>,
+    name: impl Into<Name>,
+    items: &[Item],
+    window: &mut Window,
+    cx: &mut App,
+    on_action: OnRow,
+    name_width: f32,
+) -> Node {
     let id: SharedString = id.into();
     let state = window.use_keyed_state(ElementId::Name(format!("{id}-open").into()), cx, |_, _| {
         BTreeSet::<SharedString>::new()
@@ -450,13 +487,14 @@ pub fn checklist_keyed(
             cx.notify();
         })
     });
-    checklist(
+    sized_checklist(
         id,
         name,
         items,
         &|key| opened.contains(key),
         on_action,
         on_toggle,
+        name_width,
     )
 }
 

@@ -235,7 +235,12 @@ impl HexBin {
     pub fn plot(&self, w: f32, h: f32) -> (f32, f32, f32, f32) {
         let left = if self.y.ticks.is_empty() { 2.0 } else { 44.0 };
         let bottom = if self.x.ticks.is_empty() { 2.0 } else { 18.0 };
-        let (top, right) = (4.0, 4.0);
+        // No labels: centre the plot, not just its marks. With labels keep their original margins.
+        let (top, right) = if self.x.ticks.is_empty() && self.y.ticks.is_empty() {
+            (bottom, left)
+        } else {
+            (4.0, 4.0)
+        };
         (
             left,
             top,
@@ -247,8 +252,13 @@ impl HexBin {
     /// The grid in a `w` x `h` box.
     #[must_use]
     pub fn layout(&self, w: f32, h: f32) -> Layout {
-        let (x, y, _, _) = self.plot(w, h);
-        Layout::new(Orientation::Pointy, self.cell, (x, y))
+        let (x, y, pw, ph) = self.plot(w, h);
+        let origin = if self.x.ticks.is_empty() && self.y.ticks.is_empty() {
+            (x + pw / 2.0, y + ph / 2.0)
+        } else {
+            (x, y)
+        };
+        Layout::new(Orientation::Pointy, self.cell, origin)
     }
 
     /// What the binning depends on: the box, the cell, the axes and whether they carry words (the margins).

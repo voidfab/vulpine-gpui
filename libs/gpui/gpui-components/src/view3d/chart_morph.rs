@@ -10,13 +10,15 @@
 //!   value count, series or stacking, or another kind cannot slide: [`between`] answers `None` and the host wipes the
 //!   new body in afresh.
 //! - **An axis may change under a plot.** New data often rescales the axis (0 to 30 becomes 5 to 25: four ticks become
-//!   five). The marks still slide; ticks of one count slide with them, and ticks of another count are the old axis' for
-//!   the first half and the new one's after. Before, another tick count was "another shape" and a live update blanked
-//!   the plot and wiped it in again.
+//!   five). Matched ticks and their labels travel together, with any unpaired ticks handed over halfway.
 //! - **Indices step at half way.** What is an index, not an amount (a heatmap's peak, a plot's highlighted or first
 //!   forecast value), is the old body's for the first half and the new body's after.
 
 use super::chart::{ChartBody, Day, UnitPlot};
+
+#[path = "chart_plot_values.rs"]
+mod values;
+pub use values::PlotValues;
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -26,6 +28,58 @@ fn lerp_all(a: &[f32], b: &[f32], t: f32) -> Vec<f32> {
     a.iter().zip(b).map(|(a, b)| lerp(*a, *b, t)).collect()
 }
 
+/// One visible grid line and the indices of the labels to cross-fade at its height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hairline {
+    /// Source label, absent for a newly added tick.
+    pub from: Option<usize>,
+    /// Destination label, absent for a departing tick.
+    pub to: Option<usize>,
+    /// Unit height, measured from the bottom of the plot.
+    pub y: f32,
+}
+
+/// Pair ticks by fractional rank, preserving both ends and the order even when the density changes.
+/// The shader keeps the source count until halfway, then the target count. Only surplus lines enter
+/// or leave at that point; the paired lines follow one continuous path.
+pub fn hairlines<'a>(
+    from: &'a [f32],
+    to: &'a [f32],
+    t: f32,
+) -> impl Iterator<Item = Hairline> + 'a {
+    let t = if t.is_finite() { t.clamp(0., 1.) } else { 1. };
+    let (a, b) = (from.len(), to.len());
+    let count = if t < 0.5 { a } else { b };
+    let project = |i: usize, n: usize, m: usize| {
+        let span = n.saturating_sub(1).max(1);
+        (i * m.saturating_sub(1) + span / 2) / span
+    };
+    let partner = move |i, n, m| {
+        let j = project(i, n, m);
+        (m > 0 && (n <= m || project(j, m, n) == i)).then_some(j)
+    };
+    (0..count).map(move |i| {
+        let (start, end) = if t < 0.5 {
+            (Some(i), partner(i, a, b))
+        } else {
+            (partner(i, b, a), Some(i))
+        };
+        let y = match (start, end) {
+            (Some(j), Some(k)) if t < 1. => lerp(from[j], to[k], t),
+            (_, Some(k)) => to[k],
+            _ => from[i],
+        };
+        Hairline {
+            from: start,
+            to: end,
+            y,
+        }
+    })
+}
+
+/// For already normalized plots with a fixed domain. When the domain changes, use
+/// [`PlotValues::between`] so marks and numeric readouts share one sample.
+///
 /// `from` moved `t` (0..=1, clamped) of the way to `to`, or `None` when the two do not share a shape. `t` 0 is
 /// `from` and 1 is `to`, exactly.
 pub fn between(from: &ChartBody, to: &ChartBody, t: f32) -> Option<ChartBody> {
@@ -96,13 +150,9 @@ fn mix(from: &ChartBody, to: &ChartBody, t: f32) -> Option<ChartBody> {
                     (Some(x), Some(y)) => Some((lerp(x.0, y.0, t), lerp(x.1, y.1, t))),
                     (x, y) => pick_value(x, y, late),
                 },
-                ticks: if a.ticks.len() == b.ticks.len() {
-                    lerp_all(&a.ticks, &b.ticks, t)
-                } else if late {
-                    b.ticks.clone()
-                } else {
-                    a.ticks.clone()
-                },
+                ticks: hairlines(&a.ticks, &b.ticks, t)
+                    .map(|line| line.y)
+                    .collect(),
             }))
         }
         _ => None,
@@ -241,10 +291,7 @@ mod tests {
         );
     }
 
-    /// New data that rescales the axis (another count of ticks) still slides the marks; the ticks are the old axis' for
-    /// the first half and the new one's after. Before, the plot blanked and wiped in again.
-    #[test]
-    fn a_plot_slides_when_its_axis_gains_a_tick() {
+    fn rescaled() -> (ChartBody, ChartBody) {
         let plot = |v: f32, ticks: &[f32]| {
             ChartBody::Plot(UnitPlot {
                 mark: Mark::Line,
@@ -259,10 +306,32 @@ mod tests {
                 ticks: ticks.to_vec(),
             })
         };
-        let (old, new) = (
+        (
             plot(0.2, &[0.0, 0.33, 0.67, 1.0]),
             plot(0.8, &[0.0, 0.25, 0.5, 0.75, 1.0]),
-        );
+        )
+    }
+
+    #[test]
+    fn scale_change_moves_the_label_hairlines_without_a_jump() {
+        let (old, new) = rescaled();
+        let tick = |t| match between(&old, &new, t) {
+            Some(ChartBody::Plot(p)) => p.ticks[1],
+            other => panic!("the plot slides: {other:?}"),
+        };
+        for n in 0..=100 {
+            let t = n as f32 / 100.0;
+            assert!(
+                (tick(t) - (0.33 - 0.08 * t)).abs() < 1e-6,
+                "second hairline should travel with its label, t={t}: {}",
+                tick(t)
+            );
+        }
+    }
+
+    #[test]
+    fn a_plot_slides_when_its_axis_gains_a_tick() {
+        let (old, new) = rescaled();
         let ticks_at = |t| match between(&old, &new, t) {
             Some(ChartBody::Plot(p)) => (p.tops, p.ticks.len()),
             other => panic!("the plot slides: {other:?}"),
@@ -272,5 +341,42 @@ mod tests {
         let (late, five) = ticks_at(0.75);
         assert!((late[0] - 0.65).abs() < 1e-6 && five == 5, "the new axis");
         assert_eq!(between(&old, &new, 1.0), Some(new.clone()));
+    }
+
+    #[test]
+    fn every_tick_count_pairs_symmetrically_and_keeps_the_outer_anchors() {
+        for a in 0..=8 {
+            for b in 0..=8 {
+                let ticks = |n: usize| {
+                    (0..n)
+                        .map(|i| i as f32 / n.saturating_sub(1).max(1) as f32)
+                        .collect::<Vec<_>>()
+                };
+                let (from, to) = (ticks(a), ticks(b));
+                for t in [0., 0.25, 0.49, 0.51, 0.75, 1.] {
+                    let lines = super::hairlines(&from, &to, t).collect::<Vec<_>>();
+                    assert_eq!(lines.len(), if t < 0.5 { a } else { b });
+                    assert_eq!(
+                        lines
+                            .iter()
+                            .filter(|l| l.from.is_some() && l.to.is_some())
+                            .count(),
+                        a.min(b)
+                    );
+                    assert!(
+                        lines.windows(2).all(|w| w[0].y < w[1].y),
+                        "{a}->{b}: {lines:?}"
+                    );
+                    if a.min(b) > 1 {
+                        assert_eq!(lines[0].y, 0.);
+                        assert_eq!(lines.last().unwrap().y, 1.);
+                    }
+                    for (l, r) in lines.iter().zip(super::hairlines(&to, &from, 1. - t)) {
+                        assert_eq!((l.from, l.to), (r.to, r.from));
+                        assert!((l.y - r.y).abs() < 1e-6);
+                    }
+                }
+            }
+        }
     }
 }

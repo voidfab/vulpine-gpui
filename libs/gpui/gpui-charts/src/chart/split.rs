@@ -8,9 +8,10 @@
 
 use gpui::Rgba;
 
+use super::cell_grid;
 use super::fx::{self, glow};
 use super::Chart;
-use vulpine_gpui_components::look::{self, with_alpha, Figure};
+use vulpine_gpui_components::look::{with_alpha, Figure};
 use vulpine_gpui_looks::paint::PaintMode;
 
 /// One item on the track.
@@ -116,14 +117,19 @@ impl Chart for Split {
         let x_of = |at: f32| pad + unit(at) * (w - 2.0 * pad);
         let mid = h / 2.0;
         if look == PaintMode::Ascii {
-            let (cols, rows, _, line) = look::ascii_grid(w, h, look::ASCII_SIZE);
+            let mut grid = cell_grid::text(w, h);
+            if grid.cols > 1 && grid.cols.is_multiple_of(2) {
+                grid.cols -= 1;
+                grid.x0 += grid.cell.0 / 2.0;
+            }
+            let (cols, rows) = (grid.cols, grid.rows);
             if cols < 4 || rows < 3 {
                 return Vec::new();
             }
             let mut up: Vec<char> = vec![' '; cols];
             let mut down: Vec<char> = vec![' '; cols];
             for t in &self.ticks {
-                let c = ((unit(t.at) * (cols - 1) as f32).round() as usize).min(cols - 1);
+                let c = cell_grid::bin(grid, x_of(t.at));
                 let mark = if t.flagged { '!' } else { '|' };
                 if t.above {
                     up[c] = mark;
@@ -131,13 +137,13 @@ impl Chart for Split {
                     down[c] = mark;
                 }
             }
-            let row = (rows - 3) / 2;
+
             let lines = vec![
                 up.into_iter().collect::<String>(),
                 "─".repeat(cols),
                 down.into_iter().collect::<String>(),
             ];
-            return fx::ascii_at(lines, 0.0, row as f32 * line, self.above);
+            return fx::ascii_at(lines, grid.x0, (h - 3.0 * grid.cell.1) / 2.0, self.above);
         }
         let reach = (mid - 4.0).max(2.0);
         let mut band = Vec::new();
