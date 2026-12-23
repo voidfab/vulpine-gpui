@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="description" content="Short branching episodes played from a folder of data: a manifest, an ink story and glTF scenes, on one clock.">
+<title>vulpine-gpui-episode · vulpine-gpui</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a class="mark" href="index.html">vulpine-gpui</a><a class="repo" href="https://github.com/voidfab/vulpine-gpui">Source</a></header><main class="library"><p class="crumbs"><a href="index.html#components">components</a></p><h1>vulpine-gpui-episode</h1><p class="lede">Short branching episodes played from a folder of data: a manifest, an ink story and glTF scenes, on one clock.</p><div class="media"><figure class="film"><video src="media/episode/film.mp4" poster="media/episode/still@1x.png" width="960" height="600" controls muted loop playsinline preload="metadata" aria-label="vulpine-gpui-episode: A directed camera in a 3D scene"></video><figcaption>A directed camera in a 3D scene</figcaption></figure></div><section class="set"><h2>More of its range</h2><ul class="strip"><li><figure><video src="media/episode/set/episode-path.mp4" poster="media/episode/set/episode-path.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-episode: A shot that follows a walk"></video><figcaption>A shot that follows a walk</figcaption></figure></li><li><figure><video src="media/episode/set/episode-lantern.mp4" poster="media/episode/set/episode-lantern.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-episode: A lamp the story lights"></video><figcaption>A lamp the story lights</figcaption></figure></li><li><figure><video src="media/episode/set/episode-weather.mp4" poster="media/episode/set/episode-weather.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-episode: A forecast card, and its rain"></video><figcaption>A forecast card, and its rain</figcaption></figure></li><li><figure><video src="media/episode/set/episode-tower.mp4" poster="media/episode/set/episode-tower.png" width="960" height="600" controls muted loop playsinline preload="none" aria-label="vulpine-gpui-episode: A cut of look: dither to characters"></video><figcaption>A cut of look: dither to characters</figcaption></figure></li></ul></section><section class="about"><h2>What it draws</h2><p>A player for short stories with choices, each a folder of data: a manifest, an ink story and binary glTF scenes. Tags in the story move the camera, light a lamp, change the look or show a card, and a choice waits over the frame or on a board standing in the world. The host hears every line and choice through one typed trait. The story half needs no GPU; the stage is macOS only. For example, a player's answer lights the lamps along a path, and the camera cuts to a new shot.</p></section><section><h2>Add it</h2><pre class="install"><code>cargo add vulpine-gpui-episode --git https://github.com/voidfab/vulpine-gpui --features ink-source</code></pre><p>It links GPUI through a fork of gpui-fast that carries the patches these crates draw with. Cargo reads a patch only from the top of your own build, so add this to your Cargo.toml as well:</p><pre class="install"><code>[patch.crates-io]
+gpui-fast = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-apple = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-ios = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-linux = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-macos = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-macros = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-platform = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-web = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-wgpu = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }
+gpui-fast-windows = { git = &quot;https://github.com/voidfab/gpui-fast&quot;, rev = &quot;841167883bd7be1ea70507d5ed3621168b9e8593&quot; }</code></pre></section><section class="first"><h2>A first program</h2><p>A short branching story played on a clock in the terminal: its lines with their speakers, one choice taken, and the directions it gives a stage. The story is an ink source string; no model file, window or sound.</p><pre class="program"><code>use vulpine_gpui_episode::{ChoiceSource, EpisodeError, EpisodePlayer, EpisodeStory, NoHooks};
+
+const STORY: &amp;str = &quot;\
+VAR lamps = 0
+-&gt; start
+=== start ===
+# scene: harbor
+# shot: wide
+The harbor is dark.
+Keeper: Shall I light the lamp? # play: keeper wave
+* [Light it] -&gt; lit
+* [Leave it dark] -&gt; dark
+=== lit ===
+~ lamps = lamps + 1
+Keeper: There. The boats can see us now. # lamp: pier on
+-&gt; done
+=== dark ===
+Only the water moves.
+-&gt; done
+=== done ===
+{lamps &gt; 0: One lamp burns.|No lamp burns.} # rest
+-&gt; END
+&quot;;
+
+fn main() -&gt; Result&lt;(), EpisodeError&gt; {
+    let mut player = EpisodePlayer::new(EpisodeStory::from_ink(STORY)?, NoHooks);
+    // A window&#x27;s own clock goes here; the player says when it next needs one, so the seconds between pass at once.
+    let mut now = 0.0;
+    while !player.ended() {
+        player.advance(now)?;
+        for cue in player.take_stage_cues() {
+            println!(&quot;{now:5.1} s  [{cue}]&quot;);
+        }
+        if player.waiting_for_choice() {
+            for (i, choice) in player.choices().iter().enumerate() {
+                println!(&quot;{now:5.1} s  {}) {}&quot;, i + 1, choice.text);
+            }
+            println!(&quot;{now:5.1} s  &gt; 1&quot;);
+            player.choose(0, ChoiceSource::Click)?;
+        } else if let Some(line) = player.caption().filter(|_| !player.ended()) {
+            let who = line.speaker.as_deref().unwrap_or(&quot;(narrator)&quot;);
+            println!(&quot;{now:5.1} s  {who}: {}&quot;, line.text);
+        }
+        now = player.next_wake().unwrap_or(now);
+    }
+    println!(
+        &quot;lamps lit: {}&quot;,
+        player.variable(&quot;lamps&quot;).unwrap_or_default()
+    );
+    Ok(())
+}
+</code></pre><p>Save it as <code>examples/first.rs</code> in your package and run <code>cargo run --example first</code>.</p></section><p class="source"><a href="https://github.com/voidfab/vulpine-gpui/tree/main/libs/gpui/gpui-episode">The crate and its README on GitHub</a></p></main><footer class="foot"><p>Every still and film here is drawn by the libraries themselves, on made-up data, and has no sound.</p></footer>
+</body>
+</html>
